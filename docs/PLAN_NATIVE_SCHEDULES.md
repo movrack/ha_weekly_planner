@@ -189,6 +189,10 @@ Follow-up issue (not #95): planning-only role with a complete external executor 
 
 ## Task tree, status and dependencies (owner, 2026-11-26)
 
+- [x] T1 / #96: clean baseline, commit `f6b9d89`; #93 deferred.
+- [x] T2.1 / #98: settings schema and storage minor 4, including preservation of existing priorities.
+- [x] T3.0 / #102: frozen dated-plan contracts and validation.
+
 **Status rule:** open issue = to do · label `in-progress` = in progress · closed = done. Each task is a sub-issue of #95; subtasks are sub-issues of their task; GitHub "blocked by" links carry the dependencies below.
 
 **Parallel rule:** a task may start when all its "depends on" are closed. Tasks running together must own disjoint files (column "Files owned"). Shared files (`translations/*.json`, `engine.py`) have a single owner task.

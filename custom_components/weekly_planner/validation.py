@@ -285,6 +285,20 @@ def keep_pause(existing: dict | None, program: dict, *, keep_enabled: bool) -> d
     return program
 
 
+_PUBLISHED_SCHEDULES = vol.All(
+    vol.Schema({cv.entity_id: vol.Schema({vol.Optional("include_rest", default=False): bool})}),
+    vol.Length(max=200),
+)
+
+
+def check_published_schedules(value: Any) -> dict[str, dict[str, bool]]:
+    """Validate opt-in native schedules without restricting domains or requiring live entities."""
+    try:
+        return _PUBLISHED_SCHEDULES(value)
+    except vol.Invalid as err:
+        raise ProgramError("invalid_published_schedules") from err
+
+
 def check_mode_config(selector: Any, default_mode: Any, hass: Any = None, options: list[str] | None = None) -> dict:
     """Global mode settings: ``mode_selector`` (an input_select or select entity, or None) and ``default_mode``.
 

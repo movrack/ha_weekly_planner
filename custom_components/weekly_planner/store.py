@@ -36,7 +36,7 @@ def new_id() -> str:
 def empty_config() -> dict[str, Any]:
     """Fresh configuration."""
     return {"vacation": False, "mode_selector": None, "default_mode": None, "holiday_entity": None,
-            "holiday_invert": False, "labels": [], "programs": []}
+            "holiday_invert": False, "published_schedules": {}, "labels": [], "programs": []}
 
 
 class ConfigStoreError(Exception):
@@ -61,8 +61,10 @@ class _VersionedStore(Store):
                 f"{self.version}.{self.minor_version}); restore the backup or update Weekly Planner")
         _LOGGER.info("Migrating %s from %s.%s", self.key, old_major, old_minor)
         data = await self._migrate_data(old_major, old_data)
-        if self.key == DOMAIN and isinstance(data.get("programs"), list):
-            renumber_all(data["programs"])  # minor 3: priorities become ranks, order kept (#60)
+        if self.key == DOMAIN:
+            data.setdefault("published_schedules", {})  # minor 4: publication is opt-in (#95)
+            if (old_major < self.version or old_minor < 3) and isinstance(data.get("programs"), list):
+                renumber_all(data["programs"])  # minor 3: priorities become ranks, order kept (#60)
         return data
 
     async def _migrate_data(self, old_major: int, old_data: dict) -> dict:

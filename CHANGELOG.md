@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- Native schedule publication foundations (#95): opt-in per-device settings schema and storage minor 4, plus typed dated-plan contracts. Publication, API and UI are not available yet.
+
 ## [0.30.0] - 2026-11-23
 
 ### Added

@@ -9,7 +9,8 @@ DOMAIN: Final = "weekly_planner"
 STORAGE_VERSION: Final = 3
 # Minor 2 (issue #54): optional ``holiday`` per profile, ``holiday_entity`` / ``holiday_invert`` in the configuration.
 # Minor 3 (issue #60): ``priority`` is a rank 1..n inside each group of programs sharing a device.
-STORAGE_MINOR_VERSION: Final = 3
+# Minor 4 (issue #95): opt-in native schedule publication per device.
+STORAGE_MINOR_VERSION: Final = 4
 
 CONF_ADMIN_ONLY: Final = "admin_only"
 CONF_NOTIFY_DELAY_MIN: Final = "notify_delay_min"

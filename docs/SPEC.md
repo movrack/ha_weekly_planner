@@ -330,6 +330,7 @@ racine
 ├─ vacation        : bool
 ├─ mode_selector?, default_mode? : sélecteur de mode global et mode par défaut (§ 37.2)
 ├─ holiday_entity? : entité jour férié (§ 5.11) ; holiday_invert : bool
+├─ published_schedules : {entity_id: {include_rest: bool = false}} ; vide par défaut, 200 appareils maximum (#95)
 ├─ labels[]        : id, name (1–30 car.), color, action
 └─ programs[]      : id, revision, created_at, name (1–60 car.), icon?, area?, priority (rang ≥ 1, sans plafond ; défaut 10 pour un programme seul ; § 5.4 bis), enabled, reapply,
                      entities[] (1–100) : entity_id, default_label? (id de réglage), label_overrides{ label_id: action },
@@ -959,3 +960,9 @@ Objectif du propriétaire : suivre l’échelle de qualité des intégrations de
 - [x] Test automatique de cohérence de `quality_scale.yaml` ; `hassfest` et HACS restent verts en CI.
 - [x] Noter le niveau visé et les exemptions dans `docs/DECISIONS.md` et une ligne dans le README.
 - Silver et Gold : étudiés seulement, non planifiés.
+
+## Publication de plannings natifs (#95 — fondations)
+
+- [x] T2.1 : schéma générique des appareils publiés, validation stricte et stockage minor 4. La présence de la clé active la publication ; `include_rest` vaut `false` par défaut. Les fichiers antérieurs reçoivent `{}` ; un minor futur est refusé sans écriture. Aucun appareil ne doit exister pour conserver son choix.
+- [x] T3.0 : contrat interne immuable `PublishedInterval` / `DevicePlan` : dates avec fuseau, ordre chronologique, fin strictement après le début ; `end=None` représente un ponctuel.
+- Publication effective, API, import/export YAML et interface : tâches suivantes du plan `PLAN_NATIVE_SCHEDULES.md`, pas encore disponibles.

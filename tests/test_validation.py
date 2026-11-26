@@ -869,3 +869,28 @@ def test_a_fixed_slot_and_a_slot_with_a_random_delay_that_touch_only_at_their_ed
     second = _listed("b", "08:00", "09:00", [CLIMATE], "t19")
     second["start"] = {"time": "08:00", "random_minutes": 0}
     _check(program(entities=_devices(CLIMATE, COVER), slots=[first, second]))
+
+
+@pytest.mark.parametrize("value, expected", [
+    ({}, {}),
+    ({"climate.office": {}}, {"climate.office": {"include_rest": False}}),
+    ({"unknown_domain.absent_device": {"include_rest": True}},
+     {"unknown_domain.absent_device": {"include_rest": True}}),
+    ({f"light.device_{i}": {"include_rest": False} for i in range(200)},
+     {f"light.device_{i}": {"include_rest": False} for i in range(200)}),
+])
+def test_published_schedules_keep_generic_devices_and_default_to_gaps(value, expected):
+    original = deepcopy(value)
+    assert v.check_published_schedules(value) == expected
+    assert value == original
+
+
+@pytest.mark.parametrize("value", [
+    None, [], "light.office", {"bad entity": {}}, {1: {}},
+    {"light.office": None}, {"light.office": []},
+    {"light.office": {"other": False}},
+    *({"light.office": {"include_rest": value}} for value in (None, 0, 1, "false")),
+    {f"light.device_{i}": {} for i in range(201)},
+])
+def test_published_schedules_reject_invalid_options_and_oversized_maps(value):
+    assert _error(v.check_published_schedules, value) == "invalid_published_schedules"
