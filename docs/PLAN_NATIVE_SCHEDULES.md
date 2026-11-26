@@ -192,6 +192,7 @@ Follow-up issue (not #95): planning-only role with a complete external executor 
 - [x] T1 / #96: clean baseline, commit `f6b9d89`; #93 deferred.
 - [x] T2.1 / #98: settings schema and storage minor 4, including preservation of existing priorities.
 - [x] T3.0 / #102: frozen dated-plan contracts and validation.
+- [x] T2.2 / #99: per-device WebSocket read/save with control rights, persistence and subscriber updates.
 
 **Status rule:** open issue = to do · label `in-progress` = in progress · closed = done. Each task is a sub-issue of #95; subtasks are sub-issues of their task; GitHub "blocked by" links carry the dependencies below.
 

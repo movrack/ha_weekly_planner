@@ -167,3 +167,40 @@ async def test_program_with_a_label_only_an_admin_could_call(hass, hass_storage,
     prog = program(slots=[slot("s1", "08:00", "12:00", "rs")])
     prog.pop("id")
     assert _refused(await _save_program(ws, prog))
+
+
+@pytest.mark.parametrize(("policy", "admin_only", "settings", "allowed_save", "orphan"), [
+    ("plain", False, {}, True, False),
+    ("plain", False, None, True, False),
+    ("plain", False, None, True, True),
+    ("restricted", False, {}, False, False),
+    ("restricted", False, None, False, False),
+    ("restricted", False, None, False, True),
+    ("plain", True, {}, False, False),
+    ("read_only", False, {}, False, False),
+])
+async def test_publication_changes_require_device_control_and_edit_permission(
+    hass, hass_storage, freezer, hass_ws_client, hass_read_only_access_token,
+    policy, admin_only, settings, allowed_save, orphan,
+):
+    Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [] if orphan else [program()], None, admin_only=admin_only)
+    original = {CLIMATE: {"include_rest": True}, LOCK: {"include_rest": False}}
+    engine.store.config["published_schedules"] = original.copy()
+    if policy == "read_only":
+        token = hass_read_only_access_token
+    else:
+        user = await _plain_user(hass) if policy == "plain" else _restricted_user(hass)
+        token = await _token(hass, user)
+    ws = await hass_ws_client(hass, token)
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/published_schedules/save", "entity_id": CLIMATE, "settings": settings})
+    response = await ws.receive_json()
+    assert response["success"] is allowed_save
+    if allowed_save:
+        expected = {LOCK: {"include_rest": False}}
+        if settings is not None:
+            expected[CLIMATE] = {"include_rest": False}
+        assert engine.store.config["published_schedules"] == expected
+    else:
+        assert response["error"]["code"] == "unauthorized"
+        assert engine.store.config["published_schedules"] == original

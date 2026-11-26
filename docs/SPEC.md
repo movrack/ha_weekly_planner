@@ -966,3 +966,15 @@ Objectif du propriétaire : suivre l’échelle de qualité des intégrations de
 - [x] T2.1 : schéma générique des appareils publiés, validation stricte et stockage minor 4. La présence de la clé active la publication ; `include_rest` vaut `false` par défaut. Les fichiers antérieurs reçoivent `{}` ; un minor futur est refusé sans écriture. Aucun appareil ne doit exister pour conserver son choix.
 - [x] T3.0 : contrat interne immuable `PublishedInterval` / `DevicePlan` : dates avec fuseau, ordre chronologique, fin strictement après le début ; `end=None` représente un ponctuel.
 - Publication effective, API, import/export YAML et interface : tâches suivantes du plan `PLAN_NATIVE_SCHEDULES.md`, pas encore disponibles.
+
+### API de publication par appareil (#95 T2.2)
+
+- [x] Lecture, enregistrement et droits WebSocket, tests de persistance et abonnements.
+
+`weekly_planner/get` et `weekly_planner/subscribe` exposent `published_schedules`.
+`weekly_planner/published_schedules/save` reçoit `{entity_id, settings: {include_rest?: bool} | null}` :
+`null` retire uniquement cet appareil ; sinon la valeur est validée puis fusionnée dans la configuration fraîche.
+Réponse : `{published_schedules}`. Limite globale : 200 appareils, aucun enregistrement partiel en cas de refus.
+Les restrictions d'édition existantes (lecture seule, `admin_only`) et le droit HA de contrôler l'appareil s'appliquent.
+L'ajout ou la modification exige un appareil d'un programme ; le retrait reste possible pour un appareil orphelin.
+L'enregistrement est publié aux abonnés sans réappliquer les actions.

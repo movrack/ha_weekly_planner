@@ -25,7 +25,7 @@ from .frontend import CARD_VERSION_KEY
 from .modes import apply_default_mode, profile_slots
 from .priorities import apply_order, devices, settle_saved, write_ranks
 from .resolver import NO_HOLIDAY, Holiday, OccurrenceCache, active_profile, occurrences_around
-from .rights import label_allowed, program_allowed
+from .rights import label_allowed, program_allowed, publication_allowed
 from .slots import normalise_slot_entities, remove_device_from_slots
 from .store import new_id
 from .timeline import resolve
@@ -35,6 +35,7 @@ from .validation import (
     check_label,
     check_mode_config,
     check_program,
+    check_published_schedules,
     keep_pause,
     label_users,
     with_defaults,
@@ -77,7 +78,7 @@ def _editor_engine(hass: HomeAssistant, connection, msg) -> PlannerEngine | None
 def async_register(hass: HomeAssistant) -> None:
     for handler in (ws_get, ws_subscribe, ws_program_save, ws_program_priorities, ws_program_delete, ws_label_save,
                     ws_label_delete, ws_preview, ws_journal, ws_set_enabled, ws_pause, ws_set_mode,
-                    ws_resolve_mode, ws_undo_mode_rename, ws_mode_follow, ws_dismiss_mode_rename, ws_holiday):
+                    ws_resolve_mode, ws_undo_mode_rename, ws_mode_follow, ws_dismiss_mode_rename, ws_holiday, ws_published_schedules_save):
         websocket_api.async_register_command(hass, handler)
 
 
@@ -114,6 +115,7 @@ def _snapshot_data(engine: PlannerEngine) -> dict[str, Any]:
     return {
         "vacation": engine.store.config.get("vacation", False),
         "labels": engine.store.config.get("labels", []),
+        "published_schedules": engine.store.config.get("published_schedules", {}),
         "mode": {
             "selector": engine.store.config.get("mode_selector"),
             "default": engine.store.config.get("default_mode"),
@@ -714,3 +716,43 @@ async def ws_holiday(hass, connection, msg) -> None:
     # Editing another mode's day off never re-sends the active mode's actions.
     await engine.async_config_changed(reapply=active)
     connection.send_result(msg["id"], {"program": program})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/published_schedules/save",
+    vol.Required("entity_id"): str,
+    vol.Required("settings"): vol.Any(None, dict),
+})
+@websocket_api.async_response
+async def ws_published_schedules_save(hass, connection, msg) -> None:
+    """Update one device's publication settings, preserving every other device's settings."""
+    engine = _editor_engine(hass, connection, msg)
+    if engine is None:
+        return
+    if engine.store.read_only:
+        connection.send_error(msg["id"], "read_only", "Configuration is read-only")
+        return
+    entity_id, settings = msg["entity_id"], msg["settings"]
+    try:
+        # Validate removals too; a null setting must not bypass entity-id validation.
+        checked = check_published_schedules({entity_id: settings if settings is not None else {}})
+        candidate = dict(engine.store.config.get("published_schedules", {}))
+        if settings is None:
+            candidate.pop(entity_id, None)
+        else:
+            candidate.update(checked)
+        candidate = check_published_schedules(candidate)
+    except vol.Invalid as err:
+        connection.send_error(msg["id"], "invalid", str(err))
+        return
+    if not publication_allowed(connection.user, entity_id):
+        connection.send_error(msg["id"], "unauthorized", RIGHTS_ERROR)
+        return
+    if settings is not None and not any(entity_id in devices(p) for p in engine.store.programs):
+        connection.send_error(msg["id"], "not_found", "Unknown device")
+        return
+    # No await before mutation: concurrent per-device saves merge against the latest config.
+    engine.store.config["published_schedules"] = candidate
+    engine.store.save_config()
+    await engine.async_config_changed(metadata_only=True)
+    connection.send_result(msg["id"], {"published_schedules": candidate})

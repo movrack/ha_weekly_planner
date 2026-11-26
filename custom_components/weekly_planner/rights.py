@@ -104,3 +104,8 @@ def label_allowed(hass: HomeAssistant, user: Any, label: dict, programs: list[di
     labels = {**labels, label["id"]: label}
     return all(allowed(hass, user, program_actions(p, labels, only_label=label["id"]))
                for p in programs)
+
+
+def publication_allowed(user: Any, entity_id: str) -> bool:
+    """Publication changes require control of the device, even without a configured action."""
+    return user.is_admin or user.permissions.check_entity(entity_id, POLICY_CONTROL)

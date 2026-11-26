@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from custom_components.weekly_planner.const import DOMAIN
 
 from .helpers import CLIMATE, Recorder, program, setup, slot
@@ -179,3 +181,73 @@ async def test_toggle_during_startup_updates_all_views_without_device_actions(
     for client in subscribers:
         assert (await client.receive_json())["event"]["programs"][0]["enabled"] is True
     assert recorder.calls == []
+
+
+async def test_publication_settings_merge_persist_and_notify_without_device_actions(
+    hass, hass_storage, freezer, hass_ws_client,
+):
+    recorder = Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    other = "climate.bedroom"
+    engine.store.config["published_schedules"] = {other: {"include_rest": True}}
+    subscriber = await hass_ws_client(hass)
+    await subscriber.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
+    assert (await subscriber.receive_json())["success"]
+    assert (await subscriber.receive_json())["event"]["published_schedules"] == {other: {"include_rest": True}}
+    ws = await hass_ws_client(hass)
+    recorder.calls.clear()
+    for settings, expected in [({}, {other: {"include_rest": True}, CLIMATE: {"include_rest": False}}),
+                               ({"include_rest": True}, {other: {"include_rest": True}, CLIMATE: {"include_rest": True}}),
+                               (None, {other: {"include_rest": True}})]:
+        await ws.send_json_auto_id({"type": f"{DOMAIN}/published_schedules/save", "entity_id": CLIMATE,
+                                    "settings": settings})
+        response = await ws.receive_json()
+        assert response["success"] and response["result"]["published_schedules"] == expected
+        assert (await subscriber.receive_json())["event"]["published_schedules"] == expected
+        await engine.store.async_flush_config()
+        assert hass_storage[DOMAIN]["data"]["published_schedules"] == expected
+        await ws.send_json_auto_id({"type": f"{DOMAIN}/get"})
+        assert (await ws.receive_json())["result"]["published_schedules"] == expected
+    # Orphaned settings can be removed without requiring the device in a program.
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/published_schedules/save", "entity_id": other, "settings": None})
+    assert (await ws.receive_json())["result"]["published_schedules"] == {}
+    await engine.store.async_flush_config()
+    assert hass_storage[DOMAIN]["data"]["published_schedules"] == {}
+    assert recorder.calls == []
+
+
+async def test_publication_updates_from_two_editors_preserve_each_other(
+    hass, hass_storage, freezer, hass_ws_client,
+):
+    Recorder(hass)
+    other = "climate.bedroom"
+    engine = await setup(hass, hass_storage, freezer, [program(entities=[{"entity_id": CLIMATE}, {"entity_id": other}])], None)
+    clients = [await hass_ws_client(hass), await hass_ws_client(hass)]
+    for client, entity_id in zip(clients, [CLIMATE, other], strict=True):
+        await client.send_json_auto_id({"type": f"{DOMAIN}/published_schedules/save", "entity_id": entity_id, "settings": {}})
+    for client in clients:
+        assert (await client.receive_json())["success"]
+    assert engine.store.config["published_schedules"] == {CLIMATE: {"include_rest": False}, other: {"include_rest": False}}
+
+
+@pytest.mark.parametrize(("entity_id", "settings", "read_only", "full", "code"), [
+    ("bad", None, False, False, "invalid"),
+    (CLIMATE, {"include_rest": "yes"}, False, False, "invalid"),
+    (CLIMATE, {"arbitrary": True}, False, False, "invalid"),
+    ("climate.unknown", {}, False, False, "not_found"),
+    (CLIMATE, {}, True, False, "read_only"),
+    (CLIMATE, {}, False, True, "invalid"),
+])
+async def test_invalid_publication_save_preserves_config(
+    hass, hass_storage, freezer, hass_ws_client, entity_id, settings, read_only, full, code,
+):
+    Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    original = {f"climate.device_{i}": {"include_rest": False} for i in range(200)} if full else {}
+    engine.store.config["published_schedules"] = original.copy()
+    engine.store.read_only = read_only
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/published_schedules/save", "entity_id": entity_id, "settings": settings})
+    assert (await ws.receive_json())["error"]["code"] == code
+    assert engine.store.config["published_schedules"] == original
+    engine.store.read_only = False
