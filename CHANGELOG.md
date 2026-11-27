@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- Permanent effective-plan test matrix covers schedule resolution and runtime projection boundaries, with full module line/branch coverage (#95 T3.2).
 - Native blocks retain scalar settings and program/setting metadata plus a revision refresh marker after splitting (#95 T4.2).
 - Pure native schedule time codec with rolling weekdays, midnight splitting, optional defaults and bounded one-shot scaffolds; invalid native DST ranges are rejected (#95 T4.1).
 - Pure seven-day effective device-plan projection reuses schedule resolution, priorities and runtime skip/pause state; no publisher is active yet (#95 T3.1).

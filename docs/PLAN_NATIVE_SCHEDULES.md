@@ -193,6 +193,7 @@ Follow-up issue (not #95): planning-only role with a complete external executor 
 - [x] T2.1 / #98: settings schema and storage minor 4, including preservation of existing priorities.
 - [x] T3.0 / #102: frozen dated-plan contracts and validation.
 - [x] T3.1 / #103: effective dated plan module; dedicated matrix is T3.2.
+- [x] T3.2 / #104: 52 permanent cases; plan module 100% lines/branches.
 - [x] T4.1 / #106: temporal codec; one-minute maximum scaffolds and explicit HA wall-clock limits.
 - [x] T4.2 / #107: generic block data and deterministic revision metadata.
 - [x] T2.2 / #99: per-device WebSocket read/save with control rights, persistence and subscriber updates.

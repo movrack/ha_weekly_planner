@@ -1017,3 +1017,10 @@ réservées ont priorité. `revision` est un entier positif ou nul, jamais un bo
 Les clés sont triées et les valeurs non scalaires ou flottantes non finies refusées.
 Deux ponctuels de même instant et mêmes données sont dédoublonnés ; si les données diffèrent,
 l'encodage est refusé car un bloc HA ne peut représenter les deux actions simultanées.
+
+### Matrice du planning daté (#95 T3.2)
+
+- [x] 52 cas publics : heures fixes/solaires/aléatoires, passage de minuit, ponctuels,
+jours fériés, modes dont « suit », conditions, pauses datées, priorités et égalités,
+appareils distincts, trous sans réglage, sauts et suppressions, sources dynamiques, DST
+et stabilité sans mutation des entrées. Module `publish_plan.py` : 100 % lignes/branches.
