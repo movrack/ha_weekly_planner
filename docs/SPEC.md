@@ -998,3 +998,13 @@ sont injectés depuis le runtime, sans mutation. Les réglages du reste du temps
 les absences d'action restent des trous, les ponctuels passés ne sont pas rejoués.
 Les données de service scalaires sont copiées sans catalogue de domaines ou de champs ;
 les sources dynamiques exigent un résolveur de données injecté. La matrice dédiée suit en T3.2.
+
+### Encodage temporel natif (#95 T4.1)
+
+- [x] Sept listes de jours natifs `from`/`to`, chaque jour de semaine représentant sa prochaine date.
+Les durées sont coupées à minuit, bornées à la fenêtre ; le reste du temps est omis sauf option.
+Un ponctuel occupe au plus une minute, bornée par minuit et la prochaine entrée : il découpe
+un défaut mais ne remplace jamais une durée explicitement demandée.
+Les heures inexistantes sont avancées par un aller-retour UTC ; les intervalles inversés
+ou chevauchants en heure locale au retour d'heure sont refusés explicitement.
+HA n'accepte pas les fractions de seconde : elles sont refusées. Métadonnées : T4.2 ; matrice HA : T4.3.
