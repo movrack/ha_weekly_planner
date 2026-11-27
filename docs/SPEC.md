@@ -1008,3 +1008,12 @@ un défaut mais ne remplace jamais une durée explicitement demandée.
 Les heures inexistantes sont avancées par un aller-retour UTC ; les intervalles inversés
 ou chevauchants en heure locale au retour d'heure sont refusés explicitement.
 HA n'accepte pas les fractions de seconde : elles sont refusées. Métadonnées : T4.2 ; matrice HA : T4.3.
+
+### Données des blocs natifs (#95 T4.2)
+
+- [x] Chaque fragment conserve les valeurs scalaires génériques de son intervalle et ajoute
+`weekly_planner_program`, `weekly_planner_setting`, `actions: "rev-<n>"` ; les métadonnées
+réservées ont priorité. `revision` est un entier positif ou nul, jamais un booléen.
+Les clés sont triées et les valeurs non scalaires ou flottantes non finies refusées.
+Deux ponctuels de même instant et mêmes données sont dédoublonnés ; si les données diffèrent,
+l'encodage est refusé car un bloc HA ne peut représenter les deux actions simultanées.
