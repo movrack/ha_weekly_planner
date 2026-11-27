@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- Pure seven-day effective device-plan projection reuses schedule resolution, priorities and runtime skip/pause state; no publisher is active yet (#95 T3.1).
 - YAML mirror import/export includes native schedule publication settings: a missing key preserves choices, an empty map clears them, and invalid settings reject the entire import (#95 T2.3).
 - Native schedule publication settings can be read through WebSocket snapshots and saved per device with Home Assistant control rights; changes notify subscribers without reapplying device actions (#95 T2.2). Publication and UI remain pending.
 - Native schedule publication foundations (#95): opt-in per-device settings schema and storage minor 4, plus typed dated-plan contracts. Publication, API and UI are not available yet.

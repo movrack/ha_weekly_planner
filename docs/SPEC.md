@@ -988,3 +988,13 @@ La clé racine `published_schedules` exporte la table `{entity_id: {include_rest
 Une clé présente est validée par le même schéma que l'API (200 entrées maximum,
 `include_rest` à `false` par défaut). `null`, identifiant invalide ou option inconnue
 refuse l'import entier par le mécanisme `yaml_invalid`, sans changement partiel.
+
+### Planning daté effectif (#95 T3.1)
+
+- [x] `build_device_plan` réutilise le résolveur et son cache sur sept jours locaux, de minuit aujourd'hui à minuit J+7.
+Les conditions, modes, sources de valeurs et jours fériés sont une projection des entrées courantes, sans prédiction.
+Les pauses datées reprennent à leur échéance ; les sauts en attente et segments déjà supprimés
+sont injectés depuis le runtime, sans mutation. Les réglages du reste du temps sont marqués,
+les absences d'action restent des trous, les ponctuels passés ne sont pas rejoués.
+Les données de service scalaires sont copiées sans catalogue de domaines ou de champs ;
+les sources dynamiques exigent un résolveur de données injecté. La matrice dédiée suit en T3.2.
