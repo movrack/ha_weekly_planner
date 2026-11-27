@@ -196,6 +196,7 @@ Follow-up issue (not #95): planning-only role with a complete external executor 
 - [x] T3.2 / #104: 52 permanent cases; plan module 100% lines/branches.
 - [x] T4.1 / #106: temporal codec; one-minute maximum scaffolds and explicit HA wall-clock limits.
 - [x] T4.2 / #107: generic block data and deterministic revision metadata.
+- [x] T4.3 / #108: 47 codec cases against HA schema; full integrated suite 1,126 passed, coverage 95.70%, floor 95%.
 - [x] T2.2 / #99: per-device WebSocket read/save with control rights, persistence and subscriber updates.
 - [x] T2.3 / #100: YAML publication settings round-trip, absent-key preservation and atomic invalid imports.
 

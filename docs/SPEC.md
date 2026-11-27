@@ -1024,3 +1024,11 @@ l'encodage est refusé car un bloc HA ne peut représenter les deux actions simu
 jours fériés, modes dont « suit », conditions, pauses datées, priorités et égalités,
 appareils distincts, trous sans réglage, sauts et suppressions, sources dynamiques, DST
 et stabilité sans mutation des entrées. Module `publish_plan.py` : 100 % lignes/branches.
+
+### Matrice du codec natif (#95 T4.3)
+
+- [x] 47 cas permanents valident le vrai schéma `schedule.CONFIG_SCHEMA` de HA,
+les dates de semaine, minuit, les défauts/ponctuels, les données et révisions,
+les deux changements d'heure et leurs limites, le déterminisme et les entrées intactes.
+Codec : 100 % lignes, 98,33 % branches ; planning : 100 % lignes/branches.
+Suite intégrée : 1 126 tests, couverture globale 95,70 % ; seuil global relevé à 95 %.

@@ -36,8 +36,8 @@ source = ["custom_components/weekly_planner"]
 branch = true
 
 [tool.coverage.report]
-# Floor just below the measured 87.2 % (branch coverage included): no regression.
-fail_under = 85
+# Floor below the measured 95.70 % (branch coverage included), after native plan/codec tests.
+fail_under = 95
 show_missing = true
 skip_covered = false
 exclude_also = [
