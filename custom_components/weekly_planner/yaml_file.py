@@ -32,6 +32,7 @@ from .validation import (
     check_label,
     check_mode_config,
     check_program,
+    check_published_schedules,
     driven_entities,
     keep_pause,
 )
@@ -165,6 +166,7 @@ def render(config: dict[str, Any]) -> bytes:
         "default_mode": plain.get("default_mode"),
         "holiday_entity": plain.get(CONF_HOLIDAY_ENTITY),
         "holiday_invert": bool(plain.get(CONF_HOLIDAY_INVERT, False)),
+        "published_schedules": plain.get("published_schedules", {}),
         "labels": plain.get("labels", []),
         "programs": [program_to_file(p) for p in plain.get("programs", [])],
     }
@@ -351,13 +353,13 @@ class YamlSync:
 
     async def _async_import(self, data: bytes, file_hash: str) -> None:
         try:
-            labels, programs, vacation, mode, holiday = await self._async_validate(data)
+            labels, programs, vacation, mode, holiday, published_schedules = await self._async_validate(data)
         except (ValueError, vol.Invalid, TypeError, KeyError, AttributeError) as err:
             self._reject(file_hash, str(err))
             return
         self._importing = True
         try:
-            await self._async_apply(labels, programs, vacation, mode, holiday)
+            await self._async_apply(labels, programs, vacation, mode, holiday, published_schedules)
         finally:
             self._importing = False
         self._remember(file_hash)
@@ -375,7 +377,9 @@ class YamlSync:
             translation_key=ISSUE, translation_placeholders={"error": error[:500]},
         )
 
-    async def _async_validate(self, data: bytes) -> tuple[list[dict], list[dict], bool, dict | None, dict | None]:
+    async def _async_validate(
+        self, data: bytes,
+    ) -> tuple[list[dict], list[dict], bool, dict | None, dict | None, dict | None]:
         """Same rules as ``label/save`` and ``program/save``; nothing is modified."""
         raw = await self.hass.async_add_executor_job(_parse, data)  # pure: no Home Assistant state in the thread
         descriptions = await self._descriptions(self.hass)
@@ -418,7 +422,11 @@ class YamlSync:
             entity = raw.get(CONF_HOLIDAY_ENTITY) if CONF_HOLIDAY_ENTITY in raw else config.get(CONF_HOLIDAY_ENTITY)
             invert = raw[CONF_HOLIDAY_INVERT] if CONF_HOLIDAY_INVERT in raw else bool(config.get(CONF_HOLIDAY_INVERT))
             holiday = check_holiday_config(entity or None, invert, self.hass, driven_entities(programs, labels, self.hass))
-        return list(labels.values()), programs, raw.get("vacation", False), mode, holiday
+        published_schedules = (
+            check_published_schedules(raw["published_schedules"])
+            if "published_schedules" in raw else None
+        )
+        return list(labels.values()), programs, raw.get("vacation", False), mode, holiday, published_schedules
 
     @staticmethod
     def _clean_slot_entities(existing: dict | None, program: dict) -> dict:
@@ -434,7 +442,8 @@ class YamlSync:
             return program
 
     async def _async_apply(self, labels: list[dict], programs: list[dict], vacation: bool,
-                           mode: dict | None = None, holiday: dict | None = None) -> None:
+                           mode: dict | None = None, holiday: dict | None = None,
+                           published_schedules: dict[str, dict[str, bool]] | None = None) -> None:
         store = self.store
         new_ids = {p["id"] for p in programs}
         removed = [p for p in store.programs if p["id"] not in new_ids]
@@ -467,6 +476,8 @@ class YamlSync:
             store.config.update(mode)
         if holiday is not None:
             store.config.update(holiday)  # the engine reads the new entity on the change below
+        if published_schedules is not None:
+            store.config["published_schedules"] = published_schedules
         store.save_config(mirror=False)
         for program in removed:
             await self.engine.async_remove_program_entities(program)

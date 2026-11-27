@@ -67,7 +67,8 @@ async def test_file_created_at_start(hass, hass_storage, freezer, yaml_in_tmp):
     assert "/local/weekly_planner.yml" in text and "WITHOUT authentication" in text
     doc = _doc(yaml_in_tmp)
     assert list(doc) == ["version", "vacation", "mode_selector", "default_mode", "holiday_entity", "holiday_invert",
-                         "labels", "programs"]
+                         "published_schedules", "labels", "programs"]
+    assert doc["published_schedules"] == {}
     assert doc["version"] == 1 and doc["programs"][0]["id"] == "office"
     assert "runtime" not in text and "entities" in doc["programs"][0]
     assert engine.store.runtime["yaml_hash"] == yaml_file.digest(yaml_in_tmp.read_bytes())
@@ -117,6 +118,46 @@ async def test_hand_edit_is_imported_without_rewrite(hass, hass_storage, freezer
     # unchanged afterwards: no further import
     await _later(hass, freezer, 31)
     assert engine.store.programs[0]["revision"] == 2
+
+
+@pytest.mark.parametrize(
+    ("published", "expected"),
+    [(None, {"climate.room": {"include_rest": True}}),
+     ({}, {}),
+     ({"climate.other": {}}, {"climate.other": {"include_rest": False}})],
+)
+async def test_yaml_import_preserves_replaces_or_clears_published_schedules(
+    hass, hass_storage, freezer, yaml_in_tmp, published, expected,
+):
+    stored = {"climate.room": {"include_rest": True}}
+    engine = await _start(hass, hass_storage, freezer, config={"published_schedules": stored})
+    if published is None:
+        _edit(yaml_in_tmp, lambda doc: doc.pop("published_schedules"))
+    else:
+        _edit(yaml_in_tmp, lambda doc: doc.update(published_schedules=published))
+    await _later(hass, freezer, 31)
+    assert engine.store.config["published_schedules"] == expected
+    assert engine.store.config["vacation"] is False
+
+
+@pytest.mark.parametrize("invalid", [
+    None,
+    {"invalid": {}},
+    {"climate.room": {"unknown": True}},
+    {f"climate.room_{index}": {} for index in range(201)},
+])
+async def test_invalid_published_schedules_refuses_the_whole_yaml_import(
+    hass, hass_storage, freezer, yaml_in_tmp, invalid,
+):
+    engine = await _start(
+        hass, hass_storage, freezer,
+        config={"published_schedules": {"climate.room": {"include_rest": True}}},
+    )
+    before = json.loads(json.dumps(engine.store.config))
+    _edit(yaml_in_tmp, lambda doc: doc.update(vacation=True, published_schedules=invalid))
+    await _later(hass, freezer, 31)
+    assert engine.store.config == before
+    assert _error(hass) == "invalid_published_schedules"
 
 
 async def test_hand_edit_adds_and_removes_programs_and_labels(hass, hass_storage, freezer, yaml_in_tmp):
@@ -450,13 +491,15 @@ def test_a_program_of_the_file_becomes_profiles_with_their_day_off_follows_and_k
 def test_render_writes_defaults_for_what_is_missing_and_keeps_readable_text():
     doc = yaml.safe_load(render({}).decode())
     assert doc == {"version": 1, "vacation": False, "mode_selector": None, "default_mode": None, "holiday_entity": None,
-                   "holiday_invert": False, "labels": [], "programs": []}
+                   "holiday_invert": False, "published_schedules": {}, "labels": [], "programs": []}
     full = render({"vacation": True, "holiday_invert": True, "holiday_entity": "switch.x", "labels": [{"id": "é"}],
+                   "published_schedules": {"climate.room": {"include_rest": True}},
                    "programs": [{"id": "p", "profiles": []}]}).decode()
     parsed = yaml.safe_load(full)
     assert parsed["vacation"] is True and parsed["holiday_invert"] is True and parsed["labels"] == [{"id": "é"}]
     assert "é" in full and list(parsed)[:3] == ["version", "vacation", "mode_selector"]  # unicode kept, order kept
     assert parsed["programs"] == [{"id": "p", "modes": {}}]
+    assert parsed["published_schedules"] == {"climate.room": {"include_rest": True}}
     assert render({"holiday_invert": 1}).decode().count("holiday_invert: true") == 1
 
 

@@ -193,6 +193,7 @@ Follow-up issue (not #95): planning-only role with a complete external executor 
 - [x] T2.1 / #98: settings schema and storage minor 4, including preservation of existing priorities.
 - [x] T3.0 / #102: frozen dated-plan contracts and validation.
 - [x] T2.2 / #99: per-device WebSocket read/save with control rights, persistence and subscriber updates.
+- [x] T2.3 / #100: YAML publication settings round-trip, absent-key preservation and atomic invalid imports.
 
 **Status rule:** open issue = to do · label `in-progress` = in progress · closed = done. Each task is a sub-issue of #95; subtasks are sub-issues of their task; GitHub "blocked by" links carry the dependencies below.
 

@@ -978,3 +978,13 @@ Réponse : `{published_schedules}`. Limite globale : 200 appareils, aucun enregi
 Les restrictions d'édition existantes (lecture seule, `admin_only`) et le droit HA de contrôler l'appareil s'appliquent.
 L'ajout ou la modification exige un appareil d'un programme ; le retrait reste possible pour un appareil orphelin.
 L'enregistrement est publié aux abonnés sans réappliquer les actions.
+
+### Miroir YAML des options de publication (#95 T2.3)
+
+- [x] Import/export, absence et suppression explicite, refus atomique vérifiés.
+
+La clé racine `published_schedules` exporte la table `{entity_id: {include_rest: bool}}`.
+À l'import, son absence conserve les valeurs courantes ; `{}` efface tous les choix.
+Une clé présente est validée par le même schéma que l'API (200 entrées maximum,
+`include_rest` à `false` par défaut). `null`, identifiant invalide ou option inconnue
+refuse l'import entier par le mécanisme `yaml_invalid`, sans changement partiel.
