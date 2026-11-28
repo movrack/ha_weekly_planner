@@ -279,7 +279,7 @@ export class WpDayBar extends LitElement {
       --dot: color-mix(in srgb, var(--c) 60%, var(--primary-text-color, #000));
       border-radius: 999px 0 0 999px;
       background: linear-gradient(90deg, color-mix(in srgb, var(--c) 8%, transparent), color-mix(in srgb, var(--c) 85%, transparent));
-      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dot) 55%, transparent);
+      box-shadow: inset 0 0 0 1px var(--dot); /* opaque: the outline alone must reach 3:1 against the bar (it was 1.97:1 in the light theme at 55 %) */
     }
     .lead.on { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 20%, transparent), var(--c)); box-shadow: inset 0 0 0 1.5px var(--dot); }
     .lead.est {

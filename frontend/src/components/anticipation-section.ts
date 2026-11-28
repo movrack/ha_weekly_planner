@@ -114,7 +114,7 @@ export class WpAnticipation extends LitElement {
 
   /** Thermostats of the programs, in program order, once each. */
   private _thermostats(): string[] {
-    const ids = this.data.programs.flatMap((p) => p.entities.map((e) => e.entity_id)).filter((id) => hasThermostat([id]));
+    const ids = (this.data?.programs ?? []).flatMap((p) => p.entities.map((e) => e.entity_id)).filter((id) => hasThermostat([id]));
     return [...new Set(ids)];
   }
 

@@ -47,7 +47,7 @@ There is no catalogue of brands or devices. Weekly Planner works with existing H
 it reads the actions each entity accepts, their fields and the entity attributes from Home Assistant,
 and you choose which actions a program may use. Scenes are supported as well.
 
-### Heating preheat (optional)
+### Heating anticipation (optional)
 
 Weekly Planner can send a thermostat setting **earlier**, so the room is at the right temperature when the
 schedule says. It works with:
@@ -60,7 +60,7 @@ schedule says. It works with:
 
 Without IHP, a **fixed anticipation** (for example 30 minutes) works with any `climate` thermostat. The feature is
 off until you turn it on in the panel (**Heating anticipation**). See the French wiki recipe
-[Chauffer à l’avance](https://github.com/movrack/ha_weekly_planner/wiki/Recette-anticipation-chauffage).
+[Anticipation du chauffage](https://github.com/movrack/ha_weekly_planner/wiki/Recette-anticipation-chauffage).
 
 ## Requirements
 
@@ -266,18 +266,18 @@ data:
 More, in French: [recipes](https://github.com/movrack/ha_weekly_planner/wiki/Recettes)
 and [setting actions](https://github.com/movrack/ha_weekly_planner/wiki/Actions-generiques).
 
-## Publish a Home Assistant schedule
+## Share the times with other integrations
 
-For a device, switch on **Publish a Home Assistant schedule** (**Program settings → Devices**). Weekly Planner then
+For a device, switch on **Share this device’s times** (**Program settings → Devices**). Weekly Planner then
 keeps a read-only `schedule.weekly_<device>` entity, for example `schedule.weekly_climate_office`, that other
 integrations such as Intelligent Heating Pilot can read. Weekly Planner stays the one in charge: it keeps sending
 the commands and remains the only place where times are changed.
 
-- **Include the rest of the time** is off by default: the gaps between blocks stay empty, so the other integration
-  can prepare the next block in advance.
+- **Also share the rest of the time** is off by default: moments without a time stay empty, so the other integration
+  can anticipate.
 - Home Assistant must load the `packages` folder (`packages: !include_dir_named packages` under `homeassistant:`).
   If it does not, Repairs shows the one line to add; `configuration.yaml` is never edited.
-- Home Assistant shows this schedule read-only. If the outside planner stops, Weekly Planner keeps running the schedule.
+- Home Assistant shows these times read-only. If the other integration stops, Weekly Planner keeps applying the times.
 
 A real case, in French: [the office thermostat read by Intelligent Heating Pilot](https://github.com/movrack/ha_weekly_planner/wiki/Recette-planning-publie).
 

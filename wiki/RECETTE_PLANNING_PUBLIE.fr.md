@@ -20,10 +20,10 @@ fin à 17 h, et le réglage du reste du temps. IHP ne fait que l’avance.
 ## Étapes
 
 1. Ouvrir **Thermostat bureau**, onglet **Appareils**, puis le thermostat.
-2. Activer **Publier un planning Home Assistant**. L’entité `schedule.weekly_climate_bureau` apparaît (quelques
+2. Activer **Partager les horaires de cet appareil**. L’entité `schedule.weekly_climate_bureau` apparaît (quelques
    secondes) avec la mention **Publié**.
-3. Laisser **Inclure le reste du temps** désactivé : le bloc Éco ne cache pas le bloc Confort, et IHP peut préparer
-   les 21 °C de 8 h à l’avance.
+3. Laisser **Partager aussi le reste du temps** désactivé : l’Éco ne cache pas le Confort, et IHP peut faire de
+   l’anticipation pour les 21 °C de 8 h.
 4. Dans IHP, choisir `schedule.weekly_climate_bureau` comme planning du thermostat du bureau.
 
 ## Résultat
@@ -40,8 +40,8 @@ Weekly Planner, le planning publié suit et IHP recalcule.
   n’attend pas IHP.
 - Si Weekly Planner s’arrête brusquement (panne), le dernier planning publié reste lu par IHP, qui peut continuer à
   chauffer sans qu’aucune fin ne soit appliquée. Un arrêt normal de l’intégration vide le planning publié.
-- Avec **Inclure le reste du temps** activé, le bloc Éco est lu comme prochain bloc : IHP n’anticipe alors le bloc
-  Confort qu’une fois l’Éco commencé. À n’activer que pour un lecteur qui veut tout le planning.
+- Avec **Partager aussi le reste du temps** activé, l’Éco est lu comme prochain horaire : IHP n’anticipe alors le
+  Confort qu’une fois l’Éco commencé. À n’activer que pour un lecteur qui veut tous les horaires.
 - Désactiver la publication, ou retirer l’appareil du programme, supprime le planning publié.
 - Ici, c’est IHP qui chauffe en avance. Ne choisissez donc pas en plus une anticipation dans Weekly Planner pour
   ce thermostat (voir [Chauffer à l’avance](RECETTE_ANTICIPATION_CHAUFFAGE.fr.md)) : un seul des deux doit chauffer

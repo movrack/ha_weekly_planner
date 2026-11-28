@@ -883,6 +883,9 @@ export class WpChart extends LitElement {
       html`<span class="key"><i class=${cls} style=${color ? `--k:${color}` : ""}></i>${label}</span>`;
     const hasBands = model.planned.zones.some(z => z.value === null);
     const has = (key: string) => model.lines.some((l) => l.key === key);
+    /* the swatch wears the colour of the setting the bars/bands wear, like the zones and marks it explains */
+    const zoneColor = (zs: ReadonlyArray<{ label?: string | null }> | undefined) =>
+      labelOf(this.data, zs?.[0]?.label ?? undefined)?.color;
     return html`<div class="legend">
       ${model.markers.length || model.planned.zones.length ? item(hasBands ? (model.planned.steps.length ? "planned-mixed" : "planned-band") : "planned", hasBands ? t(lang, model.planned.steps.length ? "chart_program_mixed" : "chart_program_bands") : chartLegend(this.hass, this.entityId, model.unit, "planned", model.quantityField)) : nothing}
       ${has("measured") ? item("measured", chartLegend(this.hass, this.entityId, model.unit, "measured", model.measuredField)) : nothing}
@@ -890,9 +893,9 @@ export class WpChart extends LitElement {
       ${has("set") ? item("set", chartLegend(this.hass, this.entityId, model.unit, "set", model.quantityField)) : nothing}
       ${model.shade.length ? item("active", t(lang, "active_key")) : nothing}
       ${model.manual.length ? item("manual", t(lang, "manual")) : nothing}
-      ${model.anticipation?.some(z => !z.estimate) ? item("ant", t(lang, "chart_ant")) : nothing}
-      ${model.anticipation?.some(z => z.estimate) ? item("ant est", t(lang, "chart_ant_estimate")) : nothing}
-      ${model.noLead?.length ? item("ant-none", t(lang, "chart_ant_none")) : nothing}
+      ${model.anticipation?.some(z => !z.estimate) ? item("ant", t(lang, "chart_ant"), zoneColor(model.anticipation?.filter(z => !z.estimate))) : nothing}
+      ${model.anticipation?.some(z => z.estimate) ? item("ant est", t(lang, "chart_ant_estimate"), zoneColor(model.anticipation?.filter(z => z.estimate))) : nothing}
+      ${model.noLead?.length ? item("ant-none", t(lang, "chart_ant_none"), zoneColor(model.noLead)) : nothing}
       ${this._sources.map(source => this._sourceLegend(source))}
     </div>`;
   }
@@ -1206,17 +1209,19 @@ export class WpChart extends LitElement {
     /* active periods: same colour in light and dark themes, translucent so the curve stays readable on top */
     /* anticipation: firm = translucent fill and solid strip; estimate = dashed outline and dashed strip, lighter */
     .antz-fill { fill: var(--c); opacity: 0.2; }
-    .antz-edge { fill: var(--c); }
-    .antz.est .antz-fill { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: 0.9; }
-    .antz.est .antz-edge { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-dasharray: 4 3; }
-    .key i.ant { width: 16px; height: 12px; box-sizing: border-box; border: 0; border-bottom: 3px solid var(--primary-color);
-      background: color-mix(in srgb, var(--primary-color) 22%, transparent); }
-    .key i.ant.est { border: 1.5px dashed var(--primary-color); background: transparent; }
+    /* the outlines use the setting colour darkened (light) or lightened (dark) towards the text colour, so they keep 3:1 against the plot */
+    .antz, .antn { --dot: color-mix(in srgb, var(--c) 60%, var(--primary-text-color, #000)); }
+    .antz-edge { fill: var(--dot); }
+    .antz.est .antz-fill { fill: none; stroke: var(--dot); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: 0.9; }
+    .antz.est .antz-edge { fill: none; stroke: var(--dot); stroke-width: 1.5; stroke-dasharray: 4 3; }
+    .key i.ant { width: 16px; height: 12px; box-sizing: border-box; border: 0; border-bottom: 3px solid color-mix(in srgb, var(--k, var(--primary-color)) 60%, var(--primary-text-color, #000));
+      background: color-mix(in srgb, var(--k, var(--primary-color)) 22%, transparent); }
+    .key i.ant.est { border: 1.5px dashed color-mix(in srgb, var(--k, var(--primary-color)) 60%, var(--primary-text-color, #000)); background: transparent; }
     /* no lead needed: a thin vertical tick over the band height, pale halo behind; estimate = hollow with a dashed outline */
     .antn-halo { fill: var(--card-background-color, #fff); opacity: 0.85; }
-    .antn-tick { fill: var(--c); }
-    .antn.est .antn-tick { fill: none; stroke: var(--c); stroke-width: 1; stroke-dasharray: 3 2; }
-    .key i.ant-none { width: 3px; height: 12px; background: var(--primary-color); box-shadow: 0 0 0 2px var(--card-background-color, #fff); margin: 0 2px; }
+    .antn-tick { fill: var(--dot); }
+    .antn.est .antn-tick { fill: none; stroke: var(--dot); stroke-width: 1; stroke-dasharray: 3 2; }
+    .key i.ant-none { width: 3px; height: 12px; background: color-mix(in srgb, var(--k, var(--primary-color)) 60%, var(--primary-text-color, #000)); box-shadow: 0 0 0 2px var(--card-background-color, #fff); margin: 0 2px; }
     .shade { fill: var(--wp-active-color, var(--primary-color)); opacity: 0.28; }
     .shade-edge { fill: var(--wp-active-color, var(--primary-color)); }
     .plan { fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: butt; }

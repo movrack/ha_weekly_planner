@@ -285,7 +285,7 @@ describe("estimates (IHP has not confirmed)", () => {
   });
   it("legend texts match what is drawn, in both languages", () => {
     expect(t("fr", "ant_legend_firm")).toMatch(/^Dégradé plein/);
-    expect(t("fr", "ant_legend_estimate")).toMatch(/^Dégradé pâle.*IHP/);
+    expect(t("fr", "ant_legend_estimate")).toMatch(/^Dégradé pâle.*estimation/);
     expect(t("en", "ant_legend_estimate")).toMatch(/^Pale dashed gradient/);
   });
   it("the day bar draws estimates with their own class and spoken name", () => {

@@ -80,9 +80,10 @@ export class WpPublish extends LitElement {
           <p class="hint" id=${`pub-rest-${uid}`}>${t(lang, "pub_rest_help")}</p>
           <p class="hint">${t(lang, "pub_limit")}</p>` : nothing}
         ${v.entityId ? html`<p class="state" role="status">
-          ${v.state === "visible" ? html`<ha-icon icon="mdi:calendar-check"></ha-icon>${t(lang, "pub_state_visible")}${v.revision !== null ? ` · ${t(lang, "pub_revision", { n: String(v.revision) })}` : ""}`
+          ${v.state === "visible" ? html`<ha-icon icon="mdi:calendar-check"></ha-icon>${t(lang, "pub_state_visible")}`
             : html`<ha-icon icon="mdi:calendar-sync"></ha-icon>${t(lang, v.state === "waiting" ? "pub_state_waiting" : "pub_state_removing")}`}
-          <code>${t(lang, "pub_id", { id: v.entityId })}</code></p>` : nothing}
+          </p>
+        <details class="tech"><summary>${t(lang, "pub_details")}</summary><p class="hint"><code>${t(lang, "pub_id", { id: v.entityId })}</code>${v.revision !== null ? ` · ${t(lang, "pub_revision", { n: String(v.revision) })}` : ""}</p></details>` : nothing}
         ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}
         <p class="sr-only" role="status" aria-live="polite">${this._status}</p>
       </div>`;

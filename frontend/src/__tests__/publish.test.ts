@@ -60,26 +60,26 @@ beforeEach(() => { (globalThis as any).CustomEvent ??= class {}; });
 describe("publish section", () => {
   it("shows only the first switch while not published, with its help", () => {
     const html = flat(make({}).render());
-    expect(html).toContain("Publish a Home Assistant schedule");
+    expect(html).toContain("Share this device’s times");
     expect(html).toContain("Intelligent Heating Pilot");
-    expect(html).not.toContain("Include the rest of the time");
+    expect(html).not.toContain("Also share the rest of the time");
   });
   it("shows the rest-of-time switch, the limit and the entity once published", () => {
     const html = flat(make({}, { include_rest: false }, {}).render());
-    expect(html).toContain("Include the rest of the time");
+    expect(html).toContain("Also share the rest of the time");
     expect(html).toContain("read-only");
     expect(html).toContain("schedule.weekly_climate_office");
     expect(html).toContain("Not visible in Home Assistant yet");
   });
   it("shows the revision when the schedule is visible", () => {
     const e = make({}, { include_rest: true }, { [sched.entity_id]: { ...sched, attributes: { actions: "rev-4" } } });
-    expect(flat(e.render())).toContain("Published · Revision 4");
+    expect(flat(e.render())).toContain("Published"); expect(flat(e.render())).toContain("Revision 4");
   });
   it("saves the switch through the settings command and keeps what the server answered", async () => {
     const e = make({});
     await handlers(e.render()).filter((h) => h.event === "change")[0].fn({ target: { checked: true } });
     expect(e.hass.callWS).toHaveBeenCalledWith({ type: "weekly_planner/published_schedules/save", entity_id: "climate.office", settings: { include_rest: false } });
-    expect(flat(e.render())).toContain("Include the rest of the time");
+    expect(flat(e.render())).toContain("Also share the rest of the time");
     await handlers(e.render()).filter((h) => h.event === "change")[1].fn({ target: { checked: true } });
     expect(e.hass.callWS).toHaveBeenLastCalledWith({ type: "weekly_planner/published_schedules/save", entity_id: "climate.office", settings: { include_rest: true } });
   });
@@ -97,6 +97,6 @@ describe("publish section", () => {
     e.hass.callWS = vi.fn(async () => { throw { code: "unauthorized", message: "Rights refused" }; });
     await e._save(null);
     expect(flat(e.render())).toContain("Rights refused");
-    expect(flat(e.render())).toContain("Include the rest of the time");
+    expect(flat(e.render())).toContain("Also share the rest of the time");
   });
 });

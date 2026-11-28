@@ -1,6 +1,6 @@
 Français
 
-# Chauffer à l’avance pour être à 19 °C à l’heure
+# Anticipation du chauffage pour être à 19 °C à l’heure
 
 Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
@@ -55,7 +55,7 @@ Dans l’horaire, **Anticipation aujourd’hui** donne la phrase du jour (« Auj
 ## À savoir
 
 - Les **points pleins** n’apparaissent que dans l’heure qui précède l’horaire (la durée de **Anticipation maximale**), et
-  seulement si la pièce est plus froide que la température demandée. Pièce déjà chaude : pas d’avance, donc pas de dégradé, mais un **repère** arrondi au début de l’horaire (légende : **Repère : pas d’avance nécessaire (la pièce est déjà assez chaude)**) ; il est creux, en pointillés, quand c’est une estimation. Le graphique du jour montre le même repère, et le formulaire de l’horaire dit « Aucune avance nécessaire : la pièce est déjà assez chaude pour… ».
+  seulement si la pièce est plus froide que la température demandée. Pièce déjà chaude : pas d’avance, donc pas de dégradé, mais un **repère** arrondi au début de l’horaire (légende : **Petit repère arrondi : pas d’avance nécessaire (la pièce est déjà assez chaude)**) ; il est creux, en pointillés, quand c’est une estimation. Le graphique du jour montre le même repère, et le formulaire de l’horaire dit « Aucune avance nécessaire : la pièce est déjà assez chaude pour… ».
 - Avant cela, les barres montrent des **points clairs** : une estimation d’IHP pour les 24 prochaines heures, recalculée
   toutes les 15 minutes. Elle n’envoie rien au thermostat et devient des points pleins à l’approche de l’horaire. Sans
   réponse d’IHP, il n’y a pas d’estimation.

@@ -95,10 +95,10 @@ _Avoid_: réactivation (à la fin d'une pause)
 
 **Planning publié** (schedule publié):
 Pour un appareil choisi, un planning Home Assistant (`schedule.weekly_<appareil>`) écrit par Weekly Planner, que d'autres intégrations, comme Intelligent Heating Pilot, peuvent lire. Il reflète ce que l'appareil doit faire (priorités, modes, conditions, pauses, jours fériés déjà pris en compte). Il est en lecture seule dans Home Assistant : les horaires se changent dans Weekly Planner, qui reste celui qui commande.
-_Avoid_: planning natif, helper, copie du planning
+_Avoid_: planning natif, helper, copie du planning. Dans l’interface, « planning » ne désigne que l’objet Home Assistant (détails techniques) ; le contenu se dit « horaires » (« Partager les horaires de cet appareil »).
 
 **Reste du temps (planning publié)**:
-Option du planning publié : si elle est activée, le réglage « Le reste du temps » de l'appareil est publié lui aussi comme des blocs ; sinon les creux restent vides, et l'autre intégration peut préparer le bloc suivant à l'avance. Désactivée par défaut.
+Option « Partager aussi le reste du temps » du planning publié : si elle est activée, le réglage « Le reste du temps » de l'appareil est partagé lui aussi ; sinon les moments sans horaire restent vides, et l'autre intégration peut faire de l'anticipation. Désactivée par défaut.
 _Avoid_: inclure l'éco, remplissage
 
 **Fichier de configuration**:
@@ -106,16 +106,13 @@ Le fichier `weekly_planner.yml` qui reflète les programmes et se relit quand on
 _Avoid_: fichier YAML (pour l'utilisateur), export
 
 **Anticipation** (EN: **Anticipation**):
-Appliquer un réglage avant le début normal de l’horaire. L’anticipation est fixe ou calculée par l’intégration facultative Intelligent Heating Pilot (IHP). Weekly Planner reste celui qui commande l’appareil.
-_Avoid_: avance, délai fixe, démarrage optimal garanti, prédiction garantie
+Appliquer un réglage avant le début normal de l’horaire. L’anticipation est fixe ou calculée par l’intégration facultative Intelligent Heating Pilot (IHP). Weekly Planner reste celui qui commande l’appareil. La période entre le début de l’anticipation et le début normal de l’horaire se montre par un dégradé aux couleurs du réglage.
+_Avoid_: préchauffage, chauffer à l’avance, avance, délai fixe, démarrage optimal garanti, prédiction garantie
 
 **Estimation / projection** (EN: **Estimate / projection**):
-Anticipation calculée à l’avance par IHP pour un horaire encore hors de la fenêtre ferme (dans les 24 prochaines heures), affichée en points clairs et jamais appliquée à l’appareil. Elle devient ferme (points pleins) quand la fenêtre s’ouvre.
+Anticipation calculée à l’avance par IHP pour un horaire encore hors de la fenêtre ferme (dans les 24 prochaines heures), affichée en dégradé pâle en pointillés et jamais appliquée à l’appareil. Elle devient ferme (dégradé plein) quand la fenêtre s’ouvre.
 _Avoid_: prévision garantie, anticipation confirmée
 
 **Pas d’avance nécessaire** (EN: **No lead needed**):
-Réponse d’IHP « démarrer à l’heure du créneau » : la pièce est déjà assez chaude, l’avance est nulle. Montrée par un trait vertical fin au début normal de l’horaire (plein, ou creux en pointillés pour une estimation), pas par des points.
-_Avoid_: anticipation de 0 minute (c’est un réglage fixe, sans trait), erreur
-
-**Préchauffage** (EN: **Preheating**):
-La période de chauffage entre le début de l’anticipation et le début normal de l’horaire, représentée par de petits points de la couleur du réglage.
+Réponse d’IHP « démarrer à l’heure du créneau » : la pièce est déjà assez chaude, l’avance est nulle. Montrée par un petit repère arrondi au début normal de l’horaire (plein, ou en pointillés pour une estimation), pas par un dégradé.
+_Avoid_: anticipation de 0 minute (c’est un réglage fixe, sans repère), erreur

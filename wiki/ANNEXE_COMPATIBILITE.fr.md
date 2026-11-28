@@ -41,10 +41,10 @@ position n’offre que l’ouverture et la fermeture, une lampe sans variateur n
   appareils, les réunir dans un programme ([Plusieurs appareils](GUIDE_PLUSIEURS_APPAREILS.fr.md)) ; pour une suite
   d’actions, un script.
 
-## Préchauffage : Versatile Thermostat et Intelligent Heating Pilot
+## Anticipation : Versatile Thermostat et Intelligent Heating Pilot
 
 Pour qu’une pièce soit à la bonne température **à l’heure**, Weekly Planner peut envoyer le réglage d’un thermostat
-plus tôt ([Chauffer à l’avance](RECETTE_ANTICIPATION_CHAUFFAGE.fr.md)). Compatibilité :
+plus tôt ([Anticipation du chauffage](RECETTE_ANTICIPATION_CHAUFFAGE.fr.md)). Compatibilité :
 
 | Composant | Rôle | À savoir |
 |---|---|---|
