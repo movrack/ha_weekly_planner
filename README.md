@@ -47,6 +47,21 @@ There is no catalogue of brands or devices. Weekly Planner works with existing H
 it reads the actions each entity accepts, their fields and the entity attributes from Home Assistant,
 and you choose which actions a program may use. Scenes are supported as well.
 
+### Heating preheat (optional)
+
+Weekly Planner can send a thermostat setting **earlier**, so the room is at the right temperature when the
+schedule says. It works with:
+
+- **[Versatile Thermostat](https://github.com/jmcollin78/versatile_thermostat)** (tested with 10.6.6): its
+  presets (Eco, Comfort…) and `preset_temperatures` are read to know the target temperature.
+- **[Intelligent Heating Pilot](https://github.com/RastaChaum/Intelligent-Heating-Pilot)** (IHP, tested with 0.8.0):
+  it only **calculates** the start time (it learns each room's heating speed); Weekly Planner stays the only one
+  that sends the setting. Create one IHP device per Versatile Thermostat, with **no scheduler that commands the thermostat and no wake-up source** (a native Home Assistant `schedule.*` helper is fine if **Drive Native Schedules** stays off: IHP then only calculates and fills its own sensors).
+
+Without IHP, a **fixed anticipation** (for example 30 minutes) works with any `climate` thermostat. The feature is
+off until you turn it on in the panel (**Heating anticipation**). See the French wiki recipe
+[Chauffer à l’avance](https://github.com/movrack/ha_weekly_planner/wiki/Recette-anticipation-chauffage).
+
 ## Requirements
 
 - Home Assistant **2026.10.0 or later**.
@@ -250,6 +265,21 @@ data:
 
 More, in French: [recipes](https://github.com/movrack/ha_weekly_planner/wiki/Recettes)
 and [setting actions](https://github.com/movrack/ha_weekly_planner/wiki/Actions-generiques).
+
+## Publish a Home Assistant schedule
+
+For a device, switch on **Publish a Home Assistant schedule** (**Program settings → Devices**). Weekly Planner then
+keeps a read-only `schedule.weekly_<device>` entity, for example `schedule.weekly_climate_office`, that other
+integrations such as Intelligent Heating Pilot can read. Weekly Planner stays the one in charge: it keeps sending
+the commands and remains the only place where times are changed.
+
+- **Include the rest of the time** is off by default: the gaps between blocks stay empty, so the other integration
+  can prepare the next block in advance.
+- Home Assistant must load the `packages` folder (`packages: !include_dir_named packages` under `homeassistant:`).
+  If it does not, Repairs shows the one line to add; `configuration.yaml` is never edited.
+- Home Assistant shows this schedule read-only. If the outside planner stops, Weekly Planner keeps running the schedule.
+
+A real case, in French: [the office thermostat read by Intelligent Heating Pilot](https://github.com/movrack/ha_weekly_planner/wiki/Recette-planning-publie).
 
 ## How it runs
 

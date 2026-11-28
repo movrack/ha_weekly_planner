@@ -5,10 +5,13 @@
 import { slotKey } from "./actions";
 import { newId as defaultNewId } from "./planner";
 import { applicable, applies, findOverlap, normaliseEntities, sharesDevice } from "./slots";
-import type { Program, Slot } from "./types";
+import type { Anticipation, Program, Slot } from "./types";
 
 /** What an edit changes in a slot (never its id, devices or seed). */
-export type SlotPatch = Partial<Pick<Slot, "start" | "end" | "label" | "conditions" | "color">>;
+export type SlotPatch = Partial<Pick<Slot, "start" | "end" | "label" | "end_label" | "conditions" | "color">> & {
+  /** null: the slot follows its program again (heating anticipation, #95). */
+  anticipation?: Anticipation | null;
+};
 /** A patch, or null: the slot stops running (for the device, or for every device). */
 export type SlotChange = SlotPatch | null;
 
@@ -26,7 +29,10 @@ function setEntities(slot: Slot, list: string[] | undefined): Slot {
 
 function patched(slot: Slot, change: SlotPatch): Slot {
   const clean = Object.fromEntries(Object.entries(change).filter(([, v]) => v !== undefined));
-  return { ...slot, ...structuredClone(clean) };
+  const out: Slot = { ...slot, ...structuredClone(clean) };
+  if (change.anticipation === null) delete out.anticipation; // null: follows the program again (#95)
+  if (change.end_label === null) delete out.end_label; // null: no longer a start / stop slot (issue #93)
+  return out;
 }
 
 /** The slot for exactly these devices, normalised (D5). Null: no device left, the slot must be deleted. */

@@ -342,7 +342,7 @@ racine
                                          entities? (appareils visés, § 8.2), seed? (graine du délai, § 8.2)
                        follows? (§ 37.2, ADR 0002), holiday? : {copy: 0..6, day?: slots[], off?: true} | {day: slots[], off?: true} (§ 5.11)
 runtime (`weekly_planner.runtime`) : par entité → segment courant, action en attente, reprises ; par programme → profil actif,
-                     skip_at ; `conditions` → dernières valeurs connues des conditions (persistées pour le démarrage, § 5.5) ;
+                     skip_at ; `conditions` → dernières valeurs connues des conditions (persistées pour le démarrage, § 5.5) ; `published` → révision et empreinte de chaque planning natif publié (#95) ;
                      `holiday` → {date, on, previous?: {date, on}} : drapeau férié du jour et de la veille (§ 5.11)
 journal (`weekly_planner.journal`) : 14 jours glissants, deux sortes d'entrées : segment décidé
                      (`at, entity_id, segment, program_id, slot_id, action`) et action réellement envoyée (`at, entity_id, sent: true, action, reason`)
@@ -961,11 +961,11 @@ Objectif du propriétaire : suivre l’échelle de qualité des intégrations de
 - [x] Noter le niveau visé et les exemptions dans `docs/DECISIONS.md` et une ligne dans le README.
 - Silver et Gold : étudiés seulement, non planifiés.
 
-## Publication de plannings natifs (#95 — fondations)
+## 39. Publication de plannings natifs (#95)
 
 - [x] T2.1 : schéma générique des appareils publiés, validation stricte et stockage minor 4. La présence de la clé active la publication ; `include_rest` vaut `false` par défaut. Les fichiers antérieurs reçoivent `{}` ; un minor futur est refusé sans écriture. Aucun appareil ne doit exister pour conserver son choix.
 - [x] T3.0 : contrat interne immuable `PublishedInterval` / `DevicePlan` : dates avec fuseau, ordre chronologique, fin strictement après le début ; `end=None` représente un ponctuel.
-- Publication effective, API, import/export YAML et interface : tâches suivantes du plan `PLAN_NATIVE_SCHEDULES.md`, pas encore disponibles.
+- Publication effective (T5–T6) et contrat IHP (T8) : sections ci-dessous. Interface de la carte (T7) : section ci-dessous.
 
 ### API de publication par appareil (#95 T2.2)
 
@@ -978,6 +978,15 @@ Réponse : `{published_schedules}`. Limite globale : 200 appareils, aucun enregi
 Les restrictions d'édition existantes (lecture seule, `admin_only`) et le droit HA de contrôler l'appareil s'appliquent.
 L'ajout ou la modification exige un appareil d'un programme ; le retrait reste possible pour un appareil orphelin.
 L'enregistrement est publié aux abonnés sans réappliquer les actions.
+
+### Interface de la carte : publier un planning (#95 T7)
+
+- [x] Composant `wp-publish` (`components/publish-section.ts`, logique pure dans `publish.ts`), affiché sous chaque appareil de l'onglet **Appareils** de la fiche du programme. Deux interrupteurs à étiquette visible : **Publier un planning Home Assistant** ; **Inclure le reste du temps**, présent seulement si le premier est activé (désactivé = `settings: null`, le choix du reste du temps est alors oublié).
+- [x] Chaque changement est enregistré tout de suite par `weekly_planner/published_schedules/save` (réglage global de l'appareil, hors brouillon du programme) ; la réponse du serveur fait foi, puis l'abonnement `weekly_planner/subscribe` prend le relais.
+- [x] « Ne jamais disparaître » : les interrupteurs restent affichés, grisés (`disabled` + `aria-disabled`), avec une raison visible : **Lecture seule** (`can_edit` faux ou `read_only`), **réservé aux administrateurs** (`is_admin` faux ; la carte est plus stricte que le serveur, qui accepte aussi qui contrôle l'appareil), **Enregistrez d'abord le programme** (appareil pas encore enregistré).
+- [x] État affiché : identifiant `schedule.weekly_<slug>` (même calcul que le serveur) ; **Publié** quand l'entité existe, avec la révision lue dans l'attribut `actions` (`rev-<n>`) du bloc actif quand il y en a un ; **pas encore visible** (réglage enregistré, entité absente : renvoi vers Réparations) ; **en cours de retrait**. L'avis Repairs « packages non activés » n'est pas dans les données envoyées à la carte : elle déduit seulement l'absence de l'entité.
+- [x] Textes `pub_*` fr/en (mêmes clés et mêmes variables, test dédié) : « un planning que d'autres intégrations, comme Intelligent Heating Pilot, peuvent lire ; Weekly Planner reste celui qui commande » ; limite : Home Assistant le montre en lecture seule, et si le planificateur extérieur s'arrête, Weekly Planner continue d'appliquer le planning.
+- [x] Tests : `publish.test.ts` (logique, états grisés, enregistrement, refus, parité fr/en).
 
 ### Miroir YAML des options de publication (#95 T2.3)
 
@@ -998,6 +1007,14 @@ sont injectés depuis le runtime, sans mutation. Les réglages du reste du temps
 les absences d'action restent des trous, les ponctuels passés ne sont pas rejoués.
 Les données de service scalaires sont copiées sans catalogue de domaines ou de champs ;
 les sources dynamiques exigent un résolveur de données injecté. La matrice dédiée suit en T3.2.
+- [x] Horaire « Avec un réglage de fin » (#93) : publié comme un bloc avec le réglage de début, de son début
+à sa fin ou jusqu'à un changement plus tôt du plan de l'appareil (le moteur envoie alors ce changement),
+puis le réglage de fin comme un ponctuel à l'heure de fin. Le début suit les règles des ponctuels
+(vacances, programme coupé, conditions, priorité strictement supérieure) ; une fois le début parti,
+la fin est engagée comme dans le moteur. Sans début, la fin part quand même, sauf vacances, programme coupé
+sans pause ou horaire plus prioritaire en cours. Les sauts et suppressions manuelles ne s'appliquent pas
+à ces deux ordres dans le planning publié. Le planning publié garde le début prévu, jamais le début anticipé
+(§ 40) : IHP calcule sa propre avance à partir de ce bloc.
 
 ### Encodage temporel natif (#95 T4.1)
 
@@ -1032,3 +1049,93 @@ les dates de semaine, minuit, les défauts/ponctuels, les données et révisions
 les deux changements d'heure et leurs limites, le déterminisme et les entrées intactes.
 Codec : 100 % lignes, 98,33 % branches ; planning : 100 % lignes/branches.
 Suite intégrée : 1 126 tests, couverture globale 95,70 % ; seuil global relevé à 95 %.
+
+### Publication du paquet (#95 T5.1)
+
+- [x] Module `publisher.py`. Fichier `<config>/packages/weekly_planner_schedules.yaml`, une entrée
+`schedule` par appareil publié et géré (`schedule.weekly_<slug de l'entity_id>`, ex. `schedule.weekly_climate_office` ;
+deux identifiants de même slug reçoivent un suffixe stable), nom « Weekly Planner : <nom de l'appareil> »
+dans la langue de HA, icône `mdi:calendar-clock`.
+- Le fichier commence par un en-tête propriétaire ; un fichier sans cet en-tête ou un lien symbolique à ce chemin
+n'est jamais écrit ni supprimé (avis Repairs `schedule_package_foreign`).
+- Contenu JSON indenté (JSON est du YAML valide), clés triées : un même plan donne les mêmes octets.
+Écriture atomique (fichier temporaire du même dossier, `fsync`, renommage), seulement si le contenu change.
+- Empreinte SHA-256 sémantique par appareil (nom + jours encodés avec la révision 0) ; la révision `rev-<n>`
+augmente de 1 quand l'empreinte change. Révisions et empreintes sont réservées dans le runtime
+(`published`, écrit immédiatement) après l'écriture du fichier et avant le rechargement : un rechargement raté
+ne réutilise jamais une révision pour un autre contenu, un nouvel essai identique reste possible.
+- `schedule.reload` est appelé en contexte système (sans utilisateur), une fois par écriture, et une fois au premier
+passage de chaque instance même si le fichier restauré est identique (sans le réécrire). L'intégration `schedule`
+est chargée si elle ne l'est pas.
+- Un appareil dont le plan ne peut pas être encodé (limite DST, ponctuels contradictoires) garde son entrée précédente,
+avec un avertissement dans le journal.
+
+### Déclencheurs de régénération (#95 T5.2)
+
+- [x] Le moteur appelle `on_plan_change` après chaque publication de son état (`_notify_listeners`) : démarrage,
+minuit local (réveil existant), éditions, modes, conditions, pause, vacances, jour férié, saut. Un changement d'état
+d'une entité lue par `data_sources` déclenche seulement la publication, jamais une réapplication d'action.
+- Rien n'est publié avant que le moteur soit prêt (fin de la stabilisation) : le plan est toujours régénéré avant
+la première écriture. Rien n'est fait tant qu'aucun appareil n'est publié et qu'aucun paquet n'existe.
+- Coalescence : la première demande arme un délai de 2 s (`COALESCE_S`), les suivantes s'y regroupent.
+L'instantané (programmes copiés, réglages, conditions, modes, jour férié, sauts et suppressions du runtime,
+états des sources, heures solaires précalculées sur la boucle de J-2 à J+9) est pris sur la boucle avec des rendus
+de main ; le résolveur, le codec, les empreintes et le rendu tournent dans l'exécuteur par lots de 25 appareils,
+avec un cache d'occurrences propre à la génération.
+- Une génération est abandonnée si une demande plus récente arrive pendant son calcul, ou si le publieur s'arrête :
+une génération périmée n'écrase jamais une plus récente. Une génération et une écriture à la fois (verrou).
+
+### Avis Repairs du paquet (#95 T5.3)
+
+- [x] Après chaque rechargement, la configuration HA est relue par le chargeur de HA (paquets fusionnés) :
+si le paquet `weekly_planner_schedules` n'y figure pas, l'avis `schedule_packages_missing` donne le chemin du fichier
+et la ligne à ajouter sous `homeassistant:` (`packages: !include_dir_named packages`). `configuration.yaml` n'est
+jamais modifié. Configuration illisible : avis inchangé. Avis retiré quand le paquet est chargé ou que plus rien
+n'est publié. Module `package_notice.py` (pas `repairs.py` : HA chargerait ce nom comme plateforme de réparation
+et exigerait un flux de correction). Textes EN/FR dans `translations/*.json` (`issues`).
+
+### Performance de la publication (#95 T5.4)
+
+- [x] `tests/test_performance.py` (h), charge 50 × 4 × 3 × 7 × 6 avec les 200 appareils publiés : plus long
+écart de boucle sous 50 ms (meilleur de 3, asyncio en mode normal comme dans HA ; en mode debug de pytest chaque
+callback extrait sa pile avec un `os.stat` par cadre, chacun attendant le GIL tenu par l'exécuteur) ;
+une écriture et un rechargement, puis aucun pour une génération identique ; une rafale de 200 demandes donne une
+génération, une écriture, un rechargement ; publication complète mesurée ≈ 0,3 s (plafond 2 s).
+
+### Cycle de vie (#95 T6.1, T6.2)
+
+- [x] Option retirée ou appareil retiré de tous les programmes : entrée supprimée, écriture, rechargement.
+- Déchargement de l'entrée : chaque planning publié reste avec des jours vides (état `off`, IHP restaure sa consigne),
+puis plus aucune génération n'est acceptée. Arrêt de Home Assistant : rien n'est vidé (la semaine reste publiée).
+- Suppression de l'intégration : le paquet (s'il porte l'en-tête) est supprimé, `schedule.reload` appelé, avis retirés.
+- Redémarrage : le fichier identique est rechargé une fois sans réécriture ; révisions reprises du runtime.
+- Limite : après un plantage, la dernière semaine publiée reste, sans fin appliquée par Weekly.
+
+### Contrat IHP (#95 T8)
+
+- [x] `tests/test_ihp_contract.py` simule IHP v0.8.0 sans l'installer : filtre de rafraîchissement (état,
+`next_event` ou attribut `actions`) et lecteur natif (`schedule.get_schedule`, aujourd'hui + 7 jours, premier bloc
+futur ; cible = `temperature` du bloc avec « Drive Native Schedules », sinon préréglage confort). Revendication de
+compatibilité : IHP v0.8.0 seulement ; une autre version est déclarée compatible après relecture de sa source
+et passage de ces tests. Weekly n'appelle jamais IHP et applique toujours ses transitions normales.
+
+
+## 40. Anticipation du chauffage (#95)
+
+Contrat approuvé et liste d’avancement : `docs/PLAN_HEATING_ANTICIPATION.md` tant que le travail est en cours ; décisions durables dans DECISIONS (2026-11-25).
+
+- [x] Calcul IHP facultatif et correspondance thermostat → appareil ; aucune dépendance obligatoire, aucune écriture extérieure.
+- [x] Activation globale (automatique), anticipation maximale, choix par programme et par horaire (automatique, fixe, désactivée) avec héritage.
+- [x] Prévisions par appareil, rafraîchissement toutes les 15 minutes, repli si la réponse est nulle ou en erreur, anticipation nulle valable, état actif conservé au redémarrage.
+- [x] Annulation et restauration au recalcul, intervention manuelle respectée jusqu’au début normal, débuts qui se chevauchent dans l’ordre chronologique, priorités et conditions existantes.
+- [x] Préréglages à température connue, anticipation fixe sans comparaison de températures, horaires ponctuels et de nuit.
+- [x] Zones de points accessibles, début prévu et réel en direct, contrôles global, programme et horaire, traductions (carte testée ; essai réel en production sur le thermostat du bureau).
+- [x] Contrôles de non-régression et Bronze ; vérification dans un vrai navigateur (thème sombre, 360 px et 1440 px).
+
+Estimations (projections) : hors de la fenêtre ferme (début plus éloigné que l’horizon : l’anticipation maximale en Automatique, la durée fixe en Fixe) et dans les 24 heures suivantes, le planificateur garde une estimation par début et par thermostat, marquée `projected: true`, dans `anticipation.predictions` de l’instantané. Automatique : un appel `calculate_anticipated_start_time` (même service, délai de 3 s, cible demandée, plafonné par l’anticipation maximale), au plus un par début et par thermostat toutes les 15 minutes (même cadence que le sondage) ; les appels d’un cycle partent ensemble. Rien n’est demandé quand l’anticipation globale est désactivée, que la cible est inconnue, que l’appareil est désactivé ou qu’IHP se tait ou répond null : pas d’estimation alors. Fixe : la durée connue, sans appel, valeur ferme. Une estimation n’existe qu’en mémoire, n’est jamais enregistrée et ne commande jamais le thermostat : la superposition, le réveil de la prochaine transition, la détection d’un changement manuel et l’état « actif » l’ignorent. À l’ouverture de la fenêtre, l’enregistrement ferme la remplace. Carte : les estimations sont dessinées en dégradé pâle avec un contour en pointillés sur les barres (comparateur, barres du jour, semaine et horaires en barres, demain compris), en bande pointillée sur le graphique du jour (l’anticipation ferme est une bande pleine ; la ligne « Prévu » ne change pas), avec le nom accessible « Anticipation estimée de … à … », et en « Estimation : le chauffage démarrerait vers … pour être prêt à … » dans le dialogue de l’horaire. La légende sous les barres a une entrée pour le dégradé plein, plus « Dégradé pâle en pointillés : estimation » seulement quand une estimation est dessinée.
+
+Marque « pas d’avance nécessaire » : quand IHP répond « démarrer à l’heure du créneau » (pièce déjà assez chaude), l’enregistrement serveur a `start == at` (avance 0, source `ihp`). La carte dessine alors une **marque** : sur les barres (comparer, jour, semaine, demain), un repère arrondi (petite pastille de 6 px) au début normal de l’horaire, contour dans la couleur du réglage (forme distincte du dégradé, des hachures de pause, du trait de fin #93 et du trait « maintenant ») ; plein pour une réponse ferme, creux à contour en pointillés pour une estimation (`projected`). Sur le graphique du jour, un trait fin à la même heure avec une info-bulle `<title>`, sans toucher à la ligne « Prévu ». Nom accessible : « Pas d’avance nécessaire à {heure} (la pièce est déjà assez chaude) », suivi de « , estimé » pour une estimation. Les légendes (sous les barres et du graphique) gagnent l’entrée « Repère : pas d’avance nécessaire (la pièce est déjà assez chaude) » seulement quand une telle marque existe. Dans le formulaire de l’horaire, « Anticipation aujourd’hui » dit « Aucune avance nécessaire : la pièce est déjà assez chaude pour {heure}. » (« Estimation : aucune avance nécessaire… » pour une estimation), sans heure réelle de démarrage. Rien n’est dessiné pour une anticipation fixe à 0 min, ni sans enregistrement.
+
+Un seul acteur par thermostat : si un appareil IHP commande lui-même le thermostat (planificateur autre qu’un planning natif `schedule.*`, source de réveil, ou « Drive Native Schedules » activé), Weekly Planner n’anticipe pas ce thermostat, ni en Automatique ni en Fixe. Un planning natif seul, sans pilotage direct, laisse IHP calculer sans rien commander : Weekly Planner garde la main. La commande d’enregistrement de l’anticipation est refusée en lecture seule.
+
+L’anticipation est une exception explicite au §5.3 : un changement extérieur pendant l’intervalle d’anticipation supprime les écritures anticipées suivantes jusqu’au début normal de l’horaire. Elle n’ajoute pas de dérogation générale aux horaires ordinaires. Dans un même programme, une anticipation active survit aux frontières normales intermédiaires ; les autres programmes suivent toujours le §5.4 bis.

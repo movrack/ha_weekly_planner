@@ -148,6 +148,10 @@ class PlannerStore:
         """Write the configuration to disk now (a delayed save would be lost by a reload of the entry)."""
         await self._config.async_save(self.config)
 
+    async def async_flush_runtime(self) -> None:
+        """Write the runtime now (native schedule revisions are reserved before a reload, #95)."""
+        await self._runtime.async_save(self.runtime)
+
     def save_runtime(self) -> None:
         self._runtime.async_delay_save(lambda: self.runtime, 1)
 

@@ -31,6 +31,7 @@ from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 
 from .actions import call_for, resolve_action
+from .anticipation import Anticipation
 from .conditions import ConditionTracker, condition_key
 from .const import (
     CONF_HOLIDAY_ENTITY,
@@ -71,6 +72,7 @@ from .resolver import (
     default_label,
     has_holiday,
     holiday_setting,
+    is_start_stop,
     next_transition,
     occurrences_around,
     resolve_entity,
@@ -242,6 +244,7 @@ class PlannerEngine:
         self.entry_id = entry_id
         self.store = store
         self.options = options
+        self.anticipation = Anticipation(self)
         self.conditions = ConditionTracker(timedelta(minutes=options.get("debounce_min", 2)))
         self._unsubs: list[CALLBACK_TYPE] = []  # state listeners, rebuilt on config changes
         self._static_unsubs: list[CALLBACK_TYPE] = []  # lifecycle listeners
@@ -278,6 +281,11 @@ class PlannerEngine:
         self._holiday_timer: CALLBACK_TYPE | None = None
         self._holiday_started: date | None = None
         self._held: dict[str, datetime] = {}  # held program -> last tick before the hold (its one-shots)
+        # Native schedule publication (#95): called after every publication of the plan and when a live data
+        # source changes; the publisher coalesces these calls. Entities read by ``data_sources``.
+        self.on_plan_change: Callable[[], None] | None = None
+        self.publisher: Any = None
+        self._source_entities: set[str] = set()
 
     # ------------------------------------------------------------------ lifecycle
 
@@ -373,6 +381,8 @@ class PlannerEngine:
             self._notifying = False
             self._notification_view = None
             self._status_memo = {}
+        if self.on_plan_change is not None:
+            self.on_plan_change()  # edits, modes, conditions, pause, day off, skip, midnight: regenerate (#95)
 
     @contextmanager
     def shared_pass(self, occurrences: OccurrenceCache | None = None) -> Iterator[_Pass]:
@@ -399,6 +409,26 @@ class PlannerEngine:
         return self._notification_view
 
     # ------------------------------------------------------------------ helpers
+
+    @property
+    def ready(self) -> bool:
+        """Started (after the stabilization delay) and not stopped: the plan is known."""
+        return self._ready and not self._stopped
+
+    def publication_inputs(self) -> dict[str, Any]:
+        """Live inputs of the effective plan, read at one instant (the publisher copies what it keeps)."""
+        now = dt_util.utcnow()
+        runtime = self.store.runtime
+        skip_at = {pid: moment for pid, prt in runtime["programs"].items()
+                   if (moment := self.store.parse(prt.get("skip_at"))) is not None}
+        suppressed = {eid: tuple(rt["segment"]) for eid, rt in runtime["entities"].items()
+                      if rt.get("suppressed") and rt.get("segment")}
+        return {
+            "now": now, "tz": self.tz, "programs": list(self.store.programs), "labels": self.labels,
+            "descriptions": self.descriptions, "vacation": self.store.config.get("vacation", False),
+            "profiles": self._profiles(), "effective": dict(self.conditions.effective()),
+            "holiday": self.holiday_view(now), "skip_at": skip_at, "suppressed": suppressed,
+        }
 
     @property
     def reapply_default(self) -> bool:
@@ -506,11 +536,13 @@ class PlannerEngine:
                         if (v := self.rt(entity["entity_id"]).get("verification"))}
         return {
             "program_id": program_id,
+            "anticipation": [r for r in self.anticipation.records if r["program_id"] == program_id],
             "no_schedule_for_mode": ctx.profiles.get(program_id) == NO_PROFILE,
             **({"verification": verification} if verification else {}),
             **({"paused_until": program["paused_until"]} if program.get("paused_until") else {}),
             **({"holiday": {"copy": setting["copy"]} if "copy" in setting else {"own": True}} if setting else {}),
             "current_slots": current,
+            "committed_ends": self.committed_ends(program_id),
             "next_change": nxt.isoformat() if nxt else None,
             "skip_next": skip_at,
             "skip_next_targets": self._skip_targets(ctx, program, skip_at),
@@ -564,12 +596,23 @@ class PlannerEngine:
                 if not occ.runs:
                     continue
                 action = ctx.resolve(program, entity_id, slot.get("label"))
+                if is_start_stop(slot):  # two events (issue #93): its setting, then the end setting
+                    end_action = ctx.resolve(program, entity_id, slot["end_label"])
+                    if action is not None and occ.start > now:
+                        edges[occ.start] = {"oneshot": True, "action": action, "label": slot.get("label")}
+                    if end_action is not None and occ.end > now:
+                        edges.setdefault(occ.end, {"oneshot": True, "action": end_action, "label": slot["end_label"]})
+                    continue
                 if action is None:
                     continue
                 if occ.start > now:
                     edges[occ.start] = {"oneshot": occ.end is None, "action": action, "label": slot.get("label")}
                 if occ.end is not None and occ.end > now:
                     edges.setdefault(occ.end, {"oneshot": False, "action": None, "label": None})
+        for end in self.store.runtime.get("ends") or []:  # committed ends (issue #93), whatever the mode
+            moment = self.store.parse(end.get("at"))
+            if end["entity_id"] == entity_id and moment is not None and moment > now:
+                edges[moment] = {"oneshot": True, "action": end["action"], "label": end["label"]}
         for moment in sorted(edges):
             seg = self._segment_in(ctx, entity_id, moment)
             edge = edges[moment]
@@ -595,11 +638,17 @@ class PlannerEngine:
         actions += [action for program in self.store.programs for entity in program["entities"]
                     for action in entity.get("label_overrides", {}).values()]
         watched |= {action["target_entity_id"] for action in actions if action.get("target_entity_id")}
+        # Live data sources only refresh the published schedules (#95), never reapply an action.
+        self._source_entities = {source["entity_id"] for action in actions
+                                 for source in (action.get("data_sources") or {}).values() if source.get("entity_id")}
+        watched |= self._source_entities
         watched |= self._conditions_by_entity.keys()
         if selector := self.store.config.get("mode_selector"):
             watched.add(selector)
         if holiday := self._holiday_config()[0]:
             watched.add(holiday)
+        watched |= {e.entity_id for e in er.async_get(self.hass).entities.values()
+                    if e.platform == "intelligent_heating_pilot" and e.domain == "switch"}
         if watched:
             self._unsubs.append(async_track_state_change_event(self.hass, sorted(watched), self._on_state))
 
@@ -621,6 +670,8 @@ class PlannerEngine:
     def _on_state(self, event: Event) -> None:
         if not self._ready:
             return
+        if self.on_plan_change is not None and event.data["entity_id"] in self._source_entities:
+            self.on_plan_change()
         now = dt_util.utcnow()
         if self._lock.locked() or self._deferred_states:
             # A pass is deciding from its own view of the inputs: handle this change right after it,
@@ -660,6 +711,9 @@ class PlannerEngine:
             yield self._async_mode_changed_locked
         if entity_id == self._holiday_config()[0]:
             yield self._async_holiday_event
+        self.anticipation.manual_change(entity_id, old, new, now)
+        if entity_id.startswith("switch.") and (entry := er.async_get(self.hass).async_get(entity_id)) and entry.platform == "intelligent_heating_pilot":
+            yield partial(self._async_recompute, "anticipation")
         cond_changed = False
         conditions = self._conditions_by_entity.get(entity_id, [])
         before_settle = self.conditions.next_settle() if conditions else None
@@ -721,6 +775,7 @@ class PlannerEngine:
         # Day off (issue #54): just after midnight, the programs with a day-off setting send nothing until the
         # entity settled (at most HOLIDAY_SETTLE_S); then their orders and one-shots of the wait go out at once.
         held = self._holiday_programs(ctx) if waiting else set()
+        await self.anticipation.refresh(ctx, now, reason)
         last_tick = self.store.parse(self.store.runtime.get("last_tick")) or now
         for pid in held:
             self._held.setdefault(pid, last_tick)
@@ -731,13 +786,23 @@ class PlannerEngine:
         entities = sorted(ctx.owners)  # every managed entity
         segments: dict[str, Segment] = {}
         for entity_id in entities:
-            segments[entity_id] = self._segment_in(ctx, entity_id, now)
+            segments[entity_id] = self.anticipation.overlay(ctx, entity_id, self._segment_in(ctx, entity_id, now), now)
             if not await self._pause():
                 return
+        completed_anticipations = {eid for eid in entities
+            if (previous := self.rt(eid).get("segment")) and previous[0] in ("anticipation", "anticipation_manual")
+            and not segments[eid].key[0].startswith("anticipation")
+            and any(occ.start == now and (occ.end is None or is_start_stop(slot))
+                for program in ctx.programs for occ, slot in occurrences_around(
+                    active_profile(program, ctx.profiles), now, ctx.tz, ctx.sun,
+                    program_id=program["id"], cache=ctx.occurrences, entity_id=eid, holiday=ctx.holiday))}
         await self._fire_one_shots(now, excluded | held, ctx=ctx, segments=segments, since=released)
         for entity_id in entities:
             if entity_id in held_entities:
                 continue  # decided again when the wait ends
+            if entity_id in completed_anticipations:
+                self._enter_segment(entity_id, segments[entity_id], list(segments[entity_id].key), now)
+                continue  # normal one-shot just applied; do not undo it with the rest-of-time setting
             await self._process_entity(entity_id, reason, now, affected, segments[entity_id], ctx.by_id)
             if not await self._pause():
                 return
@@ -839,37 +904,69 @@ class PlannerEngine:
     async def _fire_one_shots(self, now: datetime, excluded: set[str] | None = None, *,
                               ctx: _Pass | None = None, segments: dict[str, Segment] | None = None,
                               since: dict[str, datetime] | None = None) -> None:
-        """Run the slots without an end whose time came since the last tick (spec § 5.2).
+        """Run the slots without an end whose time came since the last tick (spec § 5.2), and both events of
+        the start / stop slots (issue #93).
 
         ``segments`` are the segments of this recompute at ``now`` (the same values a fresh
         lookup gives: sending an action changes none of their inputs). ``since``: programs whose
         one-shots waited (day-off settle, issue #54) and the tick they wait from.
+
+        Start / stop slots: conditions, a pause and a disabled program block the start only; the end goes
+        out at its time in a timed pause too. Once a start went out, its end is committed in the runtime
+        (``ends``) and goes out at its time whatever happens meanwhile (mode change, edit, program disabled,
+        global suspension, restart).
         """
         last = self.store.parse(self.store.runtime.get("last_tick"))
         ctx = ctx or _Pass(self)
-        if last is None or ctx.vacation:
+        if last is None:
             return
         excluded = excluded or set()
         since = since or {}
-        due: list[tuple[str, dict]] = []
+        # (moment, device, action, end to commit or None); sorted by time before sending (stable)
+        due: list[tuple[datetime, str, dict, dict | None]] = []
+        committed = self._due_ends(now)
+        sent_ends = {(c["program_id"], c["slot_id"], c["at"], c["entity_id"]) for c in committed}
+        due += [(self.store.parse(c["at"]) or now, c["entity_id"], c["action"], None) for c in committed]
+        if ctx.vacation:
+            await self._send_due(due)
+            return
 
-        def due_for(program: dict, eid: str, slot: dict) -> None:
-            action = ctx.resolve(program, eid, slot.get("label"))
+        def due_for(program: dict, eid: str, slot: dict, moment: datetime, event: str, occ) -> None:
+            label_id = slot.get("end_label") if event == "end" else slot.get("label")
+            if event == "end" and (program["id"], slot["id"], occ.end.isoformat(), eid) in sent_ends:
+                return  # its committed copy just went out
+            action = ctx.resolve(program, eid, label_id)
             if action is None:
                 return
             seg = segments[eid] if segments is not None else self._segment_in(ctx, eid, now)
             higher = seg.in_slot and seg.program_id != program["id"] and self._priority(seg.program_id, ctx.by_id) < program.get("priority", DEFAULT_PRIORITY)
-            if not higher:  # skipped under a higher priority slot (Q-L)
-                due.append((eid, action))
+            if higher:  # skipped under a higher priority slot (Q-L)
+                return
+            end = None
+            if event == "start" and is_start_stop(slot) and occ.end > now:
+                end_action = ctx.resolve(program, eid, slot["end_label"])
+                if end_action is not None:
+                    end = {"program_id": program["id"], "slot_id": slot["id"], "entity_id": eid,
+                           "at": occ.end.isoformat(), "label": slot["end_label"], "action": end_action}
+            due.append((moment, eid, action, end))
 
-        def fires(occ, slot: dict, after: datetime) -> bool:
-            return (occ.end is None and occ.runs and after < occ.start <= now
-                    and ctx.check(slot.get("conditions", [])))
+        def events(occ, slot: dict, after: datetime, starts: bool) -> list[tuple[datetime, str]]:
+            if not occ.runs:
+                return []
+            found = []
+            if (starts and (occ.end is None or is_start_stop(slot)) and after < occ.start <= now
+                    and ctx.check(slot.get("conditions", []))):
+                found.append((occ.start, "start"))
+            if is_start_stop(slot) and after < occ.end <= now:
+                found.append((occ.end, "end"))
+            return found
 
         local_day = now.astimezone(ctx.tz).date()
         for program in ctx.programs:
-            if program["id"] in excluded or not program.get("enabled", True) or not ctx.check(program.get("conditions", [])):
+            enabled = program.get("enabled", True)
+            if program["id"] in excluded or not (enabled or program.get("paused_until")):
                 continue
+            starts = enabled and ctx.check(program.get("conditions", []))
             profile = active_profile(program, ctx.profiles)
             eids = [entity["entity_id"] for entity in program["entities"]]
             after = min(since.get(program["id"], last), last)
@@ -878,22 +975,41 @@ class PlannerEngine:
                                             ctx.holiday)
                 if not day.lists:  # one timeline for every device: same order as before lists existed
                     for occ, slot in day.all():
-                        if fires(occ, slot, after):
+                        for moment, event in events(occ, slot, after, starts):
                             for eid in eids:
-                                due_for(program, eid, slot)
+                                due_for(program, eid, slot, moment, event, occ)
                     continue
                 # Per-device timelines (#34): a one-shot of the cover inside a thermostat slot runs for
                 # the cover, a one-shot never reaches a device it does not apply to.
-                found = [(occ.start, index, eid, slot) for index, eid in enumerate(eids)
-                         for occ, slot in day.device(eid) if fires(occ, slot, after)]
+                found = [(moment, index, eid, slot, event, occ) for index, eid in enumerate(eids)
+                         for occ, slot in day.device(eid) for moment, event in events(occ, slot, after, starts)]
                 found.sort(key=lambda item: (item[0], item[1]))  # by time, then program order of devices
-                for _start, _index, eid, slot in found:
-                    due_for(program, eid, slot)
-        for eid, action in due:
-            await self._async_send(eid, action, "one_shot", oneshot=True)
+                for moment, _index, eid, slot, event, occ in found:
+                    due_for(program, eid, slot, moment, event, occ)
+        await self._send_due(due)
         for prt in self.store.runtime["programs"].values():
             if prt.pop("skip_consumed", False):
                 prt.pop("skip_at", None)
+
+    async def _send_due(self, due: list[tuple[datetime, str, dict, dict | None]]) -> None:
+        """Send the events of a tick in time order; a start / stop start commits its end once sent."""
+        for _moment, eid, action, end in sorted(due, key=lambda item: item[0]):
+            if end is not None and end not in self.store.runtime.setdefault("ends", []):
+                self.store.runtime["ends"].append(end)
+            await self._async_send(eid, action, "one_shot", oneshot=True)
+
+    def _due_ends(self, now: datetime) -> list[dict]:
+        """Committed ends (issue #93) whose time came: taken out of the runtime, to be sent now."""
+        ends = self.store.runtime.get("ends") or []
+        due = [end for end in ends if (self.store.parse(end.get("at")) or now) <= now]
+        if due:
+            self.store.runtime["ends"] = [end for end in ends if end not in due]
+        return due
+
+    def committed_ends(self, program_id: str | None = None) -> list[dict]:
+        """Ends waiting to go out (issue #93), without their action: ``{entity_id, at, label, slot_id}``."""
+        return [{"entity_id": e["entity_id"], "at": e["at"], "label": e["label"], "slot_id": e["slot_id"]}
+                for e in self.store.runtime.get("ends") or [] if program_id is None or e["program_id"] == program_id]
 
     def _priority(self, program_id: str | None, programs: dict[str, dict] | None = None) -> int:
         if programs is not None:
@@ -916,9 +1032,11 @@ class PlannerEngine:
             next_transition(self.store.programs, now, self.tz, self.sun, active_profiles=self._profiles(),
                             cache=occurrences, holiday=self.holiday_view(now)),
             self.conditions.next_settle(),
+            self.anticipation.next_transition(now),
             self._next_local_midnight(now),
             self._holiday_settles_at(now),
         ]
+        candidates += [self.store.parse(end.get("at")) for end in self.store.runtime.get("ends") or []]
         for rt in self.store.runtime["entities"].values():
             candidates.append(self.store.parse(rt.get("retry_at")))
             candidates.append(self.store.parse(rt.get("notify_at")))
@@ -1008,6 +1126,19 @@ class PlannerEngine:
             )
             if self._action_generations.get(entity_id, 0) != generation:
                 return  # a cancellation-resistant service completed for an obsolete task
+            if segment and segment[0] == "anticipation":
+                for record in self.anticipation.records:
+                    if record["entity_id"] == entity_id and record["program_id"] == segment[1] and record["slot_id"] == segment[2] and record["at"] == segment[3]:
+                        record.setdefault("actual_start", dt_util.utcnow().isoformat())
+                        if record.get("end_label") and record.get("end"):
+                            program = self.store.program(record["program_id"])
+                            end_action = self.resolve(program, entity_id, record["end_label"]) if program else None
+                            end = {"program_id": record["program_id"], "slot_id": record["slot_id"],
+                                   "entity_id": entity_id, "at": record["end"],
+                                   "label": record["end_label"], "action": end_action}
+                            if end_action and end not in self.store.runtime.setdefault("ends", []):
+                                self.store.runtime["ends"].append(end)
+                        self.store.save_runtime()
         except asyncio.CancelledError:
             raise
         except ServiceValidationError as err:

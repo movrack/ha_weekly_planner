@@ -21,6 +21,7 @@ from .frontend import (
     async_unregister_panel,
 )
 from .messages import message
+from .publisher import SchedulePublisher, async_remove_package
 from .registry import async_finish_mode_migration
 from .store import ConfigStoreError, PlannerStore
 from .websocket import _descriptions
@@ -60,6 +61,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WeeklyPlannerConfigEntry
     async_finish_mode_migration(hass, entry, store)  # old per-program selects and their repair issue
     engine = PlannerEngine(hass, store, dict(entry.options), entry.entry_id)
     entry.runtime_data = engine
+    publisher = engine.publisher = SchedulePublisher(hass, engine)  # native schedules (#95), opt-in per device
+    engine.on_plan_change = publisher.request
     yaml_sync = YamlSync(hass, engine, _descriptions)
     await yaml_sync.async_start()  # a hand-edited file is imported before the entities exist
     store.on_config_saved = yaml_sync.schedule_write
@@ -78,7 +81,8 @@ async def _async_options_updated(hass: HomeAssistant, entry: WeeklyPlannerConfig
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: WeeklyPlannerConfigEntry) -> bool:
-    """Unload a config entry."""
+    """Unload a config entry; the published native schedules become empty (#95)."""
+    await entry.runtime_data.publisher.async_stop(empty=True)
     await entry.runtime_data.async_stop()
     async_unregister_panel(hass)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
@@ -90,3 +94,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     store = PlannerStore(hass)
     await store.async_remove()
     await hass.async_add_executor_job(yaml_file.remove_files, yaml_file.yaml_path(hass))
+    await async_remove_package(hass)  # the generated schedules package, never a user file

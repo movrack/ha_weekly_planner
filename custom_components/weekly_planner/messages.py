@@ -32,6 +32,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "resync_reason_unavailable": "unavailable",
         "resync_reason_duplicate": "same command already sent to this device",
         "resync_reason_other_program": "driven by another program",
+        "schedule_name": "Weekly Planner: {device}",
     },
     "fr": {
         "unavailable": "{entity} est indisponible : son action planifiée est toujours en attente.",
@@ -54,6 +55,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "resync_reason_unavailable": "indisponible",
         "resync_reason_duplicate": "même commande déjà envoyée à cet appareil",
         "resync_reason_other_program": "piloté par un autre programme",
+        "schedule_name": "Weekly Planner : {device}",
     },
 }
 

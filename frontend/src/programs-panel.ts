@@ -6,6 +6,7 @@ import { keyed } from "lit/directives/keyed.js";
 import "./editors/program-editor";
 import "./components/priority-list";
 import "./components/overview";
+import "./components/anticipation-section";
 import { competition, sharedDevices } from "./priority-groups";
 import { displayName } from "./components/gestures";
 import { subscribePlanner } from "./planner";
@@ -131,7 +132,8 @@ export class WpProgramsPanel extends LitElement {
   /** The card as a compact list, for the programs the list shows (every program when no filter is on), in the order of the list. */
   _overview(programs: Program[]) {
     const shown = viewPrograms(this.hass, programs, this._view).map((p) => p.id);
-    return html`<wp-overview .hass=${this.hass} .programs=${filterCount(this._view) ? shown : undefined} .order=${shown}></wp-overview>`;
+    return html`<wp-anticipation .hass=${this.hass} .data=${this._data} ?canEdit=${this._canManage}></wp-anticipation>
+      <wp-overview .hass=${this.hass} .programs=${filterCount(this._view) ? shown : undefined} .order=${shown}></wp-overview>`;
   }
 
   _openDuplicate(): void {

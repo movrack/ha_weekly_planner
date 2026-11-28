@@ -199,6 +199,12 @@ Follow-up issue (not #95): planning-only role with a complete external executor 
 - [x] T4.3 / #108: 47 codec cases against HA schema; full integrated suite 1,126 passed, coverage 95.70%, floor 95%.
 - [x] T2.2 / #99: per-device WebSocket read/save with control rights, persistence and subscriber updates.
 - [x] T2.3 / #100: YAML publication settings round-trip, absent-key preservation and atomic invalid imports.
+- [x] T5.1 / #110: `publisher.py` (owned atomic package, fingerprints, reserved revisions, system reload), reproduced from the accepted design; uncommitted.
+- [x] T5.2 / #111: engine `on_plan_change` hook, data-source refresh, coalesced executor generations, stale rejection; uncommitted.
+- [x] T5.3 / #112: Repairs notices `schedule_packages_missing` / `schedule_package_foreign` in `package_notice.py`, FR/EN; uncommitted.
+- [x] T5.4 / #113: performance (h) in `tests/test_performance.py`; uncommitted.
+- [x] T6.1 / #115, T6.2 / #116: option off, removed device, unload, uninstall, restart, stale generations; uncommitted.
+- [x] T8 / #121: `tests/test_ihp_contract.py` (IHP v0.8.0 simulated); uncommitted.
 
 **Status rule:** open issue = to do · label `in-progress` = in progress · closed = done. Each task is a sub-issue of #95; subtasks are sub-issues of their task; GitHub "blocked by" links carry the dependencies below.
 

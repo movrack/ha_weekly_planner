@@ -66,8 +66,8 @@ async def test_file_created_at_start(hass, hass_storage, freezer, yaml_in_tmp):
     assert text.startswith("# Weekly Planner configuration")
     assert "/local/weekly_planner.yml" in text and "WITHOUT authentication" in text
     doc = _doc(yaml_in_tmp)
-    assert list(doc) == ["version", "vacation", "mode_selector", "default_mode", "holiday_entity", "holiday_invert",
-                         "published_schedules", "labels", "programs"]
+    assert list(doc) == ["version", "vacation", "anticipation", "mode_selector", "default_mode", "holiday_entity",
+                         "holiday_invert", "published_schedules", "labels", "programs"]
     assert doc["published_schedules"] == {}
     assert doc["version"] == 1 and doc["programs"][0]["id"] == "office"
     assert "runtime" not in text and "entities" in doc["programs"][0]
@@ -490,14 +490,15 @@ def test_a_program_of_the_file_becomes_profiles_with_their_day_off_follows_and_k
 
 def test_render_writes_defaults_for_what_is_missing_and_keeps_readable_text():
     doc = yaml.safe_load(render({}).decode())
-    assert doc == {"version": 1, "vacation": False, "mode_selector": None, "default_mode": None, "holiday_entity": None,
-                   "holiday_invert": False, "published_schedules": {}, "labels": [], "programs": []}
+    assert doc == {"version": 1, "vacation": False, "anticipation": {}, "mode_selector": None, "default_mode": None,
+                   "holiday_entity": None, "holiday_invert": False, "published_schedules": {}, "labels": [],
+                   "programs": []}
     full = render({"vacation": True, "holiday_invert": True, "holiday_entity": "switch.x", "labels": [{"id": "é"}],
                    "published_schedules": {"climate.room": {"include_rest": True}},
                    "programs": [{"id": "p", "profiles": []}]}).decode()
     parsed = yaml.safe_load(full)
     assert parsed["vacation"] is True and parsed["holiday_invert"] is True and parsed["labels"] == [{"id": "é"}]
-    assert "é" in full and list(parsed)[:3] == ["version", "vacation", "mode_selector"]  # unicode kept, order kept
+    assert "é" in full and list(parsed)[:4] == ["version", "vacation", "anticipation", "mode_selector"]  # unicode kept, order kept
     assert parsed["programs"] == [{"id": "p", "modes": {}}]
     assert parsed["published_schedules"] == {"climate.room": {"include_rest": True}}
     assert render({"holiday_invert": 1}).decode().count("holiday_invert: true") == 1

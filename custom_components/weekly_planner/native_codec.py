@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, time, timedelta, tzinfo
+from itertools import pairwise
 from math import isfinite
 from typing import TypedDict
 
@@ -31,7 +32,8 @@ def _data(interval: PublishedInterval, revision: int) -> dict[str, Scalar]:
     )
     for key, value in values.items():
         if not isinstance(key, str) or not isinstance(value, (bool, int, float, str)):
-            raise ValueError("native schedule data must contain string keys and scalar values")
+            # ValueError on purpose: every unpublishable plan fails the same way for the publisher.
+            raise ValueError("native schedule data must contain string keys and scalar values")  # noqa: TRY004
         if isinstance(value, float) and not isfinite(value):
             raise ValueError("native schedule data requires finite floats")
     return dict(sorted(values.items()))
@@ -156,7 +158,7 @@ def encode_native_schedule(
 
     for blocks in result.values():
         blocks.sort(key=lambda block: (block["from"], block["to"]))
-        for previous, current in zip(blocks, blocks[1:]):
+        for previous, current in pairwise(blocks):
             if previous["to"] > current["from"]:
                 raise ValueError("overlapping native wall-time intervals")
     return result

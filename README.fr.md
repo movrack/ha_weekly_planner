@@ -48,6 +48,23 @@ Assistant existantes : il lit dans Home Assistant les actions que chaque entité
 et les attributs de l’entité, et vous choisissez les actions qu’un programme peut utiliser. Les scènes
 sont prises en charge aussi.
 
+### Préchauffage du chauffage (facultatif)
+
+Weekly Planner peut envoyer un réglage de thermostat **plus tôt**, pour que la pièce soit à la bonne température à
+l’heure prévue. Il fonctionne avec :
+
+- **[Versatile Thermostat](https://github.com/jmcollin78/versatile_thermostat)** (testé avec la 10.6.6) : ses
+  préréglages (Éco, Confort…) et leurs températures (`preset_temperatures`) servent à connaître la température visée.
+- **[Intelligent Heating Pilot](https://github.com/RastaChaum/Intelligent-Heating-Pilot)** (IHP, testé avec la 0.8.0) :
+  il **calcule** seulement l’heure de départ (il apprend la vitesse de chauffe de chaque pièce) ; Weekly Planner reste
+  le seul à envoyer le réglage. Créez un appareil IHP par Versatile Thermostat, **sans planificateur qui commande le thermostat ni source de
+  réveil** (un planning natif Home Assistant `schedule.*` convient si **Drive Native Schedules** reste désactivé : IHP
+  ne fait alors que calculer et renseigner ses propres capteurs).
+
+Sans IHP, une **anticipation fixe** (par exemple 30 minutes) marche avec n’importe quel thermostat `climate`. La
+fonction est désactivée tant qu’on ne l’active pas dans le panneau (**Anticipation du chauffage**). Voir la recette
+[Chauffer à l’avance](https://github.com/movrack/ha_weekly_planner/wiki/Recette-anticipation-chauffage).
+
 ## Prérequis
 
 - Home Assistant **2026.10.0 ou ultérieur**.
@@ -253,6 +270,22 @@ data:
 
 D’autres exemples : [recettes](https://github.com/movrack/ha_weekly_planner/wiki/Recettes)
 et [actions des réglages](https://github.com/movrack/ha_weekly_planner/wiki/Actions-generiques).
+
+## Publier un planning Home Assistant
+
+Pour un appareil, activez **Publier un planning Home Assistant** (**Fiche du programme → Appareils**). Weekly Planner
+tient alors à jour une entité `schedule.weekly_<appareil>` en lecture seule, par exemple
+`schedule.weekly_climate_bureau`, que d’autres intégrations comme Intelligent Heating Pilot peuvent lire. Weekly Planner
+reste celui qui commande : il continue d’envoyer les commandes et reste le seul endroit où l’on change les horaires.
+
+- **Inclure le reste du temps** est désactivé au départ : les creux entre les blocs restent vides, pour que l’autre
+  intégration puisse préparer le bloc suivant à l’avance.
+- Home Assistant doit charger le dossier `packages` (`packages: !include_dir_named packages` sous `homeassistant:`).
+  Sinon, Réparations affiche la ligne à ajouter ; `configuration.yaml` n’est jamais modifié.
+- Home Assistant montre ce planning en lecture seule. Si le planificateur extérieur s’arrête, Weekly Planner continue
+  d’appliquer le planning.
+
+Un cas réel : [le thermostat du bureau lu par Intelligent Heating Pilot](https://github.com/movrack/ha_weekly_planner/wiki/Recette-planning-publie).
 
 ## Fonctionnement
 

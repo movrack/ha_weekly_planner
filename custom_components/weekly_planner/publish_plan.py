@@ -16,8 +16,16 @@ from .const import DEFAULT_PRIORITY
 from .modes import effective_profile
 from .publish_types import DevicePlan, PublishedInterval
 from .resolver import (
-    NO_HOLIDAY, ConditionCheck, Holiday, OccurrenceCache, Resolve, Segment,
-    active_profile, occurrences_around, resolve_entity,
+    NO_HOLIDAY,
+    ConditionCheck,
+    Holiday,
+    OccurrenceCache,
+    Resolve,
+    Segment,
+    active_profile,
+    is_start_stop,
+    occurrences_around,
+    resolve_entity,
 )
 from .timeline import SunProvider, local_datetime
 
@@ -37,6 +45,22 @@ def _values(entity_id: str, action: dict, action_data: ActionData | None) -> dic
     return {key: value for key, value in data.items()
             if isinstance(key, str) and isinstance(value, (bool, int, float, str))
             and not (isinstance(value, float) and not math.isfinite(value))}
+
+
+def _carve(intervals: list[PublishedInterval], block: PublishedInterval) -> list[PublishedInterval]:
+    """Replace the part of the duration intervals under ``block`` by ``block`` (one-shots are kept)."""
+    kept: list[PublishedInterval] = []
+    for interval in intervals:
+        if interval.end is None or interval.end <= block.start or interval.start >= block.end:
+            kept.append(interval)
+            continue
+        if interval.start < block.start:
+            kept.append(replace(interval, end=block.start))
+        if interval.end > block.end:
+            kept.append(replace(interval, start=block.end))
+    kept.append(block)
+    kept.sort(key=lambda interval: interval.start)
+    return kept
 
 
 def build_device_plan(
@@ -78,6 +102,12 @@ def build_device_plan(
     from the caller's snapshot (for example ``call_for(...).service_data()``).
     Sources without this callback raise rather than publishing fallback values.
     Non-scalar data is omitted because native schedule data accepts scalars only.
+
+    A slot with an end setting (``end_label``, issue #93) is a block: its setting from its start
+    until its end, or until the device's plan changes earlier (the engine then sends that change),
+    followed by a one-shot with the end setting at its end. Its start follows the one-shot rules;
+    once the start runs, the end is committed like in the engine. Without its start, the end
+    still runs unless vacation, a plain disabled program or a higher priority slot stops it.
     """
     if now.utcoffset() is None:
         raise ValueError("now must be timezone-aware")
@@ -99,6 +129,7 @@ def build_device_plan(
         raise ValueError("skip_at must be timezone-aware")
     boundaries = {start, end, now}
     shots: list[tuple[datetime, dict, dict]] = []
+    stops: list[tuple[datetime, datetime, dict, dict]] = []
     for moment in pauses.values():
         if start < moment < end:
             boundaries.add(moment)
@@ -121,6 +152,8 @@ def build_device_plan(
                         boundaries.add(edge)
                 if eid == entity_id and occ.end is None and now <= occ.start < end:
                     shots.append((occ.start, program, slot))
+                if eid == entity_id and is_start_stop(slot) and occ.end > start and occ.start < end:
+                    stops.append((occ.start, occ.end, program, slot))
 
     def programs_at(moment: datetime) -> list[dict]:
         return [{**p, "enabled": True} if p["id"] in pauses and moment >= pauses[p["id"]] else p
@@ -166,19 +199,45 @@ def build_device_plan(
         else:
             intervals.append(interval)
     by_id = {p["id"]: p for p in programs}
-    for moment, program, slot in shots:
+
+    def outranked(moment: datetime, program: dict, current: list[dict]) -> bool:
+        seg = segment(entity_id, moment, current)
+        return bool(seg.in_slot and seg.program_id != program["id"]
+                    and by_id[seg.program_id].get("priority", DEFAULT_PRIORITY) < program.get("priority", DEFAULT_PRIORITY))
+
+    def start_action(moment: datetime, program: dict, slot: dict) -> dict | None:
+        """The setting a one-shot (or the start of a slot with an end setting) sends, or None."""
         current = programs_at(moment)
         enabled = next(p for p in current if p["id"] == program["id"]).get("enabled", True)
         if vacation or not enabled or not conditions_ok(program.get("conditions", [])) or not conditions_ok(slot.get("conditions", [])):
-            continue
+            return None
         action = resolve(program, entity_id, slot.get("label"))
-        if action is None:
+        return None if action is None or outranked(moment, program, current) else action
+
+    for begin, finish, program, slot in stops:
+        action = start_action(begin, program, slot)
+        if action is not None:
+            key = segment(entity_id, begin, programs_at(begin)).key
+            stop = next((m for m in ordered if begin < m < finish
+                         and segment(entity_id, m, programs_at(m)).key != key), finish)
+            # Never empty: occurrences end after the window start and begin before its end.
+            intervals = _carve(intervals, PublishedInterval(
+                max(begin, start), min(stop, end), _values(entity_id, action, action_data),
+                slot.get("label") or "", program["id"], False))
+        if not now <= finish < end:
             continue
-        seg = segment(entity_id, moment, current)
-        if (seg.in_slot and seg.program_id != program["id"]
-                and by_id[seg.program_id].get("priority", DEFAULT_PRIORITY) < program.get("priority", DEFAULT_PRIORITY)):
-            continue
-        intervals.append(PublishedInterval(moment, None, _values(entity_id, action, action_data),
-                                           slot.get("label") or "", program["id"], False))
+        current = programs_at(finish)
+        live = next(p for p in current if p["id"] == program["id"])
+        end_action = resolve(program, entity_id, slot["end_label"])
+        if end_action is not None and (action is not None or (
+                not vacation and (live.get("enabled", True) or live.get("paused_until"))
+                and not outranked(finish, program, current))):
+            intervals.append(PublishedInterval(finish, None, _values(entity_id, end_action, action_data),
+                                               slot["end_label"], program["id"], False))
+    for moment, program, slot in shots:
+        action = start_action(moment, program, slot)
+        if action is not None:
+            intervals.append(PublishedInterval(moment, None, _values(entity_id, action, action_data),
+                                               slot.get("label") or "", program["id"], False))
     intervals.sort(key=lambda interval: interval.start)
     return DevicePlan(entity_id, today, tuple(intervals))

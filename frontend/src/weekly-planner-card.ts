@@ -12,6 +12,7 @@ import "./components/day-bar";
 import "./components/radial-day";
 import { pauseChoice } from "./components/confirm";
 import { sunDir } from "./components/day-bar";
+import { leadZone, legendKeys, noLeadMark } from "./anticipation";
 import "./components/dialog";
 import "./components/mode-notice";
 import "./components/schedule-dialog";
@@ -20,7 +21,7 @@ import { scopeKey } from "./components/schedule-dialog";
 import type { Scope } from "./components/schedule-dialog";
 import { nb } from "./actions";
 import { cardIdentity, chartKey, isChartOpen, loadChartChoices, openHistory, saveChartChoices, WEEK_KEY } from "./chart-state";
-import { actionText, appliedAction, labelDomains, labelName, labelOf } from "./labels";
+import { actionText, appliedAction, labelDomains, labelName, labelOf, startStopSpan } from "./labels";
 import { errorText, strings, t } from "./i18n";
 import { loadServiceNames, onServiceNames, serviceNamesVersion } from "./services";
 import { reloadIfOutdated } from "./update";
@@ -431,6 +432,7 @@ export class WeeklyPlannerCard extends LitElement {
       ${anyHold ? html`<p class="chint" role="status">${hold.hint ? t(lang, "hold_hint") : nothing}</p>` : nothing}
       ${week}${holidayShown}
       <div class="caxis" aria-hidden="true">${[0, 6, 12, 18, 24].map((h) => html`<span class="h${h}" style="left:${(h / 24) * 100}%">${h === 24 ? fmtDayEnd(lang) : fmtClock(lang, h * 60)}</span>`)}</div>
+      ${this._antLegend(lang)}
     </div>`;
   }
 
@@ -468,7 +470,7 @@ export class WeeklyPlannerCard extends LitElement {
           endSun: slot.end ? sunDir(slot.end) : null, startSpec: slot.start, endSpec: slot.end ?? null, marker: !slot.end,
           startBase: slot.start.random_minutes ? specMinutes(this.hass, { ...slot.start, random_minutes: 0 }) : null,
           endBase: slot.end?.random_minutes ? specMinutes(this.hass, { ...slot.end, random_minutes: 0 }) : null,
-          ...(program.enabled ? {} : { paused: true }), ...extra };
+          ...startStopSpan(this.hass, data, slot, label), ...(program.enabled ? {} : { paused: true }), ...extra };
       };
       const date = localDateIso(at, this._tz);
       const { today: resolved, previous } = this._deviceDays(program.id, date, entityId);
@@ -490,6 +492,7 @@ export class WeeklyPlannerCard extends LitElement {
           ...(r.start_base ? { startBase: localMinutes(r.start_base, this._tz) } : {}),
           ...(r.end_base && endMs !== null && endMs < bounds.endMs ? { endBase: localMinutes(r.end_base, this._tz) } : {}),
           sun: "sun" in slot.start || Boolean(slot.end && "sun" in slot.end), startMs, endMs,
+          ...(spill ? {} : this._lead(entityId, slot.id, startMs, bounds.startMs)),
         }));
       }
       // Until a preview arrives, only exact fixed schedules have an honest fallback.
@@ -503,8 +506,42 @@ export class WeeklyPlannerCard extends LitElement {
         const start = nominal(slot.start), end = nominal(slot.end ?? null);
         if (start !== null) spans.push(mk(slot, start, end === null ? start + 10 : end > start ? end : DAY));
       }
+      if (offset === 0) spans.push(...this._committedEnds(program, entityId, bounds, spans));
     }
     return spans;
+  }
+
+  /** Legend under the bars: one line per kind of dots drawn (firm, estimated). */
+  private _antLegend(lang: string) {
+    const keys = legendKeys(this._data?.anticipation?.predictions);
+    return keys.length ? html`<p class="clegend">${keys.map((k, i) => html`${i ? html`<br />` : nothing}${t(lang, k)}`)}</p>` : nothing;
+  }
+
+  /** Dotted zone of a start the server anticipates (#95): from the early start to the normal one. Nothing without a prediction. */
+  private _lead(entityId: string, slotId: string, startMs: number, dayStartMs: number): Pick<BarSpan, "lead" | "leadActive" | "leadEstimate" | "noLead" | "noLeadEstimate"> {
+    const predictions = this._data?.anticipation?.predictions;
+    const zone = leadZone(predictions, entityId, slotId, startMs, dayStartMs);
+    if (zone) return { lead: zone.lead, leadActive: zone.active, leadEstimate: zone.estimate };
+    const none = noLeadMark(predictions, entityId, slotId, startMs);
+    return none ? { noLead: true, noLeadEstimate: none.estimate } : {};
+  }
+
+  /**
+   * Ends committed by a start that went out (issue #93) and not drawn by today's schedule (the mode changed, or the
+   * schedule was edited): a marker at their time, in the colour of their setting, since they still go out.
+   */
+  private _committedEnds(program: Program, entityId: string, bounds: { startMs: number; endMs: number }, drawn: BarSpan[]): BarSpan[] {
+    const out: BarSpan[] = [];
+    for (const end of this._data!.status?.[program.id]?.committed_ends ?? []) {
+      const at = Date.parse(end.at);
+      const label = labelOf(this._data!, end.label);
+      if (end.entity_id !== entityId || !label || at < bounds.startMs || at >= bounds.endMs) continue;
+      if (drawn.some((s) => s.slotId === end.slot_id && s.endMs === at)) continue;
+      const start = localMinutes(end.at, this._tz);
+      out.push({ start, end: Math.min(DAY, start + 10), color: label.color, label: labelName(this.hass, label), labelId: label.id,
+        slotId: end.slot_id, marker: true, startMs: at, endMs: null });
+    }
+    return out;
   }
 
   /**
@@ -527,7 +564,7 @@ export class WeeklyPlannerCard extends LitElement {
       const end = slot.end ? (cut ? DAY : specMinutes(this.hass, slot.end)) : null;
       spans.push({ start, end: end ?? Math.min(DAY, start + 10), color: label.color, label: labelName(this.hass, label), labelId: label.id, slotId: slot.id,
         startSun: sunDir(slot.start), endSun: cut ? null : sunDir(slot.end), startSpec: slot.start, endSpec: slot.end ?? null, marker: !slot.end,
-        ...(program.enabled ? {} : { paused: true }) });
+        ...startStopSpan(this.hass, data, slot, label), ...(program.enabled ? {} : { paused: true }) });
     }
     return spans;
   }
@@ -1165,6 +1202,7 @@ export class WeeklyPlannerCard extends LitElement {
       padding: 6px 12px; border-radius: 16px; font-size: 0.8125rem; line-height: 1.3; text-align: center; pointer-events: none;
       background: var(--primary-text-color); color: var(--card-background-color, #fff);
     }
+    .clegend { margin: 4px 0 0; font-size: 0.75rem; color: var(--secondary-text-color); }
     .chint { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .cdays { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
     .cdchip {

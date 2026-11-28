@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -7,15 +7,15 @@ from custom_components.weekly_planner.publish_types import DevicePlan, Published
 
 def test_device_plan_accepts_sorted_intervals_and_one_shot() -> None:
     first = PublishedInterval(
-        start=datetime(2026, 11, 26, 8, tzinfo=timezone.utc),
-        end=datetime(2026, 11, 26, 9, tzinfo=timezone.utc),
+        start=datetime(2026, 11, 26, 8, tzinfo=UTC),
+        end=datetime(2026, 11, 26, 9, tzinfo=UTC),
         values={"temperature": 20},
         setting_id="comfort",
         program_id="heating",
         rest_of_time=False,
     )
     one_shot = PublishedInterval(
-        start=datetime(2026, 11, 26, 10, tzinfo=timezone.utc),
+        start=datetime(2026, 11, 26, 10, tzinfo=UTC),
         end=None,
         values={"preset_mode": "away"},
         setting_id="away",
@@ -35,18 +35,18 @@ def test_device_plan_accepts_sorted_intervals_and_one_shot() -> None:
     [
         (datetime(2026, 11, 26, 8), datetime(2026, 11, 26, 9), "start must be timezone-aware"),
         (
-            datetime(2026, 11, 26, 8, tzinfo=timezone.utc),
+            datetime(2026, 11, 26, 8, tzinfo=UTC),
             datetime(2026, 11, 26, 9),
             "end must be timezone-aware",
         ),
         (
-            datetime(2026, 11, 26, 9, tzinfo=timezone.utc),
-            datetime(2026, 11, 26, 8, tzinfo=timezone.utc),
+            datetime(2026, 11, 26, 9, tzinfo=UTC),
+            datetime(2026, 11, 26, 8, tzinfo=UTC),
             "end must be after start",
         ),
         (
-            datetime(2026, 11, 26, 8, tzinfo=timezone.utc),
-            datetime(2026, 11, 26, 8, tzinfo=timezone.utc),
+            datetime(2026, 11, 26, 8, tzinfo=UTC),
+            datetime(2026, 11, 26, 8, tzinfo=UTC),
             "end must be after start",
         ),
     ],
@@ -62,10 +62,10 @@ def test_device_plan_rejects_invalid_interval_datetimes(
 
 def test_device_plan_rejects_unsorted_interval_starts() -> None:
     later = PublishedInterval(
-        datetime(2026, 11, 26, 10, tzinfo=timezone.utc), None, {}, "a", "p", False
+        datetime(2026, 11, 26, 10, tzinfo=UTC), None, {}, "a", "p", False
     )
     earlier = PublishedInterval(
-        datetime(2026, 11, 26, 9, tzinfo=timezone.utc), None, {}, "b", "p", False
+        datetime(2026, 11, 26, 9, tzinfo=UTC), None, {}, "b", "p", False
     )
 
     with pytest.raises(ValueError, match="starts must be sorted"):

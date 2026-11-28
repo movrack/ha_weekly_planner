@@ -88,8 +88,25 @@ class WeeklyPlannerOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         """Menu: the settings, or the resynchronisation of the devices (administrators: the options flow is admin-only)."""
         return self.async_show_menu(
-            step_id="init", menu_options=["settings", "resync"],
+            step_id="init", menu_options=["settings", "anticipation", "resync"],
             description_placeholders={"panel_url": f"/{PANEL_URL_PATH}"})  # the programs are managed in the sidebar panel
+
+    async def async_step_anticipation(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Global IHP switch and maximum anticipation; device mapping is also editable in the card."""
+        config = self._engine.anticipation.config
+        if user_input is not None:
+            self._engine.store.config["anticipation"] = {
+                **config, "enabled": user_input["enabled"],
+                "max_lead_minutes": int(user_input["max_lead_minutes"])}
+            await self._engine.store.async_flush_config()
+            await self._engine.async_config_changed(reapply=False)
+            return self.async_create_entry(data=dict(self.config_entry.options))
+        return self.async_show_form(step_id="anticipation", data_schema=vol.Schema({
+            vol.Required("enabled", default=config.get("enabled", False)): bool,
+            vol.Required("max_lead_minutes", default=config.get("max_lead_minutes", 60)):
+                NumberSelector(NumberSelectorConfig(min=1, max=1440, step=1,
+                    mode=NumberSelectorMode.BOX, unit_of_measurement="min")),
+        }))
 
     async def async_step_resync(
         self, user_input: dict[str, Any] | None = None

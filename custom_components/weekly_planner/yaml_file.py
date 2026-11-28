@@ -28,6 +28,7 @@ from .const import CONF_HOLIDAY_ENTITY, CONF_HOLIDAY_INVERT, DOMAIN
 from .slots import normalise_slot_entities, remove_device_from_slots
 from .store import PlannerStore, new_id
 from .validation import (
+    ANTICIPATION_CONFIG,
     check_holiday_config,
     check_label,
     check_mode_config,
@@ -162,6 +163,7 @@ def render(config: dict[str, Any]) -> bytes:
     body = {
         "version": YAML_VERSION,
         "vacation": plain.get("vacation", False),
+        "anticipation": plain.get("anticipation", {}),
         "mode_selector": plain.get("mode_selector"),
         "default_mode": plain.get("default_mode"),
         "holiday_entity": plain.get(CONF_HOLIDAY_ENTITY),
@@ -422,6 +424,8 @@ class YamlSync:
             entity = raw.get(CONF_HOLIDAY_ENTITY) if CONF_HOLIDAY_ENTITY in raw else config.get(CONF_HOLIDAY_ENTITY)
             invert = raw[CONF_HOLIDAY_INVERT] if CONF_HOLIDAY_INVERT in raw else bool(config.get(CONF_HOLIDAY_INVERT))
             holiday = check_holiday_config(entity or None, invert, self.hass, driven_entities(programs, labels, self.hass))
+        if "anticipation" in raw:
+            holiday = {**(holiday or {}), "anticipation": ANTICIPATION_CONFIG(raw["anticipation"])}
         published_schedules = (
             check_published_schedules(raw["published_schedules"])
             if "published_schedules" in raw else None

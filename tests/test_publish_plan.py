@@ -356,3 +356,79 @@ def test_equal_priority_requests_use_creation_order_instead_of_input_order(input
     later["profiles"][0]["days"][4][0]["label"] = "t19"
     plan = build_device_plan(**{**inputs, "programs": [later, *inputs["programs"]]})
     assert [(i.program_id, i.values) for i in plan.intervals] == [("office", {"temperature": 21})]
+
+
+# -- slots with an end setting (issue #93) published as a block ----------------------------------------------------
+
+
+def _start_stop(inputs, **change):
+    heating = inputs["programs"][0]
+    heating["profiles"][0]["days"][4] = [{**slot("car", "09:00", "10:00", "t21", end_label="t19"), **change}]
+    return heating
+
+
+def test_a_slot_with_an_end_setting_is_a_block_then_its_end_setting_as_a_one_shot(inputs):
+    _start_stop(inputs)
+    plan = build_device_plan(**inputs)
+    assert plan.intervals == (
+        PublishedInterval(datetime(2026, 11, 27, 9, tzinfo=UTC), datetime(2026, 11, 27, 10, tzinfo=UTC),
+                          {"temperature": 21}, "t21", "office", False),
+        PublishedInterval(datetime(2026, 11, 27, 10, tzinfo=UTC), None, {"temperature": 19}, "t19", "office", False),
+    )
+
+
+def test_the_block_replaces_the_rest_of_the_time_under_it(inputs):
+    heating = _start_stop(inputs)
+    heating["entities"][0]["default_label"] = "t15"
+    plan = build_device_plan(**inputs)
+    assert [(i.start.hour, i.end and i.end.hour, i.setting_id, i.rest_of_time) for i in plan.intervals[:4]] == [
+        (0, 9, "t15", True), (9, 10, "t21", False), (10, 0, "t15", True), (10, None, "t19", False)]
+
+
+def test_a_higher_priority_slot_starting_inside_the_block_cuts_it(inputs):
+    low = _start_stop(inputs, end={"time": "11:00"})
+    high = deepcopy(low)
+    high.update(id="high", priority=1)
+    high["profiles"][0]["days"][4] = [slot("high", "10:00", "12:00", "t19")]
+    plan = build_device_plan(**{**inputs, "programs": [low, high]})
+    # Once the start ran, the engine commits the end and sends it at 11:00 whatever runs then;
+    # the native codec drops that one-shot under the higher block.
+    assert [(i.start.hour, i.end and i.end.hour, i.program_id) for i in plan.intervals] == [
+        (9, 10, "office"), (10, 12, "high"), (11, None, "office")]
+
+
+def test_an_end_without_its_start_is_outranked_by_a_higher_running_slot(inputs):
+    low = _start_stop(inputs)
+    low["profiles"][0]["days"][4][0]["conditions"] = [{"entity_id": "binary_sensor.present"}]
+    high = deepcopy(low)
+    high.update(id="high", priority=1)
+    high["profiles"][0]["days"][4] = [slot("high", "09:30", "12:00", "t19")]
+    plan = build_device_plan(**{**inputs, "programs": [low, high]})
+    assert [(i.start.hour, i.end and i.end.hour, i.program_id) for i in plan.intervals] == [(9, 12, "high")]
+
+
+@pytest.mark.parametrize("reason", ["slot_condition", "program_condition"])
+def test_a_blocked_start_publishes_no_block_but_the_end_still_runs(inputs, reason):
+    heating = _start_stop(inputs)
+    target = heating if reason == "program_condition" else heating["profiles"][0]["days"][4][0]
+    target["conditions"] = [{"entity_id": "binary_sensor.present"}]
+    assert build_device_plan(**inputs).intervals == (
+        PublishedInterval(datetime(2026, 11, 27, 10, tzinfo=UTC), None, {"temperature": 19}, "t19", "office", False),)
+
+
+@pytest.mark.parametrize("reason", ["vacation", "disabled"])
+def test_vacation_or_a_disabled_program_publishes_neither_end(inputs, reason):
+    heating = _start_stop(inputs)
+    if reason == "vacation":
+        inputs["vacation"] = True
+    else:
+        heating["enabled"] = False
+    assert build_device_plan(**inputs).intervals == ()
+
+
+def test_a_started_block_keeps_its_past_part_and_its_end_after_now(inputs):
+    _start_stop(inputs)
+    plan = build_device_plan(**{**inputs, "now": datetime(2026, 11, 27, 9, 30, tzinfo=UTC)})
+    assert [(i.start.hour, i.end and i.end.hour) for i in plan.intervals] == [(9, 10), (10, None)]
+    plan = build_device_plan(**{**inputs, "now": datetime(2026, 11, 27, 10, 30, tzinfo=UTC)})
+    assert [(i.start.hour, i.end and i.end.hour) for i in plan.intervals] == [(9, 10)]  # no past replay

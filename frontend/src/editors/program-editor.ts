@@ -15,6 +15,9 @@ import { applies } from "../slots";
 import { keyed } from "lit/directives/keyed.js";
 import "../components/dialog";
 import "../components/priority-list";
+import "../components/publish-section";
+import "../components/anticipation-section";
+import { hasThermostat } from "../anticipation";
 import { NEW_ID, applyOrder, byRank, placeSaved } from "../priority-groups";
 import { confirmAction } from "../components/confirm";
 import { displayName, scrollHintCss, trackScrollHints } from "../components/gestures";
@@ -507,6 +510,8 @@ export class WpProgramEditor extends LitElement {
       <label class="check"><input type="checkbox" .checked=${p.reapply}
         @change=${(e: Event) => this._patch({ reapply: (e.target as HTMLInputElement).checked })} /> ${this._tr("pe_reapply")}</label>
       <p class="hint">${this._tr("pe_reapply_hint")}</p>
+      ${hasThermostat(devicesOf(p)) ? html`<wp-anticipation-choice uid="ant-program" inherit="global" .hass=${this.hass} .view=${this.data.anticipation} ?disabled=${!this._canEdit()} .reason=${this._canEdit() ? "" : this._tr("ant_need_manager")}
+        .value=${p.anticipation} @anticipation-change=${(e: CustomEvent<Program["anticipation"] | null>) => { e.stopPropagation(); this._patch({ anticipation: e.detail ?? undefined }); }}></wp-anticipation-choice>` : nothing}
       <h3>${this._tr("pe_conditions")}</h3>
       <p class="hint">${this._tr("pe_conditions_hint")}</p>
       <wp-conditions-editor .hass=${this.hass} .conditions=${p.conditions as Condition[]}
@@ -622,6 +627,7 @@ export class WpProgramEditor extends LitElement {
         ${this._renderInherit(e)}
         ${this._renderServices(e, index)}
         ${this._renderIncompatible(e)}
+        <wp-publish .hass=${this.hass} .data=${this.data} .entityId=${e.entity_id} ?unsaved=${this._isNew || !this._origin?.entities.some((x) => x.entity_id === e.entity_id)}></wp-publish>
       </div>`;
   }
 

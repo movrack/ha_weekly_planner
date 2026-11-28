@@ -39,6 +39,8 @@
 - [Chauffe-eau](RECETTE_CHAUFFE_EAU.fr.md)
 - [Arrosage](RECETTE_ARROSAGE.fr.md)
 - [Veilleuse](RECETTE_VEILLEUSE_ENFANT.fr.md)
+- [Voiture préchauffée](RECETTE_VOITURE_CHAUFFEE.fr.md)
+- [Anticipation du chauffage](RECETTE_ANTICIPATION_CHAUFFAGE.fr.md)
 - [Vacances : maison en veille](RECETTE_VACANCES_VEILLE.fr.md)
 - [Jour travaillé ou congé](RECETTE_JOUR_TRAVAILLE.fr.md)
 - [Vacances scolaires](RECETTE_VACANCES_SCOLAIRES.fr.md)
@@ -48,6 +50,7 @@
 - [Jour férié : capteur](RECETTE_CAPTEUR_JOUR_FERIE.fr.md)
 - [Garde alternée](RECETTE_GARDE_ALTERNEE.fr.md)
 - [Heures de pointe](RECETTE_HEURES_DE_POINTE.fr.md)
+- [Planning publié (IHP)](RECETTE_PLANNING_PUBLIE.fr.md)
 
 **Annexes**
 - [Atlas des écrans](SCREENS.fr.md)

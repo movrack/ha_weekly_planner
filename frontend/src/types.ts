@@ -54,6 +54,59 @@ export interface Label {
   show_value?: boolean;
 }
 
+/** Heating anticipation (#95): start a thermostat setting early. A slot overrides its program; absent = inherit. */
+export interface Anticipation {
+  mode: "automatic" | "fixed" | "disabled";
+  /** Fixed lead in minutes (mode fixed), or the fallback lead of an automatic choice. */
+  minutes?: number;
+}
+
+/** What the server computed for one anticipated start (`anticipation.predictions` of the snapshot). */
+export interface AnticipationPrediction {
+  id: string;
+  entity_id: string;
+  program_id?: string;
+  slot_id?: string;
+  label?: string | null;
+  /** Normal start of the slot (ISO). */
+  at: string;
+  /** Anticipated start (ISO), equal to `at` when there is no lead. */
+  start: string;
+  source: "ihp" | "fixed";
+  /** Estimated ahead of the firm window and never applied (IHP has not confirmed it yet). A fixed lead stays firm. */
+  projected?: boolean;
+  /** The anticipation runs now. */
+  active: boolean;
+  /** When the setting was really applied (ISO). */
+  actual_start?: string;
+  /** A manual change keeps the thermostat as it is until this instant (the normal start). */
+  manual_until?: string;
+  completed?: boolean;
+}
+
+/** Global options and live results (`weekly_planner/anticipation`, and the `anticipation` key of the snapshot). */
+export interface AnticipationConfig {
+  enabled?: boolean;
+  max_lead_minutes?: number;
+  /** Thermostat entity id to IHP sensor entity id (null: no IHP device for it). */
+  ihp_devices?: Record<string, string | null>;
+}
+
+export interface AnticipationDevice {
+  entity_id: string;
+  thermostat: string;
+  enabled: boolean;
+  name?: string;
+  conflicting_sources?: boolean;
+}
+
+export interface AnticipationView {
+  config: AnticipationConfig;
+  ihp_available: boolean;
+  devices: AnticipationDevice[];
+  predictions: AnticipationPrediction[];
+}
+
 export interface Condition {
   entity_id: string;
   attribute?: string | null;
@@ -69,10 +122,14 @@ export interface Slot {
   color?: string | null;
   /** Id of the label this slot applies. */
   label: string;
+  /** Start / stop slot (issue #93): the label sent at the end instead of the rest of the time (needs an end). */
+  end_label?: string | null;
   /** Devices this slot targets (absent: every device of the program, also added later; never empty). */
   entities?: string[];
   /** Random-delay seed (default: the slot id); kept when a slot is split so its delay is not redrawn. */
   seed?: string;
+  /** Heating anticipation of this slot (absent: the program's choice). */
+  anticipation?: Anticipation;
 }
 
 /** What a mode does on a day off: a live reference to a weekday, or its own day. */
@@ -121,6 +178,8 @@ export interface Program {
   paused_until?: string;
   reapply: boolean;
   conditions: Condition[];
+  /** Heating anticipation of the program (absent: the global switch decides). */
+  anticipation?: Anticipation;
   entities: ProgramEntity[];
   profiles: Profile[];
 }
@@ -136,6 +195,8 @@ interface ProgramStatus {
   skip_next: string | null;
   /** Devices whose own timeline changes at the skipped moment, and what they would have received then. */
   skip_next_targets?: { entity_id: string; action: Action | null; label: string | null }[];
+  /** Ends committed by a start that went out (issue #93): they go out at their time whatever the mode. */
+  committed_ends?: { entity_id: string; at: string; label: string; slot_id: string }[];
   next_actions?: Record<string, { at: string; action: Action; label: string | null }>;
 }
 
@@ -162,9 +223,13 @@ export interface PlannerData {
   /** Day-off entity (#54); null: the whole feature is hidden. */
   holiday_entity?: string | null;
   holiday_invert?: boolean;
+  /** Devices published as a Home Assistant schedule (#95), by entity id; absent entity: not published. */
+  published_schedules?: Record<string, { include_rest?: boolean }>;
   /** Today is a day off (the server's value; the card recomputes nothing). */
   holiday_today?: boolean;
   vacation: boolean;
+  /** Heating anticipation: options, IHP availability and predictions (absent on older integrations). */
+  anticipation?: AnticipationView;
   labels: Label[];
   programs: Program[];
   status: Record<string, ProgramStatus>;

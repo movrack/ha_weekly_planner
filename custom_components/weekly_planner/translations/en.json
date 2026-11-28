@@ -17,7 +17,8 @@
         "description": "## [Open the Weekly Planner panel]({panel_url})\n\nCreate, edit and delete your programs there.\n\nOr choose:",
         "menu_options": {
           "settings": "Settings",
-          "resync": "Send the state to the devices again"
+          "resync": "Send the state to the devices again",
+          "anticipation": "Heating anticipation"
         }
       },
       "settings": {
@@ -62,6 +63,14 @@
         },
         "data_description": {
           "default_mode": "The Mode used when the selector has no usable choice. Pick it among the options of the selector. Weekly Planner only reads the selector and never changes it."
+        }
+      },
+      "anticipation": {
+        "title": "Heating anticipation",
+        "description": "IHP calculates the anticipation; Weekly Planner applies the setting. Without IHP, choose a fixed anticipation in the program.",
+        "data": {
+          "enabled": "Use IHP",
+          "max_lead_minutes": "Maximum IHP anticipation"
         }
       }
     },
@@ -166,6 +175,14 @@
     "holiday_entity_missing": {
       "title": "Weekly Planner: day off entity missing",
       "description": "The holiday or day off entity {entity} does not exist. Day off settings are kept but every day is a normal day. Choose another entity in the Weekly Planner settings, or restore it."
+    },
+    "schedule_packages_missing": {
+      "title": "Weekly Planner: native schedules not loaded",
+      "description": "The published schedules are written to {path}, but Home Assistant does not load this folder. Add this line under `homeassistant:` in configuration.yaml, then restart Home Assistant: `{line}`. Weekly Planner never edits configuration.yaml."
+    },
+    "schedule_package_foreign": {
+      "title": "Weekly Planner: schedules file in the way",
+      "description": "{path} was not written by Weekly Planner (or is a link), so it is left untouched and no schedule is published. Move or rename it; publication resumes at the next change."
     }
   },
   "exceptions": {

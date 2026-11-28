@@ -372,7 +372,7 @@ def test_translations_have_the_resync_step_in_both_languages():
     folder = Path(__file__).parents[1] / "custom_components" / "weekly_planner" / "translations"
     for name in ("en", "fr"):
         options = json.loads((folder / f"{name}.json").read_text())["options"]
-        assert set(options["step"]["init"]["menu_options"]) == {"settings", "resync"}
+        assert set(options["step"]["init"]["menu_options"]) == {"settings", "anticipation", "resync"}
         assert "{plan}" in options["step"]["resync"]["description"]
         assert {"resync_done", "resync_nothing"} <= set(options["abort"])
 
@@ -804,3 +804,13 @@ def test_a_one_shot_is_not_hidden_by_a_slot_of_another_device_only_by_its_own_de
     p = rule_prog("a", [theirs, mine], entities=(E, "climate.other"))
     got = rule_decide([p], at(9)).expected
     assert (got.kind, got.slot_id) == ("one_shot", "mine")
+
+
+def test_start_stop_slot_expects_its_start_setting_then_its_end_setting():
+    """Issue #93: the start counts as a one-shot, then its end setting; the condition only blocks the start."""
+    car = rule_prog("car", [rule_slot("s", "08:00", "10:00", label="comfort", end_label="night",
+                                      conditions=[{"entity_id": "sensor.x", "value": 1}])], default=None)
+    assert decided_label(rule_decide([car], at(9))) == "comfort"
+    assert decided_label(rule_decide([car], at(11))) == "night"
+    blocked = rule_decide([car], at(9), conditions_ok=lambda conds: not conds)
+    assert decided_label(blocked) == "night" and blocked.expected.start == at(10, day=27)  # yesterday's end

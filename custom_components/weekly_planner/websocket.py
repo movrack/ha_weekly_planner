@@ -30,6 +30,7 @@ from .slots import normalise_slot_entities, remove_device_from_slots
 from .store import new_id
 from .timeline import resolve
 from .validation import (
+    ANTICIPATION_CONFIG,
     PROGRAM,
     check_holiday_loop,
     check_label,
@@ -78,7 +79,8 @@ def _editor_engine(hass: HomeAssistant, connection, msg) -> PlannerEngine | None
 def async_register(hass: HomeAssistant) -> None:
     for handler in (ws_get, ws_subscribe, ws_program_save, ws_program_priorities, ws_program_delete, ws_label_save,
                     ws_label_delete, ws_preview, ws_journal, ws_set_enabled, ws_pause, ws_set_mode,
-                    ws_resolve_mode, ws_undo_mode_rename, ws_mode_follow, ws_dismiss_mode_rename, ws_holiday, ws_published_schedules_save):
+                    ws_resolve_mode, ws_undo_mode_rename, ws_mode_follow, ws_dismiss_mode_rename, ws_holiday,
+                    ws_published_schedules_save, ws_anticipation):
         websocket_api.async_register_command(hass, handler)
 
 
@@ -114,6 +116,7 @@ def _snapshot_data(engine: PlannerEngine) -> dict[str, Any]:
     }
     return {
         "vacation": engine.store.config.get("vacation", False),
+        "anticipation": engine.anticipation.view(),
         "labels": engine.store.config.get("labels", []),
         "published_schedules": engine.store.config.get("published_schedules", {}),
         "mode": {
@@ -756,3 +759,35 @@ async def ws_published_schedules_save(hass, connection, msg) -> None:
     engine.store.save_config()
     await engine.async_config_changed(metadata_only=True)
     connection.send_result(msg["id"], {"published_schedules": candidate})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/anticipation",
+    vol.Required("config"): ANTICIPATION_CONFIG,
+})
+@websocket_api.async_response
+async def ws_anticipation(hass, connection, msg) -> None:
+    """Save global anticipation options; the planner remains the only thermostat actor."""
+    engine = _editor_engine(hass, connection, msg)
+    if engine is None:
+        return
+    if engine.store.read_only:
+        connection.send_error(msg["id"], "read_only", "Configuration is read-only")
+        return
+    config = msg["config"]
+    if not all(program_allowed(hass, connection.user, p, engine.labels) for p in engine.store.programs):
+        connection.send_error(msg["id"], "unauthorized", RIGHTS_ERROR)
+        return
+    ihp_devices = engine.anticipation.devices()
+    for thermostat, sensor in config["ihp_devices"].items():
+        if sensor is not None and not any(d["entity_id"] == sensor and d["thermostat"] == thermostat for d in ihp_devices):
+            connection.send_error(msg["id"], "invalid", "Unknown IHP device for this thermostat")
+            return
+        if not connection.user.is_admin and (not connection.user.permissions.check_entity(thermostat, "control")
+                or sensor and not connection.user.permissions.check_entity(sensor, "read")):
+            connection.send_error(msg["id"], "unauthorized", RIGHTS_ERROR)
+            return
+    engine.store.config["anticipation"] = config
+    engine.store.save_config()
+    await engine.async_config_changed(reapply=False)
+    connection.send_result(msg["id"], engine.anticipation.view())

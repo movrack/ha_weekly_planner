@@ -13,6 +13,8 @@ import type { Planned, Shade } from "../planned";
 import { LitElement, css, html, nothing, svg } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { t } from "../i18n";
+import { chartNoLead, chartZones, noLeadText } from "../anticipation";
+import type { ChartNoLead, ChartZone } from "../anticipation";
 import { actionValue, appliedAction, labelOf } from "../labels";
 import { activeProfile, entityDomain, fmtNum, friendlyName } from "../planner";
 import { addDaysIso, currentTimeFormat, fmtTick12, dateFormat, fmtClock, fmtDayEnd, setTimeFormat, localMinutes, localDateIso, localWeekday, nominal, spillover } from "../time";
@@ -89,6 +91,10 @@ interface Model {
   planned: Planned;
   shade: Shade[];
   manual: Span[];
+  /** Heating anticipation (#95): bands from the early start to the normal start, firm or estimated. */
+  anticipation: ChartZone[];
+  /** Ticks of the starts IHP did not anticipate (the room is already warm enough). */
+  noLead: ChartNoLead[];
   lo: number;
   hi: number;
   unit: string;
@@ -544,6 +550,9 @@ export class WpChart extends LitElement {
       else manual.push([s, Math.min(s + 5, span)]);
     }
 
+    const anticipation = chartZones(this.data.anticipation?.predictions, this.entityId, this.program.id, startMs, endMs);
+    const noLead = chartNoLead(this.data.anticipation?.predictions, this.entityId, this.program.id, startMs, endMs);
+
     // vertical range
     let lo = 0;
     let hi = 100;
@@ -561,7 +570,7 @@ export class WpChart extends LitElement {
     const unit = String(this.hass.states[this.entityId]?.attributes.unit_of_measurement
       ?? (domain === "climate" ? this.hass.config?.unit_system?.temperature ?? "°C" : domain === "cover" || domain === "light" ? "%" : ""));
     return { span, pastEnd, isToday: startMs <= now && now < endMs, kind: numeric ? "curve" : "band",
-      lines, bands, markers, planned, shade, manual, lo, hi, unit,
+      lines, bands, markers, planned, shade, manual, anticipation, noLead, lo, hi, unit,
       measuredField: this._live({ t: 0, s: "on", a: {} }).measuredField,
       quantityField: this._live({ t: 0, s: "on", a: {} }).field };
   }
@@ -597,6 +606,8 @@ export class WpChart extends LitElement {
       markers: days.flatMap(({ model, offset }) => model.markers.map(m => ({ ...m, m: m.m + offset }))),
       shade: days.flatMap(({ model, offset }) => model.shade.map(z => ({ ...z, from: z.from + offset, to: z.to + offset }))),
       manual: days.flatMap(({ model, offset }) => model.manual.map(([a,b]) => [a + offset, b + offset] as Span)),
+      anticipation: days.flatMap(({ model, offset }) => model.anticipation.map(z => ({ ...z, from: z.from + offset, to: z.to + offset }))),
+      noLead: days.flatMap(({ model, offset }) => model.noLead.map(z => ({ ...z, at: z.at + offset }))),
       planned: {
         zones: days.flatMap(({ model, offset }) => model.planned.zones.map(z => ({ ...z, from: z.from + offset, to: z.to + offset }))),
         steps: days.flatMap(({ model, offset }) => model.planned.steps.map(z => ({ ...z, from: z.from + offset, to: z.to + offset }))),
@@ -879,6 +890,9 @@ export class WpChart extends LitElement {
       ${has("set") ? item("set", chartLegend(this.hass, this.entityId, model.unit, "set", model.quantityField)) : nothing}
       ${model.shade.length ? item("active", t(lang, "active_key")) : nothing}
       ${model.manual.length ? item("manual", t(lang, "manual")) : nothing}
+      ${model.anticipation?.some(z => !z.estimate) ? item("ant", t(lang, "chart_ant")) : nothing}
+      ${model.anticipation?.some(z => z.estimate) ? item("ant est", t(lang, "chart_ant_estimate")) : nothing}
+      ${model.noLead?.length ? item("ant-none", t(lang, "chart_ant_none")) : nothing}
       ${this._sources.map(source => this._sourceLegend(source))}
     </div>`;
   }
@@ -957,6 +971,23 @@ export class WpChart extends LitElement {
       return svg`<rect class="shade" x=${x(sh.from)} y=${bandY} width=${w} height=${bandH}></rect>
         <rect class="shade-edge" x=${x(sh.from)} y=${bandY + bandH - SHADE_EDGE} width=${w} height=${SHADE_EDGE}></rect>`;
     });
+    // Heating anticipation: a band over the plot height from the early start to the normal start, with a strip along
+    // the time axis. Firm: solid. Estimate: dashed outline and no strip fill, so it is told by its shape, not by colour.
+    const clockOf = (m: number) => fmtClock(lang, localMinutes(new Date(startMs + m * 60_000), this._tz));
+    const antZones = (model.anticipation ?? []).filter((z) => z.to > win.from && z.from < win.to).map((z) => {
+      const left = x(Math.max(z.from, win.from)), width = Math.max(3, x(Math.min(z.to, win.to)) - left);
+      const color = `--c:${labelOf(this.data, z.label ?? undefined)?.color ?? "var(--primary-color)"}`;
+      const name = t(lang, z.estimate ? "chart_ant_zone_estimate" : "chart_ant_zone", { from: clockOf(z.from), to: clockOf(z.to) });
+      return svg`<g class="antz ${z.estimate ? "est" : ""}" style=${color}><title>${name}</title>
+        <rect class="antz-fill" x=${left} y=${bandY} width=${width} height=${bandH}></rect>
+        <rect class="antz-edge" x=${left} y=${bandY + bandH - SHADE_EDGE} width=${width} height=${SHADE_EDGE}></rect></g>`;
+    });
+    const antNone = (model.noLead ?? []).filter((z) => z.at >= win.from && z.at <= win.to).map((z) => {
+      const color = `--c:${labelOf(this.data, z.label ?? undefined)?.color ?? "var(--primary-color)"}`;
+      return svg`<g class="antn ${z.estimate ? "est" : ""}" style=${color}><title>${noLeadText(lang, localMinutes(new Date(startMs + z.at * 60_000), this._tz), z.estimate)}</title>
+        <rect class="antn-halo" x=${x(z.at) - 3.5} y=${bandY} width="7" height=${bandH}></rect>
+        <rect class="antn-tick" x=${x(z.at) - 1.5} y=${bandY} width="3" height=${bandH}></rect></g>`;
+    });
     const cyOf = (mk: Marker) => (curve && mk.value !== null ? y(mk.value) : top);
     // Value texts of two markers close together (the start of a step and the return to the default, or the last
     // markers of the day squeezed against the right edge) would print over each other ("15 15"): keep the first.
@@ -1025,6 +1056,8 @@ export class WpChart extends LitElement {
             return nothing;
           })}
           ${model.manual.map(([a, b]) => svg`<rect class="red-band" x=${x(a)} y=${bandY} width=${Math.max(3, x(b) - x(a))} height=${bandH}></rect>`)}`}
+        ${antZones}
+        ${antNone}
         ${curve ? model.lines.map((l) => svg`<path class="line ${l.key}" d=${this._path(l.pts, model, x, y, l.key !== "measured")}></path>`) : nothing}
         ${curve ? model.manual.map((span) => {
           const pt = base?.pts.find((p, i) => p.v !== null && (base.pts[i + 1]?.m ?? Infinity) > span[0]);
@@ -1171,6 +1204,19 @@ export class WpChart extends LitElement {
     .band.on { fill: var(--primary-color); opacity: 0.4; }
     .red-band { fill: var(--error-color, #db4437); opacity: 0.55; }
     /* active periods: same colour in light and dark themes, translucent so the curve stays readable on top */
+    /* anticipation: firm = translucent fill and solid strip; estimate = dashed outline and dashed strip, lighter */
+    .antz-fill { fill: var(--c); opacity: 0.2; }
+    .antz-edge { fill: var(--c); }
+    .antz.est .antz-fill { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: 0.9; }
+    .antz.est .antz-edge { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-dasharray: 4 3; }
+    .key i.ant { width: 16px; height: 12px; box-sizing: border-box; border: 0; border-bottom: 3px solid var(--primary-color);
+      background: color-mix(in srgb, var(--primary-color) 22%, transparent); }
+    .key i.ant.est { border: 1.5px dashed var(--primary-color); background: transparent; }
+    /* no lead needed: a thin vertical tick over the band height, pale halo behind; estimate = hollow with a dashed outline */
+    .antn-halo { fill: var(--card-background-color, #fff); opacity: 0.85; }
+    .antn-tick { fill: var(--c); }
+    .antn.est .antn-tick { fill: none; stroke: var(--c); stroke-width: 1; stroke-dasharray: 3 2; }
+    .key i.ant-none { width: 3px; height: 12px; background: var(--primary-color); box-shadow: 0 0 0 2px var(--card-background-color, #fff); margin: 0 2px; }
     .shade { fill: var(--wp-active-color, var(--primary-color)); opacity: 0.28; }
     .shade-edge { fill: var(--wp-active-color, var(--primary-color)); }
     .plan { fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: butt; }

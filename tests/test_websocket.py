@@ -251,3 +251,31 @@ async def test_invalid_publication_save_preserves_config(
     assert (await ws.receive_json())["error"]["code"] == code
     assert engine.store.config["published_schedules"] == original
     engine.store.read_only = False
+
+
+async def test_anticipation_options_are_saved_and_unknown_ihp_devices_refused(hass, hass_storage, freezer, hass_ws_client):
+    recorder = Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    recorder.calls.clear()
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/anticipation",
+                                "config": {"enabled": True, "max_lead_minutes": 90, "ihp_devices": {CLIMATE: None}}})
+    response = await ws.receive_json()
+    assert response["success"]
+    assert response["result"]["config"] == {"enabled": True, "max_lead_minutes": 90, "ihp_devices": {CLIMATE: None}}
+    assert engine.store.config["anticipation"]["max_lead_minutes"] == 90
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/anticipation",
+                                "config": {"ihp_devices": {CLIMATE: "sensor.unknown_ihp"}}})
+    assert (await ws.receive_json())["error"]["code"] == "invalid"
+    assert engine.store.config["anticipation"]["max_lead_minutes"] == 90
+    assert recorder.calls == []
+
+
+async def test_anticipation_options_are_refused_in_read_only_mode(hass, hass_storage, freezer, hass_ws_client):
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    engine.store.read_only = True
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/anticipation",
+                                "config": {"enabled": True, "max_lead_minutes": 90, "ihp_devices": {}}})
+    assert (await ws.receive_json())["error"]["code"] == "read_only"
+    assert engine.store.config.get("anticipation", {}).get("max_lead_minutes") != 90

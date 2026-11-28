@@ -7,7 +7,7 @@ rules:
   action-setup: done
   appropriate-polling:
     status: done
-    comment: No polling (should_poll is False, iot_class is calculated); the engine pushes changes.
+    comment: Entities push changes (should_poll false). Optional IHP predictions refresh every 15 minutes only inside anticipation windows.
   brands: done
   common-modules: done
   config-flow: done

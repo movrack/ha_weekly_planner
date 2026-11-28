@@ -8,6 +8,7 @@ import { strings, t } from "../i18n";
 import { DAY, fmtClock, fmtDayEnd } from "../time";
 import type { TimeSpec } from "../types";
 import { selectedTimeText } from "../selected-time";
+import { noLeadText, zoneText } from "../anticipation";
 
 export interface BarSpan {
   start: number; // minutes 0–1440
@@ -29,9 +30,22 @@ export interface BarSpan {
   slotId?: string;
   /** Setting (label id) of the span. */
   labelId?: string;
+  /** Start / stop slot (issue #93): colour and id of the setting sent at the end; the span is drawn half and half. */
+  endColor?: string;
+  endLabelId?: string;
   spill?: boolean;
   /** The program is paused: planned but not applied, drawn hatched (same colours, diagonal stripes). */
   paused?: boolean;
+  /** Heating anticipation (#95): minute of the early start; dots of this span's colour are drawn from there to its start. */
+  lead?: number;
+  /** The anticipation runs now (the dots are stronger). */
+  leadActive?: boolean;
+  /** The lead is an IHP estimate (not confirmed yet): drawn with hollow, lighter dots. */
+  leadEstimate?: boolean;
+  /** IHP answered "no lead needed" (the room is already warm enough): a thin tick is drawn at the start. */
+  noLead?: boolean;
+  /** The "no lead" answer is an estimate: the tick is hollow with a dashed outline. */
+  noLeadEstimate?: boolean;
   /** A one-shot (no end): drawn as a small marker. */
   marker?: boolean;
   /** Real instants (ms) of the resolved start / end, when the span comes from a resolved preview (absent from the fallbacks). */
@@ -203,7 +217,7 @@ export class WpDayBar extends LitElement {
 
   /** What a screen reader says of the bar: every span with its times (WCAG 1.1.1, as the name of the bar button does). */
   private _name(): string {
-    const text = this.spans.map((s) => `${s.label} · ${selectedTimeText(this.lang, s.start, s.marker ? null : s.end, s.startSpec ?? undefined, s.endSpec)}`).join(", ");
+    const text = this.spans.map((s) => `${s.label} · ${selectedTimeText(this.lang, s.start, s.marker ? null : s.end, s.startSpec ?? undefined, s.endSpec)}${s.lead !== undefined && s.lead < s.start ? ` (${zoneText(this.lang, s.lead, s.start, Boolean(s.leadActive), Boolean(s.leadEstimate))})` : ""}${s.noLead && !s.ignored ? ` · ${noLeadText(this.lang, s.start, Boolean(s.noLeadEstimate))}` : ""}`).join(", ");
     return text && this.spans.some((s) => s.paused) ? `${text} (${t(this.lang, "compare_paused")})` : text;
   }
 
@@ -218,11 +232,15 @@ export class WpDayBar extends LitElement {
           ${this.spans.map((s) => {
             const box = this._labelBox(s);
             return html`<div
-              class="span ${s.ignored ? "ignored" : s.paused ? "paused" : ""}"
-              style="left:${pct(s.start)};width:${pct(Math.max(s.end - s.start, 5))};--c:${s.color};--fg:${readableOn(s.color).fg};--sh:${readableOn(s.color).shadow}"
+              class="span ${s.ignored ? "ignored" : s.paused ? "paused" : ""}${s.endColor ? " pair" : ""}"
+              style="left:${pct(s.start)};width:${pct(Math.max(s.end - s.start, 5))};--c:${s.color};--c2:${s.endColor ?? s.color};--fg:${readableOn(s.color).fg};--sh:${readableOn(s.color).shadow}"
               title=${s.label}
             >${box ? html`<span class="name" style="left:${box.left}%;width:${box.width}%">${box.text}</span>` : nothing}</div>`;
           })}
+          ${this.spans.filter((s) => s.lead !== undefined && s.lead < s.start && !s.ignored).map((s) => html`<i class="lead ${s.leadActive ? "on" : ""}${s.leadEstimate ? " est" : ""}" aria-hidden="true"
+            style="left:${pct(s.lead!)};width:${pct(s.start - s.lead!)};--c:${s.color}"></i>`)}
+          ${this.spans.filter((s) => s.noLead && !s.ignored && !s.spill).map((s) => html`<i class="nolead${s.noLeadEstimate ? " est" : ""}" aria-hidden="true"
+            style="left:${pct(s.start)};--c:${s.color}"></i>`)}
           ${scheduleBoundaries(this.spans).map((b) => html`<i class="schedule-boundary" aria-hidden="true" style="left:${pct(b.minute)};--c:${b.color}"></i>`)}
         </div>
         <div class="icons">${this._markerTips()}${this._sunIcons()}</div>
@@ -250,6 +268,32 @@ export class WpDayBar extends LitElement {
       position: absolute; top: 0; bottom: 0; background: var(--c);
       display: flex; align-items: center; justify-content: center; overflow: hidden;
     }
+    /* start / stop slot (issue #93): the whole segment in the start setting's colour, a vertical bar in the end setting's colour at its end */
+    .span.pair { position: absolute; }
+    .span.pair::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 4px; background: var(--c2); }
+    /* anticipation (#95): a warming ramp, a rounded inset pill that fades in from the bar and ends in the setting's colour exactly
+       where the slot starts (heat rising towards the target). Firm = opaque ramp; estimate = paler ramp with a dashed outline, so the
+       shape says "estimate", not the colour alone. Never the diagonal stripes of "paused". */
+    .lead {
+      position: absolute; top: 4px; bottom: 4px; pointer-events: none; box-sizing: border-box;
+      --dot: color-mix(in srgb, var(--c) 60%, var(--primary-text-color, #000));
+      border-radius: 999px 0 0 999px;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--c) 8%, transparent), color-mix(in srgb, var(--c) 85%, transparent));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dot) 55%, transparent);
+    }
+    .lead.on { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 20%, transparent), var(--c)); box-shadow: inset 0 0 0 1.5px var(--dot); }
+    .lead.est {
+      background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c) 40%, transparent));
+      box-shadow: none; border: 1.5px dashed var(--dot); border-right: 0;
+    }
+    /* no lead needed (IHP: the room is already warm enough): a small rounded notch at the normal start, in the card colour with a
+       coloured outline; dashed outline when it is an estimate. */
+    .nolead {
+      position: absolute; top: 5px; bottom: 5px; width: 6px; margin-left: -3px; pointer-events: none; box-sizing: border-box;
+      border-radius: 3px; background: var(--card-background-color, #fff);
+      border: 2px solid color-mix(in srgb, var(--c) 55%, var(--primary-text-color, #000));
+    }
+    .nolead.est { background: transparent; border: 1.5px dashed var(--primary-text-color, #000); }
     .schedule-boundary {
       position: absolute; top: 4px; bottom: 4px; width: 2px; margin-left: -1px;
       background: var(--c); pointer-events: none;

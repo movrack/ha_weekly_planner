@@ -47,7 +47,7 @@ async def _options_entry(hass: HomeAssistant, hass_storage, options=None, config
 async def _open_settings(flow, entry):
     """The options flow opens on a menu: choose the settings."""
     result = await flow.async_init(entry.entry_id)
-    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["settings", "resync"]
+    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["settings", "anticipation", "resync"]
     # the menu points to the programs panel (the programs are not managed from a card any more)
     assert result["description_placeholders"] == {"panel_url": "/weekly-planner"}
     return await flow.async_configure(result["flow_id"], {"next_step_id": "settings"})
@@ -412,3 +412,14 @@ def test_reapply_option_is_worded_like_the_checkbox_of_the_program_sheet() -> No
         option = json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))[
             "options"]["step"]["settings"]["data"]["reapply_default"]
         assert option.startswith(checkbox)
+
+
+async def test_anticipation_options_save_in_planner_store(hass, hass_storage):
+    entry = await _options_entry(hass, hass_storage)
+    flow = hass.config_entries.options
+    result = await flow.async_init(entry.entry_id)
+    result = await flow.async_configure(result["flow_id"], {"next_step_id": "anticipation"})
+    assert result["step_id"] == "anticipation"
+    result = await flow.async_configure(result["flow_id"], {"enabled": True, "max_lead_minutes": 90})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.runtime_data.store.config["anticipation"] == {"enabled": True, "max_lead_minutes": 90}

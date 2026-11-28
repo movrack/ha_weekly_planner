@@ -119,13 +119,34 @@ CONDITION = vol.Schema({
     vol.Required("value"): vol.Any(str, int, float, bool),
 })
 
+def _lead_minutes(value: Any) -> int:
+    if type(value) is not int or not 0 <= value <= 1440:
+        raise vol.Invalid("invalid_anticipation_minutes")
+    return value
+
+
+ANTICIPATION = vol.Schema({
+    vol.Required("mode"): vol.In(("automatic", "fixed", "disabled")),
+    vol.Optional("minutes"): _lead_minutes,
+})
+
+ANTICIPATION_CONFIG = vol.Schema({
+    vol.Optional("enabled", default=False): bool,
+    vol.Optional("max_lead_minutes", default=60): vol.All(_lead_minutes, vol.Range(min=1)),
+    vol.Optional("ihp_devices", default=dict): {cv.entity_id: vol.Any(None, cv.entity_id)},
+})
+
+
 SLOT = vol.Schema({
     vol.Required("id"): str,
     vol.Required("start"): TIME_SPEC,
+    vol.Optional("anticipation"): ANTICIPATION,
     vol.Optional("end"): vol.Any(None, TIME_SPEC),
     vol.Optional("conditions", default=list): vol.All([CONDITION], vol.Length(max=10)),
     vol.Optional("color"): vol.Any(None, str),
     vol.Required("label"): str,
+    # Start / stop slot (issue #93): another setting sent at the end instead of the rest of the time.
+    vol.Optional("end_label"): vol.Any(None, str),
     vol.Optional("entities"): [cv.entity_id],
     vol.Optional("seed"): vol.All(str, vol.Length(min=1, max=255)),
 })
@@ -201,6 +222,7 @@ PROGRAM = vol.Schema({
     vol.Optional("revision", default=0): int,
     vol.Optional("created_at"): str,
     vol.Required("name"): vol.All(str, vol.Length(min=1, max=60)),
+    vol.Optional("anticipation"): ANTICIPATION,
     vol.Optional("icon"): vol.Any(None, str),
     vol.Optional("area"): vol.Any(None, str),
     vol.Optional("priority", default=DEFAULT_PRIORITY): vol.All(int, vol.Range(min=1)),
@@ -411,6 +433,7 @@ def check_program(program: dict, labels: dict[str, dict], hass: Any = None, desc
         for slot in profile_slots(profile):
             if slot["label"] not in labels:
                 raise ProgramError(f"unknown_label:{slot['label']}")
+            _check_end_label(slot, labels)
             _check_slot_entities(slot, device_ids)
         if has_lists:
             _check_week_overlaps_scoped(profile["days"], list(device_ids))
@@ -421,6 +444,17 @@ def check_program(program: dict, labels: dict[str, dict], hass: Any = None, desc
             # A day off is a whole day (issue #54): it is checked alone, never against its neighbours.
             _check_day_overlaps(own, list(device_ids) if has_lists else None)
     return program
+
+
+def _check_end_label(slot: dict, labels: dict[str, dict]) -> None:
+    """A start / stop slot (issue #93) names a known label and has an end; an empty one is dropped."""
+    if slot.get("end_label") is None:
+        slot.pop("end_label", None)
+        return
+    if not slot.get("end"):
+        raise ProgramError(f"end_label_without_end:{slot['id']}")
+    if slot["end_label"] not in labels:
+        raise ProgramError(f"unknown_label:{slot['end_label']}")
 
 
 def _check_slot_entities(slot: dict, device_ids: dict) -> None:
@@ -536,7 +570,8 @@ def label_users(programs: list[dict], label_id: str) -> list[str]:
     for program in programs:
         used = any(e.get("default_label") == label_id or label_id in (e.get("label_overrides") or {})
                    for e in program["entities"])
-        used = used or any(s.get("label") == label_id for p in program["profiles"] for s in profile_slots(p))
+        used = used or any(label_id in (s.get("label"), s.get("end_label"))
+                           for p in program["profiles"] for s in profile_slots(p))
         if used:
             users.append(program["name"])
     return users

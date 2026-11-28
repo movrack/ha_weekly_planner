@@ -17,7 +17,8 @@
         "description": "## [Ouvrir le panneau Weekly Planner]({panel_url})\n\nCréez, modifiez et supprimez vos programmes dans ce panneau.\n\nOu choisissez :",
         "menu_options": {
           "settings": "Réglages",
-          "resync": "Renvoyer l'état aux appareils"
+          "resync": "Renvoyer l'état aux appareils",
+          "anticipation": "Anticipation du chauffage"
         }
       },
       "settings": {
@@ -62,6 +63,14 @@
         },
         "data_description": {
           "default_mode": "Le Mode utilisé quand le sélecteur n'a aucun choix utilisable. Choisissez-le parmi les options du sélecteur. Weekly Planner lit seulement le sélecteur, il ne le change jamais."
+        }
+      },
+      "anticipation": {
+        "title": "Anticipation du chauffage",
+        "description": "IHP calcule l’anticipation ; Weekly Planner applique le réglage. Sans IHP, utilisez une anticipation fixe dans le programme.",
+        "data": {
+          "enabled": "Utiliser IHP",
+          "max_lead_minutes": "Anticipation maximale IHP"
         }
       }
     },
@@ -166,6 +175,14 @@
     "holiday_entity_missing": {
       "title": "Weekly Planner : entité de jour férié absente",
       "description": "L'entité de jour férié {entity} n'existe pas. Les réglages Jour férié sont gardés, mais chaque jour est un jour normal. Choisissez une autre entité dans les réglages de Weekly Planner, ou rétablissez-la."
+    },
+    "schedule_packages_missing": {
+      "title": "Weekly Planner : plannings natifs non chargés",
+      "description": "Les plannings publiés sont écrits dans {path}, mais Home Assistant ne charge pas ce dossier. Ajoutez cette ligne sous `homeassistant:` dans configuration.yaml, puis redémarrez Home Assistant : `{line}`. Weekly Planner ne modifie jamais configuration.yaml."
+    },
+    "schedule_package_foreign": {
+      "title": "Weekly Planner : fichier de plannings occupé",
+      "description": "{path} n'a pas été écrit par Weekly Planner (ou est un lien) : il est laissé intact et aucun planning n'est publié. Déplacez-le ou renommez-le ; la publication reprend au prochain changement."
     }
   },
   "exceptions": {

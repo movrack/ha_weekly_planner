@@ -172,6 +172,7 @@ avec deux onglets, **Général** et **Appareils** (les flèches du clavier passe
 | **Général** : **Pièce (facultative)** | Un nom pour regrouper les programmes dans les filtres de la carte et du panneau. |
 | **Général** : **Priorité** | Qui commande quand deux programmes visent le même appareil : [Priorités](PRIORITES.fr.md). |
 | **Général** : **Autres paramètres** | **Renvoyer le réglage en cours après un redémarrage ou un changement** ([la suite](#renvoyer-vérifier-réessayer)). |
+| **Général** : **Anticipation du chauffage** | Seulement pour un thermostat : [anticipation du chauffage](#anticipation-du-chauffage). |
 | **Général** : **Conditions du programme** | Le programme ne marche que si toutes les conditions sont vraies ([Lexique](LEXIQUE.fr.md#conditions)). |
 | **Appareils** | Les appareils du programme et leurs **Actions proposées** ([plus haut](#choisir-les-actions-proposées)). |
 | **Supprimer ce programme** | Supprime le programme et tous ses horaires, après confirmation. |
@@ -212,6 +213,37 @@ préréglage), Weekly Planner relit l’appareil environ 8 secondes après l’e
 une notification dit « … : … n’a pas pu être exécuté. » Un appareil **indisponible** reçoit son réglage dès qu’il
 revient ; s’il reste indisponible plus longtemps que le délai des [options](CONFIGURATION.fr.md#réglages-de-lintégration),
 une notification le dit ([Notifications et réparations](ENTITES_SERVICES.fr.md#notifications-et-réparations)).
+
+## Anticipation du chauffage
+
+Pour un **thermostat** (un appareil `climate`), le réglage peut démarrer **avant** l’heure de l’horaire, pour que la
+pièce soit chaude à l’heure prévue. Weekly Planner reste le seul à envoyer le réglage au thermostat.
+
+**Réglage général.** Dans le panneau Weekly Planner, au-dessus de l’aperçu, le bloc **Anticipation du chauffage** (il
+n’apparaît que si un programme a un thermostat) :
+
+- **Anticiper le chauffage** : la case qui active l’anticipation automatique pour les programmes qui n’ont pas de choix. Tant qu’elle est décochée, les deux réglages suivants restent affichés, grisés, avec la raison.
+- **Anticipation maximale (heures et minutes)** : 1 h 00 par défaut, de 0 h 01 à 24 h 00. IHP ne démarre jamais plus tôt.
+- **Appareil IHP de chaque thermostat** : **Trouvé automatiquement** par défaut (**Aucun appareil IHP trouvé** quand IHP n’est pas là) ; choisissez un autre appareil s’il est
+  faux, ou **Aucun** pour ne pas utiliser IHP avec ce thermostat. Revenir à **Trouvé automatiquement** efface le choix.
+
+**Programme et horaire.** Dans **Général** (programme) et dans le formulaire d’un horaire, le champ **Anticipation du
+chauffage** propose **Comme le réglage général** (horaire : **Comme le programme**), **Automatique (IHP)**,
+**Anticipation fixe** et **Désactivée**. Un horaire qui a son propre choix passe avant celui du programme. L’**Anticipation fixe**
+se saisit en heures et minutes (par exemple **0 h 30**, de 0 h 00 à 24 h 00) : le réglage démarre cette durée avant, sans
+comparer les températures ; **0 h 00** est une valeur valable. Une saisie refusée reste affichée avec son message.
+
+**Automatique** utilise l’intégration facultative *Intelligent Heating Pilot* (IHP), qui calcule l’anticipation. Sans IHP,
+le choix reste dans la liste, grisé, avec la raison (**Automatique (IHP) : indisponible, IHP n’est pas installé**, ou
+« aucun appareil IHP trouvé », ou « IHP est désactivé pour tous les thermostats »). Si IHP ne répond pas, l’**Anticipation
+de secours** facultative sert.
+
+**Sur la carte.** Entre le début de l’anticipation et le début normal, la barre du jour montre de **petits points** de la
+couleur du réglage (jamais des hachures : elles veulent dire « en pause »). Une légende sous la barre le dit : **Dégradé : le chauffage démarre en avance**. Avant que l’heure de démarrage soit confirmée par IHP (dans les 24 prochaines heures), la barre montre un **dégradé pâle** (contour en pointillés) : c’est une **estimation**, rien n’est envoyé au thermostat. La légende a alors deux lignes : **Dégradé plein : anticipation du chauffage** et **Dégradé pâle en pointillés : estimation (IHP n’a pas encore confirmé)**. Les estimations sont recalculées toutes les 15 minutes ; elles deviennent un dégradé plein quand l’heure de démarrage approche (dans la durée de **Anticipation maximale**). Si IHP ne répond pas, il n’y a pas d’estimation. Le **Graphique du jour** montre l’anticipation par une bande entre le démarrage anticipé et l’heure normale (pleine, ou en pointillés pour une estimation). Quand IHP répond que la pièce est déjà assez chaude, un **repère** arrondi marque le début normal de l’horaire (plein, ou creux en pointillés pour une estimation) et la légende ajoute **Repère : pas d’avance nécessaire (la pièce est déjà assez chaude)** ; le graphique du jour montre le même repère. Sans anticipation, rien n’est dessiné. Dans
+le formulaire de l’horaire, **Anticipation aujourd’hui** donne, pour chaque thermostat, une phrase (« Aucune avance nécessaire : la pièce est déjà assez chaude pour 7 h. » ou « Aujourd’hui, le
+chauffage démarre à 6:20 pour être prêt à 7:00. », ou « Estimation : le chauffage démarrerait vers 6:20 pour être prêt à 7:00. »), son état (**Prévu**, **Estimé** ou **En cours**), l’heure où le réglage a
+vraiment démarré et la source (**IHP** ou **anticipation fixe**).
+Un changement fait à la main pendant l’anticipation est respecté jusqu’à l’heure normale de l’horaire.
 
 ## Modes, lecture seule et limites
 
