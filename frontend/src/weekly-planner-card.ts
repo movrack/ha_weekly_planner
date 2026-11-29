@@ -10,6 +10,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import "./components/bar-editor";
 import "./components/day-bar";
 import "./components/radial-day";
+import "./components/zoom-tools";
+import { axisTicks, clampWindow, minutePct, type BarWindow } from "./bar-zoom";
 import { pauseChoice } from "./components/confirm";
 import { sunDir } from "./components/day-bar";
 import { leadZone, legendKeys, noLeadMark } from "./anticipation";
@@ -103,6 +105,40 @@ export class WeeklyPlannerCard extends LitElement {
 
   static getStubConfig() {
     return { filter: {}, ...configDefaults() };
+  }
+
+  /* ---- zoom of the bars (issue #126): one window per view, never saved; a view is Today / Week of one device, or the Comparison ---- */
+
+  private readonly _wins = new Map<string, BarWindow>();
+  private _winFor = "";
+
+  private _win(key: string): BarWindow {
+    return this._wins.get(key) ?? null;
+  }
+
+  /** `window-change` of a bar or of the zoom tools of the view `key`: the window is kept for the view (and only for it). */
+  private _onWindow(key: string, e: Event): void {
+    e.stopPropagation();
+    const w = clampWindow((e as CustomEvent<{ window: BarWindow }>).detail?.window);
+    if (w) this._wins.set(key, w);
+    else this._wins.delete(key);
+    this.requestUpdate();
+  }
+
+  /** A view of a device (Today, Week): its bars share one window and one set of zoom tools. */
+  private _zoomView(kind: "today" | "week", program: Program, entityId: string, inner: unknown, cls = "zview") {
+    const key = `${kind}|${program.id}|${entityId}`;
+    return html`<div class=${cls} @window-change=${(e: Event) => this._onWindow(key, e)}>${inner}${this._zoomTools(key)}</div>`;
+  }
+
+  private _zoomTools(key: string) {
+    return html`<wp-zoom-tools class="ztools" lang=${this._lang} .window=${this._win(key)}></wp-zoom-tools>`;
+  }
+
+  /** A new day or another way of showing the schedules: every view starts again on the whole day. */
+  private _resetWindows(): void {
+    const id = `${this._config?.schedule_view ?? ""}|${this._data ? localDateIso(this._now, this._tz) : ""}`;
+    if (id !== this._winFor) { this._winFor = id; this._wins.clear(); }
   }
 
   setConfig(config: CardConfig): void {
@@ -257,6 +293,7 @@ export class WeeklyPlannerCard extends LitElement {
 
   willUpdate(): void {
     setTimeFormat(this.hass);
+    this._resetWindows();
   }
 
   updated(): void {
@@ -358,11 +395,12 @@ export class WeeklyPlannerCard extends LitElement {
     const rowClass = (r: { program: Program; gap: boolean }) => ["crow", r.gap ? "gap" : "", this._notRunning(r.program) ? "off" : ""].filter(Boolean).join(" ");
     // a row (and a day title) opens by a long press or Enter / Space, never by a plain click; inert when editing is not allowed
     const hold = this._hold;
+    const cmpWin = this._win("cmp");
     const press = (cls: string, aria: string, go: (() => void) | null, inner: unknown, off = false) => go
       ? html`<div class="${cls} press" role="button" tabindex="0" aria-label=${aria} aria-description=${t(lang, "compare_row_action")}
         @keydown=${(e: KeyboardEvent) => hold.key(e, go)} @click=${(e: MouseEvent) => hold.click(e, go)}
         @pointerdown=${(e: PointerEvent) => hold.down(e, go, aria)} @pointermove=${(e: PointerEvent) => hold.move(e)}
-        @pointerup=${(e: PointerEvent) => hold.up(e)} @pointercancel=${() => hold.cancel()}
+        @pointerup=${(e: PointerEvent) => hold.up(e)} @pointercancel=${() => hold.cancel()} @zoom-gesture=${() => hold.cancel()}
         @contextmenu=${(e: Event) => { if (hold.active) e.preventDefault(); }}>${inner}${hold.hint && hold.hintAt === aria ? html`<div class="hold-hint" aria-hidden="true">${t(lang, "hold_hint")}</div>` : nothing}</div>`
       : off ? html`<div class="${cls}">${inner}</div>` : html`<div class="${cls}" role="img" aria-label=${aria}>${inner}</div>`;
     const opener = (r: { program: Program; entityId: string }, day?: { weekday: number; offset: number }): (() => void) | null =>
@@ -380,7 +418,7 @@ export class WeeklyPlannerCard extends LitElement {
           ${label(r)}
           ${press("cbar", said(r, [days[weekday], spoken(spans)].filter(Boolean).join(": ")), reach(opener(r, day)),
             html`<wp-day-bar lang=${lang} notches no-tab ?no-clock=${ri > 0} device-name=${name(r)} .now=${o === 0 ? nowMin : null}
-              .spans=${spans}></wp-day-bar>`)}</div>`; })}
+              .window=${cmpWin} zoomable .spans=${spans}></wp-day-bar>`)}</div>`; })}
       </div>`;
     };
     const off = rows.map((r) => ({ r, spans: this._holidaySpans(r.entityId, r.program), copy: this._holidayCopy(r.program) }));
@@ -392,7 +430,7 @@ export class WeeklyPlannerCard extends LitElement {
         const what = spans ? [t(lang, "holiday_title"), note, spoken(spans)].filter(Boolean).join(", ") : `${t(lang, "holiday_title")}, ${t(lang, "compare_not_set")}`;
         return html`${head(r)}<div class="${rowClass(r)} ${note ? "note" : ""}">
           ${label(r)}
-          ${press("cbar", said(r, what), reach(opener(r)), html`<wp-day-bar lang=${lang} notches no-tab device-name=${name(r)} .spans=${spans ?? []}></wp-day-bar>
+          ${press("cbar", said(r, what), reach(opener(r)), html`<wp-day-bar lang=${lang} notches no-tab device-name=${name(r)} .window=${cmpWin} zoomable .spans=${spans ?? []}></wp-day-bar>
             ${spans ? nothing : html`<span class="cnone">${t(lang, "compare_not_set")}</span>`}
             ${note ? html`<span class="ccopy">${note}</span>` : nothing}`)}</div>`;
       })}
@@ -403,7 +441,7 @@ export class WeeklyPlannerCard extends LitElement {
     const ids = [0, 1, 2, 3, 4, 5, 6, 7];
     const usable = (d: number) => d !== 7 || holidayOn;
     const shown = this._cmpDay !== null && usable(this._cmpDay) ? this._cmpDay : todayDay;
-    const pickDay = (d: number) => { if (usable(d)) this._cmpDay = d; };
+    const pickDay = (d: number) => { if (usable(d)) { this._cmpDay = d; this._wins.delete("cmp"); } };
     const dayKey = (e: KeyboardEvent) => {
       const open = ids.filter(usable);
       const at = open.indexOf(shown);
@@ -425,13 +463,16 @@ export class WeeklyPlannerCard extends LitElement {
     </div>${holidayOn ? nothing : html`<p class="cdnote" id="cdnote">${none}</p>`}`;
     const week = shown === 7 ? nothing : dayView(shown);
     const holidayShown = shown === 7 ? holiday() : nothing;
-    return html`<div class="compare">
+    return html`<div class="compare" @window-change=${(e: Event) => this._onWindow("cmp", e)}>
       <div class="cedit"><button class="hours" aria-label=${programs.length === 1 ? t(lang, "hours_of", { name: programs[0].name }) : t(lang, "compare_edit")} title=${t(lang, "compare_edit")}
         @click=${() => { this._dialog = programs.length === 1 ? { kind: "schedule", scope: { kind: "program", programId: programs[0].id } } : { kind: "pick", programs }; }}><ha-icon icon="mdi:calendar-edit"></ha-icon><span class="hl">${t(lang, "compare_edit")}</span></button></div>
       ${chips}
+      ${this._zoomTools("cmp")}
       ${anyHold ? html`<p class="chint" role="status">${hold.hint ? t(lang, "hold_hint") : nothing}</p>` : nothing}
       ${week}${holidayShown}
-      <div class="caxis" aria-hidden="true">${[0, 6, 12, 18, 24].map((h) => html`<span class="h${h}" style="left:${(h / 24) * 100}%">${h === 24 ? fmtDayEnd(lang) : fmtClock(lang, h * 60)}</span>`)}</div>
+      <div class="caxis" aria-hidden="true">${cmpWin
+        ? axisTicks(cmpWin).ticks.map((m) => { const p = minutePct(cmpWin, m, true)!; return html`<span class=${p <= 0 ? "h0" : p >= 100 ? "h24" : ""} style="left:${p}%">${m >= DAY ? fmtDayEnd(lang) : fmtClock(lang, m)}</span>`; })
+        : [0, 6, 12, 18, 24].map((h) => html`<span class="h${h}" style="left:${(h / 24) * 100}%">${h === 24 ? fmtDayEnd(lang) : fmtClock(lang, h * 60)}</span>`)}</div>
       ${this._antLegend(lang)}
     </div>`;
   }
@@ -586,7 +627,7 @@ export class WeeklyPlannerCard extends LitElement {
     return html`<div class="wday wday-off ${note ? "note" : ""}" role="group" aria-label=${t(lang, "holiday_title")}>
       <span class="wname">${t(lang, "holiday_row")}</span>
       <div class="woff">
-        <wp-day-bar lang=${lang} notches .spans=${spans}></wp-day-bar>
+        <wp-day-bar lang=${lang} notches .window=${this._win(`week|${program.id}|${entityId}`)} zoomable .spans=${spans}></wp-day-bar>
         ${note ? html`<span class="ccopy">${note}</span>` : nothing}</div></div>`;
   }
 
@@ -798,9 +839,10 @@ export class WeeklyPlannerCard extends LitElement {
     const date = localDateIso(at, this._tz);
     const key = `${program.id}|${entityId}|${kind}|${weekday}`;
     const programs = [program];
+    const win = this._win(`${kind}|${program.id}|${entityId}`);
     return html`<wp-bar-editor .hass=${this.hass} .data=${this._data} .program=${program} entity-id=${entityId}
       weekday=${weekday} .spans=${this._spans(entityId, programs, offset)} .preview=${this._deviceDays(program.id, date, entityId).today}
-      .now=${offset === 0 ? localMinutes(this._now, this._tz) : null} ?hours=${kind === "today"}
+      .now=${offset === 0 ? localMinutes(this._now, this._tz) : null} ?hours=${kind === "today"} .window=${win} zoomable
       ?editing=${this._edit === key} ?editable=${this._barEditable(program, offset)}
       device-name=${this._deviceLabel(program, entityId)} lang=${this._lang} tz=${this._tz} view=${kind === "today" ? this._config.schedule_view ?? "bar" : "bar"}
       .rest=${(() => { const l = labelOf(this._data!, program.entities.find((e) => e.entity_id === entityId)?.default_label); return l ? labelName(this.hass, l) : t(this._lang, "rest_none"); })()}
@@ -888,10 +930,10 @@ export class WeeklyPlannerCard extends LitElement {
             <button class="hours" aria-label=${t(lang, "hours_of", { name: opts.name ?? friendlyName(this.hass, entityId) })} title=${t(lang, "hours")} @click=${open}><ha-icon icon="mdi:calendar-edit"></ha-icon><span class="hl">${t(lang, "edit_word")}</span></button>
           </div></div>` : nothing}
         </div>
-        ${create ? this._createButton(opts.open) : this._config.schedule_view === "times" ? this._todayBlock(entityId, programs[0], open) : (this._config.schedule_view === "radial" || this._config.schedule_view === "radial_12h") ? this._bar(entityId, programs[0], 0, "today") : html`<div class="today">
+        ${create ? this._createButton(opts.open) : this._config.schedule_view === "times" ? this._todayBlock(entityId, programs[0], open) : (this._config.schedule_view === "radial" || this._config.schedule_view === "radial_12h") ? this._zoomView("today", programs[0], entityId, this._bar(entityId, programs[0], 0, "today")) : this._zoomView("today", programs[0], entityId, html`<div class="today">
           <span class="wname" title=${t(lang, "today")}>${t(lang, "today_short")}</span>
           ${this._bar(entityId, programs[0], 0, "today")}
-        </div>`}
+        </div>`)}
         ${create ? nothing : this._lockedNote(programs[0])}
         ${create ? nothing : this._scheduleList(entityId, programs[0], opts.open)}
         ${create ? nothing : this._extras(opts.open, entityId, programs)}
@@ -911,6 +953,7 @@ export class WeeklyPlannerCard extends LitElement {
     const toggleWeek = () => {
       const next = new Map(this._week).set(weekId, !weekOpen);
       this._week = next;
+      this._wins.delete(`week|${programs[0].id}|${entityId}`); // another view: back to the whole day
       saveChartChoices(next, WEEK_KEY);
     };
     const days = strings(lang).days_short;
@@ -931,7 +974,8 @@ export class WeeklyPlannerCard extends LitElement {
     return html`
       ${showWeek ? html`<button class="weekbtn" aria-label=${t(lang, "week_of", { name: who })} aria-expanded=${weekOpen} @click=${toggleWeek}>
         <ha-icon icon="mdi:calendar-week"></ha-icon>${t(lang, "week")}<ha-icon class="after" icon=${weekOpen ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon></button>` : nothing}
-      ${showWeek && weekOpen ? html`<div class="week wp-appear">
+      ${showWeek && weekOpen ? html`<div class="week wp-appear" @window-change=${(e: Event) => this._onWindow(`week|${program.id}|${entityId}`, e)}>
+        ${this._zoomTools(`week|${program.id}|${entityId}`)}
         ${[0, 1, 2, 3, 4, 5, 6].map((weekday) => {
           // the whole week, Monday to Sunday, each day at its next occurrence (today included)
           const o = (weekday - localWeekday(this._now, this._tz) + 7) % 7;
@@ -1002,8 +1046,8 @@ export class WeeklyPlannerCard extends LitElement {
             const own: Scope = p.entities.length > 1 ? { ...scope, entityId: e.entity_id } : scope;
             return html`
             ${this._needsCreate(p, e.entity_id) ? this._createButton(own) : this._config.schedule_view === "times"
-              ? html`${this._todayBlock(e.entity_id, p, () => this._open(own))}${this._extras(own, e.entity_id, [p])}` : html`<div class="today"><span class="wname" title=${t(this._lang, "today")}>${t(this._lang, "today_short")}</span>
-              ${this._bar(e.entity_id, p, 0, "today")}</div>
+              ? html`${this._todayBlock(e.entity_id, p, () => this._open(own))}${this._extras(own, e.entity_id, [p])}` : html`${this._zoomView("today", p, e.entity_id, html`<div class="today"><span class="wname" title=${t(this._lang, "today")}>${t(this._lang, "today_short")}</span>
+              ${this._bar(e.entity_id, p, 0, "today")}</div>`)}
             ${this._extras(own, e.entity_id, [p])}`}`;
           })}
         </div>` : nothing}</section>`;
@@ -1176,6 +1220,8 @@ export class WeeklyPlannerCard extends LitElement {
     }
     /* comparison view: a group per day, a 28 px read-only bar per device (32 px rows, 4 px apart); the bar is the 44 px touch target */
     .compare { padding-bottom: 4px; }
+    .ztools { margin: 2px 0 0; } /* the zoom tools of a view: small and under its bars */
+    .zview { min-width: 0; }
     .cday { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; }
     /* "is-today", not "today": the plain today rule of the day row (flex, align-items: flex-start) shrank the rows of today to nothing */
     .cday.is-today .ctitle + .crow { margin-top: 14px; } /* room for the "now" clock above the first bar */

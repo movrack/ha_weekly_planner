@@ -931,7 +931,7 @@ describe("day-off row under Sunday in the week schematics", () => {
     const row = h.slice(h.indexOf("schema-off"));
     expect(row).not.toContain("<button");
     expect(row).not.toContain("tabindex");
-    expect(handlers(w._renderWeek())).toHaveLength(0);
+    expect(handlers(w._renderWeek()).filter((h) => h.event !== "window-change")).toHaveLength(0); // the zoom of the bars is not an action on the row
   });
 
   const cardWeek = (prof2: any, data: any = {}, p0?: any) => {

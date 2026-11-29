@@ -7,6 +7,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { repeat } from "lit/directives/repeat.js";
 import "./day-bar";
+import { axisTicks, clampWindow, dialTurn, minutePct, minuteUnder, type BarWindow } from "../bar-zoom";
 import { radialHoverTarget } from "./radial-day";
 import { radialPointerMinute, radialPosition, radialDelta, radialSegments } from "../radial";
 import "./dialog";
@@ -66,6 +67,10 @@ export class WpBarEditor extends LitElement {
   @property({ attribute: "locked-reason" }) lockedReason = "";
   /** Hour labels under the bar (today's bar only). */
   @property({ type: Boolean }) hours = false;
+  /** Visible part of the day (zoom), shared by the bars of the view; `null` = the whole day. Ignored while the bar is edited. */
+  @property({ attribute: false }) window: BarWindow = null;
+  /** The bar may be zoomed by gesture (the view owns the window). */
+  @property({ type: Boolean }) zoomable = false;
   /** Names the day-editing button for assistive technology (the program, and the device when there are several). */
   @property({ attribute: "device-name" }) deviceName = "";
   @property() lang = "en";
@@ -327,6 +332,11 @@ export class WpBarEditor extends LitElement {
       this._clearHint();
       this._emit("edit-request");
     } else if (this.lockedReason) this._emit("locked-request");
+  }
+
+  /** Window actually drawn: while a bar is edited the pointer maths work on the whole day, so the zoom is off for it. */
+  private get _win(): BarWindow {
+    return this.editing ? null : clampWindow(this.window);
   }
 
   private _zoneCancel(): void {
@@ -990,20 +1000,22 @@ export class WpBarEditor extends LitElement {
     const spans = this._spansNow();
     if (this._radial) {
       const face = this.renderRoot.querySelector(".radial-face");
-      if (face) this._tip = radialHoverTarget(spans, this.now, this.view === "radial_12h", e.clientX, e.clientY, face.getBoundingClientRect());
+      if (face) this._tip = radialHoverTarget(spans, this.now, this.view === "radial_12h", e.clientX, e.clientY, face.getBoundingClientRect(), this._win);
       return;
     }
     const bar = this.renderRoot.querySelector("wp-day-bar")?.shadowRoot?.querySelector(".bar");
     if (!bar) return;
     const r = bar.getBoundingClientRect();
     if (e.clientY < r.top - 4 || e.clientY > r.bottom + 4 || e.clientX < r.left || e.clientX > r.right) { this._tip = null; return; }
-    const m = (e.clientX - r.left) / r.width * DAY;
+    const w = this._win;
+    const size = w ? w.to - w.from : DAY;
+    const m = minuteUnder(w, (e.clientX - r.left) / r.width);
     // Sixteen CSS pixels around the 2px line, without an intercepting hit element.
-    this._tip = this.now !== null && Math.abs(m - this.now) * r.width / DAY <= 8 ? "now" : null;
+    this._tip = this.now !== null && Math.abs(m - this.now) * r.width / size <= 8 ? "now" : null;
     if (this._tip !== "now") for (let i = spans.length - 1; i >= 0; i--) {
       const span = spans[i];
       if (span.ignored) continue;
-      if (span.marker ? Math.abs(m - span.start) * r.width / DAY <= 8 : m >= span.start && m < span.end) { this._tip = i; break; }
+      if (span.marker ? Math.abs(m - span.start) * r.width / size <= 8 : m >= span.start && m < span.end) { this._tip = i; break; }
     }
   }
 
@@ -1028,13 +1040,19 @@ export class WpBarEditor extends LitElement {
   }
 
   private _tipTargets() {
+    const w = this._win;
+    const pct = (m: number) => (w ? minutePct(w, m, true)! : (m / DAY) * 100);
+    const seen = (from: number, to: number) => !w || (to >= w.from && from <= w.to);
     const target = (key: number | "now", text: string, m: number, from: number, to: number) => {
-      const p = this._radial ? radialPosition(m, this.view === "radial_12h") : null;
+      if (!seen(from, to)) return nothing;
+      const turn = this._radial && w ? dialTurn(w, m) : null; // zoomed dial: one ring, the window is the turn
+      const p = !this._radial ? null : w ? turn === null ? null : { x: 160 + 112 * Math.sin(turn * 2 * Math.PI), y: 160 - 112 * Math.cos(turn * 2 * Math.PI) }
+        : radialPosition(m, this.view === "radial_12h");
       // not a tab stop: the zone is, and its name carries this text
       return html`<span class="tip-target" aria-hidden="true" title=${text}
         style=${p ? `left:${p.x / 3.2}%;top:${p.y / 3.2}%;width:24px;height:24px;transform:translate(-50%,-50%)`
-          : key === "now" ? `left:${m / DAY * 100}%;top:-4px;bottom:-4px;width:16px;transform:translateX(-50%)`
-          : `left:${from / DAY * 100}%;width:${Math.max(to - from, 5) / DAY * 100}%;top:0;bottom:0`}
+          : key === "now" ? `left:${pct(m)}%;top:-4px;bottom:-4px;width:16px;transform:translateX(-50%)`
+          : `left:${pct(Math.max(from, w ? w.from : 0))}%;width:${Math.max(Math.min(to, w ? w.to : DAY) - Math.max(from, w ? w.from : 0), 5) / (w ? w.to - w.from : DAY) * 100}%;top:0;bottom:0`}
 ></span>`;
     };
     return html`<div class="tip-targets ${this._radial ? "round" : ""}">
@@ -1175,7 +1193,9 @@ export class WpBarEditor extends LitElement {
 
   /** Hour axis under the bar: outside the zone (a button), so its ticks are not visible text of the button (2.5.3). */
   private _hoursAxis() {
-    return html`<div class="hours" aria-hidden="true">${[0, 6, 12, 18, 24].map((h) => html`<span style="left:${(h / 24) * 100}%">${h === 24 ? fmtDayEnd(this.lang) : fmtClock(this.lang, h * 60)}</span>`)}</div>`;
+    const w = this._win;
+    const ticks = w ? axisTicks(w).ticks : [0, 6, 12, 18, 24].map((h) => h * 60);
+    return html`<div class="hours" aria-hidden="true">${ticks.map((m) => html`<span class=${w ? (minutePct(w, m, true)! <= 0 ? "zl" : minutePct(w, m, true)! >= 100 ? "zr" : "zm") : ""} style="left:${w ? minutePct(w, m, true) : (m / DAY) * 100}%">${m >= DAY ? fmtDayEnd(this.lang) : fmtClock(this.lang, m)}</span>`)}</div>`;
   }
 
   render() {
@@ -1189,18 +1209,20 @@ export class WpBarEditor extends LitElement {
         @pointerdown=${(e: PointerEvent) => { this._tip = null; this._zoneDown(e); }}
         @pointermove=${(e: PointerEvent) => { this._zoneMove(e); this._tipMove(e); }} @pointerup=${this._zoneUp}
         @pointerleave=${() => { this._tip = null; }}
-        @pointercancel=${this._zoneCancel} @contextmenu=${(e: Event) => { if (this._press && !this._press.mouse) e.preventDefault(); }}>
+        @pointercancel=${this._zoneCancel} @zoom-gesture=${this._zoneCancel} @contextmenu=${(e: Event) => { if (this._press && !this._press.mouse) e.preventDefault(); }}>
         ${this.editing && !this._radial && this._selectedTime ? html`<div class="selected-time-row" style=${`grid-template-columns:minmax(0, ${Math.max(0, Math.min(DAY, (this._sel!.start + (this._sel!.end ?? this._sel!.start)) / 2))}fr) auto minmax(0, ${DAY - Math.max(0, Math.min(DAY, (this._sel!.start + (this._sel!.end ?? this._sel!.start)) / 2))}fr)`}>
           <div class="selected-time" title=${this._selectedTime} aria-label=${this._selectedTime} role="status">${this._selectedTime}</div></div>` : nothing}
         ${this._radial ? html`<div class="radial-face"><wp-radial-day passive device-name=${this.deviceName} .spans=${this._spansNow()} .now=${this.now}
+          .window=${this._win} ?zoomable=${this.zoomable && !this.editing}
           .double=${this.view === "radial_12h"} .selectedTime=${this.editing ? this._selectedTime : ""} lang=${this.lang} rest=${this.rest}></wp-radial-day>
-          ${this.editing ? this._radialOverlay() : nothing}${this._tipTargets()}</div>` : html`<wp-day-bar notches ?no-tab=${!this.editing} lang=${this.lang} device-name=${this.deviceName} @visible-text=${(e: CustomEvent<string>) => { this._barText = e.detail; }} ?tall=${this.editing} .spans=${this._spansNow()} .now=${this.now}
+          ${this.editing ? this._radialOverlay() : nothing}${this._tipTargets()}</div>` : html`<wp-day-bar notches ?no-tab=${!this.editing} .window=${this._win} ?zoomable=${this.zoomable && !this.editing} lang=${this.lang} device-name=${this.deviceName} @visible-text=${(e: CustomEvent<string>) => { this._barText = e.detail; }} ?tall=${this.editing} .spans=${this._spansNow()} .now=${this.now}
           aria-label=${t(this.lang, "edit_bar")}>${this.editing ? this._overlay_() : nothing}${this._tipTargets()}</wp-day-bar>`}
         ${this._tipText ? html`<div id="schedule-tooltip" class="hover-tip ${this._radial ? "round" : ""}" role="tooltip"
           title=${this._tipText} aria-label=${this._tipText}>${this._tipText}</div>` : nothing}
         ${this.lockedReason ? html`<span id="locked-reason" class="sr-only">${this.lockedReason}</span>` : nothing}
         <div class="hold-hint" role="status">${this._hint ? t(this.lang, "hold_hint") : nothing}</div>
       </div>
+      ${this.editing && clampWindow(this.window) ? html`<p class="zoom-off" role="status">${t(this.lang, "bar_zoom_off_editing")}</p>` : nothing}
       ${this.hours && !this._radial ? this._hoursAxis() : nothing}
       ${this.editing && !this._moving ? this._strip() : nothing}
       ${this._askBox()}
@@ -1216,6 +1238,10 @@ export class WpBarEditor extends LitElement {
     .hours span { position: absolute; transform: translateX(-50%); top: 2px; white-space: nowrap; }
     .hours span:first-child { transform: none; }
     .hours span:last-child { transform: translateX(-100%); }
+    .hours span.zl { transform: none; }
+    .hours span.zm { transform: translateX(-50%); }
+    .hours span.zr { transform: translateX(-100%); }
+    .zoom-off { margin: 2px 0 0; font-size: 0.75rem; color: var(--secondary-text-color); }
     .tip-targets { position: absolute; inset: 0; pointer-events: none; }
     .tip-targets.round { bottom: auto; aspect-ratio: 1; }
     .tip-target { position: absolute; pointer-events: none; border-radius: 8px; }

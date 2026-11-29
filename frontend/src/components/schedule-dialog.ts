@@ -9,6 +9,8 @@ import "./chart";
 import "./chart-options";
 import type { SourcePoint } from "../chart-sources";
 import "./day-bar";
+import "./zoom-tools";
+import { clampWindow, type BarWindow } from "../bar-zoom";
 import { sunDir, type BarSpan } from "./day-bar";
 import { collectFocusable } from "./dialog";
 import "./label-picker";
@@ -1460,17 +1462,25 @@ export class WpSchedule extends LitElement {
     return spans;
   }
 
+  /** Zoom of the week bars (shared by the seven days and the day off; never saved; whole day again for another device or program). */
+  private _weekWin: BarWindow = null;
+  private _weekWinFor = "";
+
   private _renderWeek() {
     const lang = this._lang;
     const eid = this._eid;
     const off = this._weekHasOff(eid);
-    return html`<section class="schematic" aria-label=${t(lang, "week")}>
+    const own = `${this._programId}|${eid}`;
+    if (own !== this._weekWinFor) { this._weekWinFor = own; this._weekWin = null; }
+    const win = this._weekWin;
+    return html`<section class="schematic" aria-label=${t(lang, "week")} @window-change=${(e: CustomEvent<{ window: BarWindow }>) => { e.stopPropagation(); this._weekWin = clampWindow(e.detail?.window); this.requestUpdate(); }}>
       ${strings(lang).days_short.map((name, day) => html`<div class="schema-day ${day === 5 ? "schema-sat" : ""}"><span>${name}</span>
-        <wp-day-bar lang=${lang} notches no-tab ?show-hours=${!off && day === 6} .spans=${this._weekSpans(eid, day)}></wp-day-bar>
+        <wp-day-bar lang=${lang} notches no-tab ?show-hours=${!off && day === 6} .window=${win} zoomable .spans=${this._weekSpans(eid, day)}></wp-day-bar>
       </div>`)}
       ${off ? html`<div class="schema-day schema-off" role="group" aria-label=${t(lang, "holiday_title")}><span>${t(lang, "holiday_row")}</span>
-        <wp-day-bar lang=${lang} notches no-tab show-hours .spans=${this._weekSpans(eid, null)}></wp-day-bar>
+        <wp-day-bar lang=${lang} notches no-tab show-hours .window=${win} zoomable .spans=${this._weekSpans(eid, null)}></wp-day-bar>
       </div>` : nothing}
+      <wp-zoom-tools lang=${lang} .window=${win}></wp-zoom-tools>
     </section>`;
   }
 

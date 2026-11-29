@@ -9,6 +9,8 @@ import { DAY, fmtClock, fmtDayEnd } from "../time";
 import type { TimeSpec } from "../types";
 import { selectedTimeText } from "../selected-time";
 import { noLeadText, zoneText } from "../anticipation";
+import { axisTicks, clampWindow, labelFits, minutePct, zoomAnnouncement, type BarWindow } from "../bar-zoom";
+import { ZoomController } from "../bar-zoom-controller";
 
 export interface BarSpan {
   start: number; // minutes 0–1440
@@ -132,6 +134,19 @@ export class WpDayBar extends LitElement {
   /** Device the bar belongs to: said by the "now" marker so that several bars do not read the same. */
   @property({ attribute: "device-name" }) deviceName = "";
 
+  /** Visible part of the day (zoom); `null` = the whole day. Everything is drawn to this scale and clipped to it. */
+  @property({ attribute: false }) window: BarWindow = null;
+  /** Gestures (pinch, drag, Ctrl + wheel, keys) change the window: the bar then sends `window-change`; the view that owns the window applies it. */
+  @property({ type: Boolean, reflect: true }) zoomable = false;
+
+  readonly zoom = new ZoomController(this);
+
+  /** Rectangle of the drawn track (anchor of the gestures). */
+  zoomTrack(): { left: number; width: number } {
+    const r = (this.renderRoot?.querySelector?.(".wrap") ?? this).getBoundingClientRect();
+    return { left: r.left, width: r.width };
+  }
+
   @state() private _width = 0;
   private _ro?: ResizeObserver;
 
@@ -151,29 +166,46 @@ export class WpDayBar extends LitElement {
     this._ro?.disconnect();
   }
 
+  /** Position (% of the width) of a minute: the whole day without a window, else the window; null outside it. */
+  private _at(m: number): number | null {
+    return clampWindow(this.window) ? minutePct(this.window, m) : (m / DAY) * 100;
+  }
+
+  /** Is this span (at least partly) inside the window? Always true without a window. */
+  private _seen(s: BarSpan): boolean {
+    const w = clampWindow(this.window);
+    if (!w) return true;
+    return s.marker || s.end <= s.start ? s.start >= w.from && s.start <= w.to : s.end > w.from && s.start < w.to;
+  }
+
   /**
    * Where the label of a span is drawn (left and width in % of the span), or null when it does not fit (never cut
    * off). Crossed by the "now" line, it goes in the wider side of the span, if that side is wide enough.
    */
   private _labelBox(s: BarSpan): { left: number; width: number; text: string } | null {
     if (this.thin || this._width <= 0) return null;
-    let from = s.start;
-    let to = s.end;
+    const w = clampWindow(this.window);
+    if (w && !this._seen(s)) return null;
+    const vs = w ? Math.max(s.start, w.from) : s.start; // visible part of the span
+    const ve = w ? Math.min(s.end, w.to) : s.end;
+    let from = vs;
+    let to = ve;
     const now = this.now;
     if (now !== null && now > s.start - 20 && now < s.end + 20) {
       const gap = 20; // minutes kept clear on each side of the line
-      if (now - s.start >= s.end - now) to = Math.min(s.end, now - gap);
-      else from = Math.max(s.start, now + gap);
+      if (now - s.start >= s.end - now) to = Math.min(ve, now - gap);
+      else from = Math.max(vs, now + gap);
     }
     // Room needed: about 7 px per character, the sun icon and the padding. A name too long for the room
     // ("Comfort (19 °C)") gives up its closing bracket ("Comfort") before giving up altogether.
-    const room = ((to - from) / DAY) * this._width;
+    const room = ((to - from) / (w ? w.to - w.from : DAY)) * this._width;
     const needFor = (text: string) => Math.max(40, text.length * 7 + 14);
     const short = s.label.replace(/\s*[(（][^()（）]*[)）]\s*$/, "").trim();
-    const text = room >= needFor(s.label) ? s.label : short && short !== s.label && room >= needFor(short) ? short : null;
+    const fits = (text: string) => w ? labelFits(w, from, to, this._width, needFor(text)) : room >= needFor(text);
+    const text = fits(s.label) ? s.label : short && short !== s.label && fits(short) ? short : null;
     if (text === null) return null;
-    const span = Math.max(s.end - s.start, 1);
-    return { left: ((from - s.start) / span) * 100, width: ((to - from) / span) * 100, text };
+    const span = Math.max(ve - vs, 1);
+    return { left: ((from - vs) / span) * 100, width: ((to - from) / span) * 100, text };
   }
 
   /** Sun icons at the start / end of the spans that follow the sun (visible even when the label does not fit). */
@@ -188,17 +220,17 @@ export class WpDayBar extends LitElement {
     // Only the action and the times: the line already is the device, so a room in brackets ("Close (Dining room)") is dropped.
     // A bracket with a figure ("Open (50 %)") is part of the action and stays.
     const said = (l?: string) => (l ?? "").replace(/\s*[(（]([^()（）]*)[)）]\s*$/, (m, n: string) => /[\d%]/.test(n) ? m : "").trim();
-    return icons.map((i) => html`<wp-tip class="sunic" ?passive=${this.tall} ?no-tab=${this.noTab}
+    return icons.filter((i) => this._at(i.m) !== null).map((i) => html`<wp-tip class="sunic" ?passive=${this.tall} ?no-tab=${this.noTab}
       text=${`${said(i.label) ? `${said(i.label)}\n` : ""}${sunTip(this.lang, i.spec, i.m, i.base)}`}
-      style="left:clamp(16px, ${(i.m / DAY) * 100}%, calc(100% - 16px))" data-sun=${i.dir}>
+      style="left:clamp(16px, ${this._at(i.m)}%, calc(100% - 16px))" data-sun=${i.dir}>
       <span class="sunc"><ha-icon icon=${i.dir === "up" ? "mdi:weather-sunset-up" : "mdi:weather-sunset-down"}></ha-icon></span></wp-tip>`);
   }
 
   /** A one-shot is a thin line: a wider invisible target over it shows its label and time. */
   private _markerTips() {
-    return this.spans.filter((s) => s.marker && !s.startSun && !this.thin).map((s) => html`<wp-tip class="mktip" through
+    return this.spans.filter((s) => s.marker && !s.startSun && !this.thin && this._at(s.start) !== null).map((s) => html`<wp-tip class="mktip" through
       ?passive=${this.tall} ?no-tab=${this.noTab} text=${`${s.label} · ${fmtClock(this.lang, s.start)}`}
-      style="left:clamp(12px, ${(s.start / DAY) * 100}%, calc(100% - 12px))"></wp-tip>`);
+      style="left:clamp(12px, ${this._at(s.start)}%, calc(100% - 12px))"></wp-tip>`);
   }
 
   /** Names drawn on the bar (the ones that fit), left to right: the visible text of the bar, for the name of its zone. */
@@ -218,30 +250,45 @@ export class WpDayBar extends LitElement {
   /** What a screen reader says of the bar: every span with its times (WCAG 1.1.1, as the name of the bar button does). */
   private _name(): string {
     const text = this.spans.map((s) => `${s.label} · ${selectedTimeText(this.lang, s.start, s.marker ? null : s.end, s.startSpec ?? undefined, s.endSpec)}${s.lead !== undefined && s.lead < s.start ? ` (${zoneText(this.lang, s.lead, s.start, Boolean(s.leadActive), Boolean(s.leadEstimate))})` : ""}${s.noLead && !s.ignored ? ` · ${noLeadText(this.lang, s.start, Boolean(s.noLeadEstimate))}` : ""}`).join(", ");
-    return text && this.spans.some((s) => s.paused) ? `${text} (${t(this.lang, "compare_paused")})` : text;
+    const named = text && this.spans.some((s) => s.paused) ? `${text} (${t(this.lang, "compare_paused")})` : text;
+    return clampWindow(this.window) ? `${zoomAnnouncement(this.lang, this.window)}. ${named}` : named;
   }
 
   render() {
-    const pct = (m: number) => `${(m / DAY) * 100}%`;
-    const now = this.now;
+    const w = clampWindow(this.window);
+    const size = w ? w.to - w.from : DAY;
+    // clamped to the window edges (elements are only drawn when seen); without a window: the whole day, as always
+    const x = (m: number) => (w ? minutePct(w, m, true)! : (m / DAY) * 100);
+    const pct = (m: number) => `${x(m)}%`;
+    const wpct = (minutes: number) => `${(minutes / size) * 100}%`;
+    const inside = (m: number) => !w || (m >= w.from && m <= w.to);
+    const now = this.now !== null && inside(this.now) ? this.now : null;
+    const hours = w ? axisTicks(w).ticks : [0, 6, 12, 18, 24].map((h) => h * 60);
     return html`
       <div class="wrap">
         <div class="bar ${this.thin ? "thin" : ""} ${this.tall ? "tall" : ""}" role="img"
           aria-label=${this._name()}>
-          ${this.notches ? [6, 12, 18].map((h) => html`<i class="tick" style="left:${pct(h * 60)}"></i>`) : nothing}
-          ${this.spans.map((s) => {
+          ${this.notches ? [6, 12, 18].filter((h) => inside(h * 60)).map((h) => html`<i class="tick" style="left:${pct(h * 60)}"></i>`) : nothing}
+          ${this.spans.filter((s) => this._seen(s)).map((s) => {
             const box = this._labelBox(s);
+            const vs = w ? Math.max(s.start, w.from) : s.start;
+            const ve = w ? Math.min(s.end, w.to) : s.end;
+            const cut = w && s.end > w.to ? " cut" : "";
             return html`<div
-              class="span ${s.ignored ? "ignored" : s.paused ? "paused" : ""}${s.endColor ? " pair" : ""}"
-              style="left:${pct(s.start)};width:${pct(Math.max(s.end - s.start, 5))};--c:${s.color};--c2:${s.endColor ?? s.color};--fg:${readableOn(s.color).fg};--sh:${readableOn(s.color).shadow}"
+              class="span ${s.ignored ? "ignored" : s.paused ? "paused" : ""}${s.endColor ? " pair" : ""}${cut}"
+              style="left:${pct(vs)};width:${w ? `min(${wpct(Math.max(ve - vs, 5))}, ${100 - x(vs)}%)` : wpct(Math.max(ve - vs, 5))};--c:${s.color};--c2:${s.endColor ?? s.color};--fg:${readableOn(s.color).fg};--sh:${readableOn(s.color).shadow}"
               title=${s.label}
             >${box ? html`<span class="name" style="left:${box.left}%;width:${box.width}%">${box.text}</span>` : nothing}</div>`;
           })}
-          ${this.spans.filter((s) => s.lead !== undefined && s.lead < s.start && !s.ignored).map((s) => html`<i class="lead ${s.leadActive ? "on" : ""}${s.leadEstimate ? " est" : ""}" aria-hidden="true"
-            style="left:${pct(s.lead!)};width:${pct(s.start - s.lead!)};--c:${s.color}"></i>`)}
-          ${this.spans.filter((s) => s.noLead && !s.ignored && !s.spill).map((s) => html`<i class="nolead${s.noLeadEstimate ? " est" : ""}" aria-hidden="true"
+          ${this.spans.filter((s) => s.lead !== undefined && s.lead < s.start && !s.ignored && (!w || (s.start > w.from && s.lead! < w.to))).map((s) => {
+            const ls = w ? Math.max(s.lead!, w.from) : s.lead!;
+            const le = w ? Math.min(s.start, w.to) : s.start;
+            return html`<i class="lead ${s.leadActive ? "on" : ""}${s.leadEstimate ? " est" : ""}" aria-hidden="true"
+            style="left:${pct(ls)};width:${wpct(le - ls)};--c:${s.color}"></i>`;
+          })}
+          ${this.spans.filter((s) => s.noLead && !s.ignored && !s.spill && inside(s.start)).map((s) => html`<i class="nolead${s.noLeadEstimate ? " est" : ""}" aria-hidden="true"
             style="left:${pct(s.start)};--c:${s.color}"></i>`)}
-          ${scheduleBoundaries(this.spans).map((b) => html`<i class="schedule-boundary" aria-hidden="true" style="left:${pct(b.minute)};--c:${b.color}"></i>`)}
+          ${scheduleBoundaries(this.spans).filter((b) => inside(b.minute)).map((b) => html`<i class="schedule-boundary" aria-hidden="true" style="left:${pct(b.minute)};--c:${b.color}"></i>`)}
         </div>
         <div class="icons">${this._markerTips()}${this._sunIcons()}</div>
         <slot></slot>
@@ -249,7 +296,11 @@ export class WpDayBar extends LitElement {
           ${this.noClock ? nothing : html`<wp-tip class="nowic" no-tab text=${nowTip(this.lang, now)} label=${this.deviceName ? `${nowTip(this.lang, now)}, ${this.deviceName}` : nowTip(this.lang, now)}><ha-icon icon="mdi:clock-outline"></ha-icon></wp-tip>`}</div>` : nothing}
       </div>
       ${this.showHours
-        ? html`<div class="hours" aria-hidden="true">${[0, 6, 12, 18, 24].map((h) => html`<span style="left:${pct(h * 60)}">${h === 24 ? fmtDayEnd(this.lang) : fmtClock(this.lang, h * 60)}</span>`)}</div>`
+        ? html`<div class="hours" aria-hidden="true">${hours.map((m) => {
+          const text = m >= DAY ? fmtDayEnd(this.lang) : fmtClock(this.lang, m);
+          return w ? html`<span class=${x(m) <= 0 ? "zl" : x(m) >= 100 ? "zr" : "zm"} style="left:${pct(m)}">${text}</span>`
+            : html`<span style="left:${pct(m)}">${text}</span>`;
+        })}</div>`
         : nothing}
     `;
   }
@@ -257,6 +308,7 @@ export class WpDayBar extends LitElement {
   static styles = css`
     ${tokenStyles}
     :host { display: block; }
+    :host([zoomable]) { touch-action: pan-y; } /* the page still scrolls up and down; a pinch and a sideways drag are the bar's */
     .wrap { position: relative; }
     .bar {
       position: relative; height: var(--wp-bar-height, 28px); border-radius: var(--wp-bar-radius, 14px); overflow: hidden; /* taller where the bar is a touch target */
@@ -339,7 +391,11 @@ export class WpDayBar extends LitElement {
     .nowic::part(hit) { align-items: flex-end; }
     .hours { position: relative; height: 20px; font-size: 0.75rem; color: var(--secondary-text-color); }
     .hours span { position: absolute; transform: translateX(-50%); top: 2px; white-space: nowrap; }
-    .hours span:first-child { transform: none; }
-    .hours span:last-child { transform: translateX(-100%); }
+    /* zoomed axis: the first / last label is not necessarily at the edge, so the edge is decided per label */
+    .hours span.zl { transform: none; }
+    .hours span.zm { transform: translateX(-50%); }
+    .hours span.zr { transform: translateX(-100%); }
+    /* the end of a span cut by the window is not its end: no end bar */
+    .span.pair.cut::after { display: none; }
   `;
 }

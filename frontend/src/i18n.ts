@@ -458,6 +458,13 @@ const en = {
   chart_next: "Next period",
   chart_return: "Return to selected day",
   chart_zoom_window: "{from} – {to}",
+  bar_zoom_state: "Zoomed: {window}",
+  bar_zoom_full: "Whole day shown",
+  bar_zoom_tools: "Zoom of the bars",
+  bar_zoom_in: "Zoom in",
+  bar_zoom_out: "Zoom out",
+  bar_zoom_reset: "Reset zoom",
+  bar_zoom_off_editing: "Zoom off while editing",
 
   // --- simple mode ---
   cf_title: "Please confirm",
@@ -1111,6 +1118,13 @@ const fr: typeof en = {
   chart_next: "Période suivante",
   chart_return: "Revenir au jour sélectionné",
   chart_zoom_window: "{from} – {to}",
+  bar_zoom_state: "Zoom : {window}",
+  bar_zoom_full: "Journée entière affichée",
+  bar_zoom_tools: "Zoom des barres",
+  bar_zoom_in: "Agrandir",
+  bar_zoom_out: "Réduire",
+  bar_zoom_reset: "Réinitialiser le zoom",
+  bar_zoom_off_editing: "Zoom désactivé pendant la modification",
 
   // --- simple mode ---
   cf_title: "Veuillez confirmer",
