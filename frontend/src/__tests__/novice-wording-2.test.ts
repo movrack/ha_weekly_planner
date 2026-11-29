@@ -23,7 +23,7 @@ describe("novice review 2: plain wording", () => {
 
   it("the program form is short and plain", () => {
     expect(t("fr", "pe_area")).toBe("Pièce (facultative)");
-    expect(t("fr", "pe_redo")).toBe("Refaire");
+    expect(t("fr", "pe_redo")).toBe("Rétablir");
     expect(t("fr", "pe_conditions_hint")).toContain("ne marche que si");
     expect(t("fr", "pe_shared_save_hint")).not.toContain("Annuler");
     expect(t("en", "pe_shared_save_hint")).not.toContain("Cancelling");

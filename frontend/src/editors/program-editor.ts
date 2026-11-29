@@ -693,9 +693,9 @@ export class WpProgramEditor extends LitElement {
     const primaryActions = html`
       <button class="btn primary" ?disabled=${!editable || this._saving} aria-disabled=${ariaDisabled(!editable || this._saving)} aria-describedby=${describedBy(!editable, "why-readonly")} @click=${() => void this._save()}>
         ${this._tr(this._isNew ? "pe_create" : "save")}</button>
-      ${!this.embedded ? html`<button class="btn" @click=${() => this._close()}>${this._tr("cancel")}</button>`
-        : html`<button class="btn" ?disabled=${cantCancel} aria-disabled=${ariaDisabled(cantCancel)} aria-describedby=${describedBy(cantCancel && !this._saving, "why-cancel")} @click=${() => this._revert()}>${this._tr("cancel")}</button>
-          ${whyNote("why-cancel", this._tr("pe_no_changes"), cantCancel && !this._saving)}`}`;
+      ${!this.embedded ? html`<button class="btn" @click=${() => this._close()}>${this._tr("pe_close_nosave")}</button>`
+        : html`<button class="btn" ?disabled=${cantCancel} aria-disabled=${ariaDisabled(cantCancel)} aria-describedby=${describedBy(cantCancel && !this._saving, this._history.canUndo ? "why-cancel" : "why-history")} @click=${() => this._revert()}>${this._tr("pe_discard")}</button>
+          ${whyNote("why-cancel", this._tr("pe_no_changes"), cantCancel && !this._saving && this._history.canUndo)}`}`;
     const secondaryActions = html`
       <button class="btn danger" ?disabled=${this._isNew || !editable || this._saving} aria-disabled=${ariaDisabled(this._isNew || !editable || this._saving)}
         aria-describedby=${describedBy(this._isNew || !editable, this._isNew ? "why-delete" : "why-readonly")}

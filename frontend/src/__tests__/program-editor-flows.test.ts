@@ -391,7 +391,7 @@ describe("program editor: priority order of competing programs", () => {
     expect(e._competition().group.map((x: Program) => x.id)).toEqual(["p", "o"]);
     expect(e._competition().rank).toBe(1);
     e.embedded = true;
-    expect(flat(e.render())).toContain("Cancel");  // an order alone is an unsaved change
+    expect(flat(e.render())).toContain("Discard changes");  // an order alone is an unsaved change
     await e._save();
     const sent = e.hass.callWS.mock.calls.map((c: any) => c[0]).find((m: any) => m.type === "weekly_planner/program/save");
     expect(sent.group_order).toEqual(["p", "o"]);
@@ -474,13 +474,14 @@ describe("program editor: an element never disappears", () => {
   });
   it("Cancel of an intact draft stays, greyed, with 'No changes.'; it is usable once the draft changed", () => {
     const { e } = make(prog(), { embedded: true });
-    expect(shown(e)).toMatch(/class="btn" \?disabled=\S* aria-disabled=true aria-describedby=why-cancel/);
-    expect(shown(e)).toContain('id=why-cancel role="status">Nothing to cancel: no changes.</p>');
+    // greyed, and its reason is the history note already on screen (no second "nothing to cancel" message)
+    expect(shown(e)).toMatch(/class="btn" \?disabled=\S* aria-disabled=true aria-describedby=why-history/);
+    expect(shown(e)).not.toContain("why-cancel");
     e._p = { ...e._p, name: "Changed" };
     const out = shown(e);
     expect(out).not.toContain("why-cancel");
     expect(out).toContain("aria-disabled=false aria-describedby=");
-    expect(shown(make(null, { embedded: true }).e)).toContain("why-cancel"); // a new program has nothing to cancel
+    expect(shown(make(null, { embedded: true }).e)).toContain("aria-describedby=why-history"); // a new program has nothing to discard
   });
   it("Undo and Redo give their reason", () => {
     const { e } = make(prog(), { embedded: true });
@@ -494,9 +495,9 @@ describe("program editor: an element never disappears", () => {
     expect(out).toContain("Nothing to redo.");
     e._undoDraft();
     expect(shown(e)).toContain("Nothing to undo.");
-    expect(t("fr", "pe_nothing_both")).toBe("Rien à annuler ni à rétablir.");
+    expect(t("fr", "pe_nothing_both")).toBe("Rien à défaire ni à rétablir.");
     expect(t("fr", "pe_save_first")).toBe("Enregistrez d’abord le programme.");
-    expect(t("fr", "pe_no_changes")).toBe("Rien à annuler : aucun changement.");
+    expect(t("fr", "pe_no_changes")).toBe("Aucune modification à abandonner.");
   });
   it("in read only, Save and Delete point to the read-only notice", () => {
     const { e } = make(prog(), { embedded: true }); e.data.read_only = true;
