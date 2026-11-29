@@ -29,21 +29,20 @@ describe("zoom tools (issue #126)", () => {
   const tools = (w: any, lang = "en") => { const el: any = new WpZoomTools(); el.lang = lang; el.window = w; el.dispatchEvent = vi.fn(); return el; };
   const sent = (el: any) => el.dispatchEvent.mock.calls.map(([e]: any) => e.detail.window);
 
-  it("without zoom: only the small zoom buttons, zoom out greyed with its reason, nothing announced loudly", () => {
+  it("without zoom: the three buttons stay (aria-disabled, never disabled), the reason is visible text", () => {
     const el = tools(null);
     const out = flat(el.render());
-    expect(out).not.toContain("zreset");
+    expect(out).toContain("zreset");
+    expect(out).not.toContain("?disabled");
+    expect(out).toContain("aria-disabled=true aria-describedby=zwhy");
+    expect(out).toContain('<p class="zwhy" id="zwhy">Whole day shown</p>');
     expect(out).not.toContain('class="zwin"');
-    expect(out).toContain(`aria-label=${t("en", "bar_zoom_in")}`);
-    expect(out).toMatch(/aria-label=Zoom out title=Whole day shown \?disabled=/);
-    expect(out).toContain('role="status" aria-live="polite">Whole day shown');
   });
-  it("zoomed: the window as text, the reset button with its name, and the announcement", () => {
+  it("zoomed: the window as a sentence, the reset button with its name", () => {
     const el = tools(win);
     const out = flat(el.render());
-    expect(out).toContain('class="zwin">7 am – 11 am');
-    expect(out).toContain(`aria-label=${t("en", "bar_zoom_reset")}`);
-    expect(out).toContain("aria-live=\"polite\">Zoomed: 7 am – 11 am");
+    expect(out).toContain('class="zwin">Showing 7 am to 11 am');
+    expect(out).toContain(`<span>${t("en", "bar_zoom_reset")}</span>`);
     expect(out).toContain('role="group" aria-label=Zoom of the bars');
   });
   it("its buttons ask the view for another window (the event bubbles out of the shadow)", () => {
@@ -61,10 +60,11 @@ describe("zoom tools (issue #126)", () => {
   });
   it("the narrowest window cannot be zoomed in more (button greyed), and the texts exist in French", () => {
     const narrow = flat(tools({ from: 600, to: 660 }).render());
-    expect(narrow).toMatch(/aria-label=Zoom in title=Zoomed: [^\n]* \?disabled=/);
+    expect(narrow).toContain("aria-disabled=true aria-describedby=zwhy");
+    expect(narrow).toContain("Closest zoom reached");
     const fr = flat(tools(win, "fr").render());
-    expect(fr).toContain("Réinitialiser le zoom");
-    expect(fr).toContain("Zoom : 7 h – 11 h");
+    expect(fr).toContain("Revenir à toute la journée");
+    expect(fr).toContain("Vous voyez de 7 h à 11 h");
     expect(t("fr", "bar_zoom_off_editing")).toBe("Zoom désactivé pendant la modification");
     expect(t("en", "bar_zoom_off_editing")).toBe("Zoom off while editing");
   });

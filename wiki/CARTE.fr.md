@@ -196,9 +196,23 @@ tout le tour.
 | **Déplacer** la plage | Glisser un doigt (une fois zoomé) | Glisser avec la souris | **←** et **→** |
 | **Revenir** à la journée | Double appui | Double clic | **0** |
 
-Sous la vue, les boutons **Réduire** et **Agrandir** font la même chose sans geste. Une fois zoomé, la plage
-s’affiche (« 7 h – 11 h ») avec le bouton **Réinitialiser le zoom**. La plage la plus étroite est d’une heure. La page
+Au-dessus des barres (sous la vue pour Aujourd’hui et Semaine), trois boutons larges font la même chose sans geste :
+**Zoom avant**, **Zoom arrière** et **Revenir à toute la journée**. Aucun ne disparaît : quand il ne peut rien faire, il
+reste affiché, grisé, avec une courte phrase qui dit pourquoi (« Journée entière affichée », « Zoom maximal atteint »).
+Tant qu’on n’a pas zoomé, une phrase d’aide le rappelle une fois (« Pincez la barre ou touchez Zoom avant pour voir plus de
+détails »). Une fois zoomé, la plage s’écrit en toutes lettres (« Vous voyez de 7 h à 14 h », arrondie au quart d’heure) ;
+un lecteur d’écran ne la lit qu’une demi-seconde après la fin du geste. La plage la plus étroite est d’une heure. La page
 défile toujours verticalement, et un pincement n’ouvre jamais la modification.
+
+La **Semaine** a son propre zoom, indépendant de la barre « Aujourd’hui » : il porte le titre **Zoom de la semaine**. Dans le
+Comparateur, les boutons sont juste au-dessus des barres du jour choisi.
+
+Sur un **cadran**, un texte dit ce qu’on voit (« Cadran zoomé : 8 h à 16 h, un tour = 8 heures ») et les heures sont
+écrites à l’extérieur de l’anneau. Quand aucune barre n’a d’élément dans la plage zoomée, le message « Rien de prévu dans
+cette partie de la journée » s’affiche sous la barre ou le cadran.
+
+Au clavier, la barre (ou le cadran) qui a le focus annonce ses touches : **+** **-** zooment, **←** **→** déplacent, **0**
+revient à la journée entière.
 
 Le zoom n’est jamais enregistré : il revient à la journée entière quand on change de vue ou de jour. Pendant la
 modification d’une barre, le zoom est désactivé pour elle (« Zoom désactivé pendant la modification ») : les poignées

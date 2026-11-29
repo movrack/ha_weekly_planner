@@ -2,7 +2,7 @@
 // The window is the visible part [from, to] of the day in minutes; `null` means the whole day.
 // The window maths come from chart-zoom.ts; this file adds the day limits, the minimum span and the dial mapping.
 import { t } from "./i18n";
-import { DAY, fmtClock } from "./time";
+import { DAY, fmtClock, fmtDayEnd } from "./time";
 import { minuteAt, tickStep, ticksIn, zoomTimeline, type ZoomWindow } from "./chart-zoom";
 
 export type BarWindow = ZoomWindow | null;
@@ -87,10 +87,46 @@ export function axisTicks(w: BarWindow, maxLabels = 8.5): { step: number; ticks:
   return { step, ticks: ticksIn(c, step) };
 }
 
-/** Accessible text of the visible window ("7 h – 11 h"); empty when the whole day is shown. */
+/** Display rounding of a window bound: 15 minutes (the bounds themselves stay exact). */
+export const roundQuarter = (minute: number): number => Math.round(minute / 15) * 15;
+
+const clockAt = (lang: string, minute: number): string => (minute >= DAY ? fmtDayEnd(lang) : fmtClock(lang, minute));
+
+/** Text of the visible window ("7 h – 11 h", bounds rounded to 15 minutes); empty when the whole day is shown. */
 export function windowLabel(lang: string, w: BarWindow): string {
   const c = clampWindow(w);
-  return c ? t(lang, "chart_zoom_window", { from: fmtClock(lang, c.from), to: fmtClock(lang, c.to) }) : "";
+  return c ? t(lang, "chart_zoom_window", { from: clockAt(lang, roundQuarter(c.from)), to: clockAt(lang, roundQuarter(c.to)) }) : "";
+}
+
+/** Sentence of the visible window ("Showing 7 am to 2 pm"), rounded to 15 minutes; empty when the whole day is shown. */
+export function rangeText(lang: string, w: BarWindow): string {
+  const c = clampWindow(w);
+  return c ? t(lang, "bar_zoom_range", { from: clockAt(lang, roundQuarter(c.from)), to: clockAt(lang, roundQuarter(c.to)) }) : "";
+}
+
+/** A length in hours ("8 hours", "1 h 30 min"), rounded to 15 minutes. */
+export function spanText(lang: string, minutes: number): string {
+  const m = Math.max(15, roundQuarter(minutes));
+  const h = Math.floor(m / 60);
+  if (m % 60) return t(lang, "bar_zoom_span_hm", { h: String(h), m: String(m % 60).padStart(2, "0") });
+  return h === 1 ? t(lang, "bar_zoom_span_1h") : t(lang, "bar_zoom_span_h", { n: String(h) });
+}
+
+/** Text near a zoomed dial ("Zoomed dial: 8 h to 4 pm, one turn = 8 hours"); empty when the whole day is shown. */
+export function dialText(lang: string, w: BarWindow): string {
+  const c = clampWindow(w);
+  return c ? t(lang, "bar_zoom_dial", { from: clockAt(lang, roundQuarter(c.from)), to: clockAt(lang, roundQuarter(c.to)), span: spanText(lang, c.to - c.from) }) : "";
+}
+
+/** Is any of the spans (at least partly) inside the window? Always true without a window. */
+export function anySeen(spans: ReadonlyArray<{ start: number; end: number; marker?: boolean }>, w: BarWindow): boolean {
+  const c = clampWindow(w);
+  return !c || spans.some((s) => spanSeen(s, c));
+}
+
+/** Is this span inside the window (a marker or an empty span: its minute)? */
+export function spanSeen(s: { start: number; end: number; marker?: boolean }, c: { from: number; to: number }): boolean {
+  return s.marker || s.end <= s.start ? s.start >= c.from && s.start <= c.to : s.end > c.from && s.start < c.to;
 }
 
 /** Announcement of the zoomed state ("Zoomed: 7 h – 11 h"); empty when the whole day is shown. */

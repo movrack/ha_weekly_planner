@@ -186,10 +186,11 @@ export class ZoomController implements ReactiveController {
 
   hostConnected(): void {
     const h = this.host;
-    h.addEventListener("pointerdown", this.onDown);
+    // capture: a tip (clock, sun) inside the bar stops pointerdown/up for itself, a finger resting on it must still count in a pinch
+    h.addEventListener("pointerdown", this.onDown, true);
     h.addEventListener("pointermove", this.onMove);
-    h.addEventListener("pointerup", this.onUp);
-    h.addEventListener("pointercancel", this.onCancel);
+    h.addEventListener("pointerup", this.onUp, true);
+    h.addEventListener("pointercancel", this.onCancel, true);
     h.addEventListener("click", this.onClick, true);
     h.addEventListener("wheel", this.onWheel, { passive: false });
     h.addEventListener("keydown", this.onKey);
@@ -200,10 +201,10 @@ export class ZoomController implements ReactiveController {
 
   hostDisconnected(): void {
     const h = this.host;
-    h.removeEventListener("pointerdown", this.onDown);
+    h.removeEventListener("pointerdown", this.onDown, true);
     h.removeEventListener("pointermove", this.onMove);
-    h.removeEventListener("pointerup", this.onUp);
-    h.removeEventListener("pointercancel", this.onCancel);
+    h.removeEventListener("pointerup", this.onUp, true);
+    h.removeEventListener("pointercancel", this.onCancel, true);
     h.removeEventListener("click", this.onClick, true);
     h.removeEventListener("wheel", this.onWheel);
     h.removeEventListener("keydown", this.onKey);

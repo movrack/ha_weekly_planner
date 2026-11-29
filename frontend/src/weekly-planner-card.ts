@@ -131,8 +131,8 @@ export class WeeklyPlannerCard extends LitElement {
     return html`<div class=${cls} @window-change=${(e: Event) => this._onWindow(key, e)}>${inner}${this._zoomTools(key)}</div>`;
   }
 
-  private _zoomTools(key: string) {
-    return html`<wp-zoom-tools class="ztools" lang=${this._lang} .window=${this._win(key)}></wp-zoom-tools>`;
+  private _zoomTools(key: string, heading = "") {
+    return html`<wp-zoom-tools class="ztools" lang=${this._lang} heading=${heading} .window=${this._win(key)}></wp-zoom-tools>`;
   }
 
   /** A new day or another way of showing the schedules: every view starts again on the whole day. */
@@ -397,7 +397,7 @@ export class WeeklyPlannerCard extends LitElement {
     const hold = this._hold;
     const cmpWin = this._win("cmp");
     const press = (cls: string, aria: string, go: (() => void) | null, inner: unknown, off = false) => go
-      ? html`<div class="${cls} press" role="button" tabindex="0" aria-label=${aria} aria-description=${t(lang, "compare_row_action")}
+      ? html`<div class="${cls} press" role="button" tabindex="0" aria-label=${aria} aria-description=${cls === "cbar" ? `${t(lang, "compare_row_action")}. ${t(lang, "bar_zoom_keys")}` : t(lang, "compare_row_action")} aria-keyshortcuts=${cls === "cbar" ? "+ - 0 ArrowLeft ArrowRight" : nothing}
         @keydown=${(e: KeyboardEvent) => hold.key(e, go)} @click=${(e: MouseEvent) => hold.click(e, go)}
         @pointerdown=${(e: PointerEvent) => hold.down(e, go, aria)} @pointermove=${(e: PointerEvent) => hold.move(e)}
         @pointerup=${(e: PointerEvent) => hold.up(e)} @pointercancel=${() => hold.cancel()} @zoom-gesture=${() => hold.cancel()}
@@ -414,6 +414,7 @@ export class WeeklyPlannerCard extends LitElement {
       const first = rows.find((r) => opener(r, day));
       return html`<div class="cday ${o === 0 ? "is-today" : ""}" role="group" aria-label=${days[weekday]}>
         ${press("ctitle", days[weekday], reach(first ? opener(first, day) : null), days[weekday], true)}
+        ${this._zoomTools("cmp")}
         ${rows.map((r, ri) => { const spans = this._spans(r.entityId, [r.program], o); return html`${head(r)}<div class=${rowClass(r)}>
           ${label(r)}
           ${press("cbar", said(r, [days[weekday], spoken(spans)].filter(Boolean).join(": ")), reach(opener(r, day)),
@@ -424,6 +425,7 @@ export class WeeklyPlannerCard extends LitElement {
     const off = rows.map((r) => ({ r, spans: this._holidaySpans(r.entityId, r.program), copy: this._holidayCopy(r.program) }));
     const holiday = () => html`<div class="cday cday-off" role="group" aria-label=${t(lang, "holiday_title")}>
       ${press("ctitle", t(lang, "holiday_title"), reach(opener(off[0].r)), t(lang, "holiday_title"), true)}
+      ${this._zoomTools("cmp")}
       ${off.map(({ r, spans, copy }) => {
         // a copied weekday: its bar and "like <day>"; an own day: the bar alone; no day off: "not configured"
         const note = copy !== null ? t(lang, "holiday_what_copy", { day: dayInText(lang, copy) }) : "";
@@ -467,7 +469,6 @@ export class WeeklyPlannerCard extends LitElement {
       <div class="cedit"><button class="hours" aria-label=${programs.length === 1 ? t(lang, "hours_of", { name: programs[0].name }) : t(lang, "compare_edit")} title=${t(lang, "compare_edit")}
         @click=${() => { this._dialog = programs.length === 1 ? { kind: "schedule", scope: { kind: "program", programId: programs[0].id } } : { kind: "pick", programs }; }}><ha-icon icon="mdi:calendar-edit"></ha-icon><span class="hl">${t(lang, "compare_edit")}</span></button></div>
       ${chips}
-      ${this._zoomTools("cmp")}
       ${anyHold ? html`<p class="chint" role="status">${hold.hint ? t(lang, "hold_hint") : nothing}</p>` : nothing}
       ${week}${holidayShown}
       <div class="caxis" aria-hidden="true">${cmpWin
@@ -975,7 +976,7 @@ export class WeeklyPlannerCard extends LitElement {
       ${showWeek ? html`<button class="weekbtn" aria-label=${t(lang, "week_of", { name: who })} aria-expanded=${weekOpen} @click=${toggleWeek}>
         <ha-icon icon="mdi:calendar-week"></ha-icon>${t(lang, "week")}<ha-icon class="after" icon=${weekOpen ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon></button>` : nothing}
       ${showWeek && weekOpen ? html`<div class="week wp-appear" @window-change=${(e: Event) => this._onWindow(`week|${program.id}|${entityId}`, e)}>
-        ${this._zoomTools(`week|${program.id}|${entityId}`)}
+        ${this._zoomTools(`week|${program.id}|${entityId}`, t(lang, "bar_zoom_week"))}
         ${[0, 1, 2, 3, 4, 5, 6].map((weekday) => {
           // the whole week, Monday to Sunday, each day at its next occurrence (today included)
           const o = (weekday - localWeekday(this._now, this._tz) + 7) % 7;
@@ -1220,11 +1221,11 @@ export class WeeklyPlannerCard extends LitElement {
     }
     /* comparison view: a group per day, a 28 px read-only bar per device (32 px rows, 4 px apart); the bar is the 44 px touch target */
     .compare { padding-bottom: 4px; }
-    .ztools { margin: 2px 0 0; } /* the zoom tools of a view: small and under its bars */
+    .ztools { margin: 8px 0 0; } /* the zoom tools of a view: under its bars (above them in the comparison), 8 px apart */
     .zview { min-width: 0; }
     .cday { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; }
     /* "is-today", not "today": the plain today rule of the day row (flex, align-items: flex-start) shrank the rows of today to nothing */
-    .cday.is-today .ctitle + .crow { margin-top: 14px; } /* room for the "now" clock above the first bar */
+    .cday.is-today .ctitle + .crow, .cday.is-today .ztools + .chead, .cday.is-today .ztools + .crow { margin-top: 14px; } /* room for the "now" clock above the first bar */
     .crow { display: flex; align-items: center; gap: ${TIMELINE.gap}px; min-height: 28px; } /* 28 px bars, 4 px apart (a two-line name makes its row taller) */
     .crow.gap { margin-top: 8px; }
     .chead { margin: 8px 0 0; font-size: 0.8125rem; font-weight: 700; color: var(--primary-text-color); overflow-wrap: anywhere; }

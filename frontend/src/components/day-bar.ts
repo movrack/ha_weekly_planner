@@ -9,7 +9,7 @@ import { DAY, fmtClock, fmtDayEnd } from "../time";
 import type { TimeSpec } from "../types";
 import { selectedTimeText } from "../selected-time";
 import { noLeadText, zoneText } from "../anticipation";
-import { axisTicks, clampWindow, labelFits, minutePct, zoomAnnouncement, type BarWindow } from "../bar-zoom";
+import { anySeen, axisTicks, clampWindow, labelFits, minutePct, spanSeen, zoomAnnouncement, type BarWindow } from "../bar-zoom";
 import { ZoomController } from "../bar-zoom-controller";
 
 export interface BarSpan {
@@ -175,7 +175,7 @@ export class WpDayBar extends LitElement {
   private _seen(s: BarSpan): boolean {
     const w = clampWindow(this.window);
     if (!w) return true;
-    return s.marker || s.end <= s.start ? s.start >= w.from && s.start <= w.to : s.end > w.from && s.start < w.to;
+    return spanSeen(s, w);
   }
 
   /**
@@ -302,6 +302,7 @@ export class WpDayBar extends LitElement {
             : html`<span style="left:${pct(m)}">${text}</span>`;
         })}</div>`
         : nothing}
+      ${w && !anySeen(this.spans, w) ? html`<p class="empty">${t(this.lang, "bar_zoom_empty")}</p>` : nothing}
     `;
   }
 
@@ -310,6 +311,7 @@ export class WpDayBar extends LitElement {
     :host { display: block; }
     :host([zoomable]) { touch-action: pan-y; } /* the page still scrolls up and down; a pinch and a sideways drag are the bar's */
     .wrap { position: relative; }
+    .empty { margin: 4px 0 0; font-size: 0.8125rem; color: var(--primary-text-color); overflow-wrap: anywhere; }
     .bar {
       position: relative; height: var(--wp-bar-height, 28px); border-radius: var(--wp-bar-radius, 14px); overflow: hidden; /* taller where the bar is a touch target */
       background: var(--divider-color, rgba(127, 127, 127, 0.2));

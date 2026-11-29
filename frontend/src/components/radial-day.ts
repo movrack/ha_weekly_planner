@@ -4,7 +4,7 @@ import { LitElement, css, html, svg, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { sunTip, nowTip, scheduleBoundaries, type BarSpan } from "./day-bar";
 import { radialSegments } from "../radial";
-import { axisTicks, clampWindow, dialTurn, zoomAnnouncement, type BarWindow } from "../bar-zoom";
+import { axisTicks, clampWindow, dialText, dialTurn, zoomAnnouncement, type BarWindow } from "../bar-zoom";
 import { fmtClock, fmtDayEnd } from "../time";
 import { t } from "../i18n";
 import { ZoomController } from "../bar-zoom-controller";
@@ -97,7 +97,9 @@ export class WpRadialDay extends LitElement {
     const nowTurn = now === null ? 0 : w ? dialTurn(w, now)! : (now - nowRing * period) / period;
     const ticks = w ? axisTicks(w).ticks : [];
     const axis = w ? ticks.filter((m) => m !== w.to || !ticks.includes(w.from)) : []; // the end of the window is the start of the turn
-    return html`<div class="dial"><button tabindex=${this.passive ? -1 : 0} @click=${this._open} aria-label=${w ? `${t(this.lang, "hours")}. ${zoomAnnouncement(this.lang, w)}` : t(this.lang, "hours")}>
+    const keys = this.zoomable && !this.passive;
+    return html`<div class=${w ? "dial zoomed" : "dial"}><button tabindex=${this.passive ? -1 : 0} @click=${this._open}
+      aria-keyshortcuts=${keys ? "+ - 0 ArrowLeft ArrowRight" : nothing} aria-description=${keys ? t(this.lang, "bar_zoom_keys") : nothing} aria-label=${w ? `${t(this.lang, "hours")}. ${zoomAnnouncement(this.lang, w)}` : t(this.lang, "hours")}>
       <svg viewBox="0 0 320 320" aria-hidden="true">
         ${this.spans.some((x) => x.paused) ? svg`<defs><pattern id="wp-paused-stripes" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="5" height="10" fill="#fff" /></pattern><mask id="wp-paused-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="320">
@@ -137,8 +139,12 @@ export class WpRadialDay extends LitElement {
           });
         })}
         ${w ? axis.map((m) => {
-          const p = point(dialTurn(w, m)!, 145);
-          return svg`<text class="hour" x=${p.x} y=${p.y + 5} text-anchor="middle">${m >= 1440 ? fmtDayEnd(this.lang) : fmtClock(this.lang, m)}</text>`;
+          // pushed outwards by half of the text, so that a wide label ("11 h 30") at 3 or 9 o'clock stays clear of the ring
+          const text = m >= 1440 ? fmtDayEnd(this.lang) : fmtClock(this.lang, m);
+          const turn = dialTurn(w, m)!;
+          const half = text.length * 4.7; // half of the width of the text, in dial units (font 17)
+          const p = point(turn, 138 + Math.abs(Math.sin(turn * 2 * Math.PI)) * half + Math.abs(Math.cos(turn * 2 * Math.PI)) * 9);
+          return svg`<text class="hour zhour" font-size="17" x=${p.x} y=${p.y + 6} text-anchor="middle">${text}</text>`;
         }) : (double ? [0, 1] : [0]).map((ring) =>
           (double ? (ring === 0 ? [12, 3, 6, 9] : [24, 15, 18, 21]) : [0, 6, 12, 18]).map((h, i) => {
             const p = point(i / 4, double && ring === 0 ? 53 : 145);
@@ -149,7 +155,7 @@ export class WpRadialDay extends LitElement {
           const q = point(nowTurn, radius(nowRing) + width / 2 + 4);
           return svg`<line x1=${p.x} y1=${p.y} x2=${q.x} y2=${q.y} stroke="var(--primary-text-color)" stroke-width="3" />`;
         })()}
-        ${this.selectedTime ? nothing : svg`<text x="160" y="156" text-anchor="middle">${now === null ? fmtDayEnd(this.lang) : fmtClock(this.lang, now)}</text>
+        ${this.selectedTime ? nothing : svg`<text x="160" y="156" text-anchor="middle">${rawNow === null ? fmtDayEnd(this.lang) : fmtClock(this.lang, rawNow)}</text>
         <text x="160" y="180" text-anchor="middle">${t(this.lang, "hours")}</text>`}
       </svg></button>
       ${outsideSelection ? nothing : selection}
@@ -164,6 +170,7 @@ export class WpRadialDay extends LitElement {
       ${now === null ? nothing : this._icon(nowTurn, radius(nowRing) - width / 2 - 12, "mdi:clock-outline", nowTip(this.lang, now), true)}
       </div>
       ${outsideSelection ? selection : nothing}
+      ${w ? html`<p class="zinfo">${dialText(this.lang, w)}</p>${segments.length ? nothing : html`<p class="empty">${t(this.lang, "bar_zoom_empty")}</p>`}` : nothing}
       ${double ? html`<div class="rings">${t(this.lang, "radial_rings")}</div>` : nothing}
       <div class="legend">
         ${this.rest ? html`<span><i style=${`background:${TRACK}`}></i>${t(this.lang, "rest_of_time")}: ${this.rest}</span>` : nothing}
@@ -176,9 +183,12 @@ export class WpRadialDay extends LitElement {
     :host { display: block; }
     :host([zoomable]) { touch-action: pan-y; }
     .dial { position: relative; max-width: 360px; margin: auto; }
+    .dial.zoomed { width: 72%; } /* room on both sides for the hour labels, which are drawn outside the ring */
+    .zinfo { margin: 4px 0 8px; text-align: center; font-size: 0.875rem; color: var(--primary-text-color); }
+    .empty { margin: 4px 0 8px; text-align: center; font-size: 0.8125rem; color: var(--primary-text-color); }
     button { display: block; width: 100%; padding: 0; color: inherit; border: 0; background: none; cursor: pointer; border-radius: 50%; }
     button:focus-visible { outline: 2px solid var(--wp-primary-text); }
-    svg { display: block; width: 100%; } text { fill: var(--primary-text-color); font-size: 14px; }
+    svg { display: block; width: 100%; overflow: visible; } /* a zoomed label such as "11 h 30" at 3 or 9 o'clock is wider than the margin of the dial */ text { fill: var(--primary-text-color); font-size: 14px; }
     .schedule-boundary { pointer-events: none; }
     wp-tip { position: absolute; transform: translate(-50%, -50%); }
     .icon { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 0 0 1px var(--divider-color); }
