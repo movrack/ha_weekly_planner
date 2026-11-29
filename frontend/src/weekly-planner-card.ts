@@ -474,7 +474,7 @@ export class WeeklyPlannerCard extends LitElement {
       <div class="caxis" aria-hidden="true">${cmpWin
         ? axisTicks(cmpWin).ticks.map((m) => { const p = minutePct(cmpWin, m, true)!; return html`<span class=${p <= 0 ? "h0" : p >= 100 ? "h24" : ""} style="left:${p}%">${m >= DAY ? fmtDayEnd(lang) : fmtClock(lang, m)}</span>`; })
         : [0, 6, 12, 18, 24].map((h) => html`<span class="h${h}" style="left:${(h / 24) * 100}%">${h === 24 ? fmtDayEnd(lang) : fmtClock(lang, h * 60)}</span>`)}</div>
-      ${this._antLegend(lang)}
+      ${this._antLegend(lang, programs)}
     </div>`;
   }
 
@@ -554,8 +554,10 @@ export class WeeklyPlannerCard extends LitElement {
   }
 
   /** Legend under the bars: one line per kind of dots drawn (firm, estimated). */
-  private _antLegend(lang: string) {
-    const keys = legendKeys(this._data?.anticipation?.predictions);
+  private _antLegend(lang: string, programs: readonly Program[]) {
+    // only for the devices shown: a shutter or a switch has no heating anticipation to explain
+    const shown = new Set(programs.flatMap((p) => p.entities.map((e) => e.entity_id)));
+    const keys = legendKeys(this._data?.anticipation?.predictions?.filter((p) => shown.has(p.entity_id)));
     return keys.length ? html`<p class="clegend">${keys.map((k, i) => html`${i ? html`<br />` : nothing}${t(lang, k)}`)}</p>` : nothing;
   }
 
