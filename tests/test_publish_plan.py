@@ -8,11 +8,20 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.weekly_planner.actions import resolve_action
+from custom_components.weekly_planner.decisions import DecisionKey
 from custom_components.weekly_planner.publish_plan import build_device_plan
 from custom_components.weekly_planner.publish_types import PublishedInterval
 from custom_components.weekly_planner.resolver import Holiday, OccurrenceCache
 
 from .helpers import CLIMATE, COVER, labels, no_sun, program, slot
+
+FRIDAY = date(2026, 11, 27)
+PRESENT = [{"condition": "state", "entity_id": "binary_sensor.present", "state": "on"}]
+
+
+def skipped(slot_id: str, program_id: str = "office", day: date = FRIDAY) -> frozenset[DecisionKey]:
+    """The decision of the day recorded this occurrence ``skipped``."""
+    return frozenset({DecisionKey(program_id, slot_id, day)})
 
 
 @pytest.fixture
@@ -27,7 +36,6 @@ def inputs():
         "now": datetime(2026, 11, 27, 7, tzinfo=UTC),
         "tz": UTC,
         "sun": no_sun,
-        "conditions_ok": lambda conditions: not conditions,
     }
 
 
@@ -55,16 +63,32 @@ def test_rest_of_time_covers_the_full_local_window_including_before_now(inputs):
 
 
 @pytest.mark.parametrize("when", ["program", "slot"])
-def test_current_false_conditions_exclude_requests_but_preserve_the_owner_default(inputs, when):
+def test_an_upcoming_conditional_slot_is_published_as_if_it_will_start(inputs, when):
+    heating = inputs["programs"][0]
+    target = heating if when == "program" else heating["profiles"][0]["days"][4][0]
+    target["conditions"] = PRESENT  # whatever the condition says now: it is read at the start
+    assert build_device_plan(**inputs).intervals == (
+        PublishedInterval(datetime(2026, 11, 27, 8, tzinfo=UTC), datetime(2026, 11, 27, 12, tzinfo=UTC),
+                          {"temperature": 21}, "t21", "office", False),)
+
+
+@pytest.mark.parametrize("when", ["program", "slot"])
+def test_a_slot_skipped_by_its_decision_is_removed_and_the_owner_default_stays(inputs, when):
     heating = inputs["programs"][0]
     heating["entities"][0]["default_label"] = "t15"
     target = heating if when == "program" else heating["profiles"][0]["days"][4][0]
-    target["conditions"] = [{"condition": "state", "entity_id": "binary_sensor.present", "state": "on"}]
-    plan = build_device_plan(**inputs)
+    target["conditions"] = PRESENT
+    plan = build_device_plan(**inputs, skipped=skipped("morning"))
     assert plan.intervals == (
         PublishedInterval(datetime(2026, 11, 27, tzinfo=UTC), datetime(2026, 12, 4, tzinfo=UTC),
                           {"temperature": 15}, "t15", "office", True),
     )
+
+
+def test_a_decision_of_another_day_or_slot_removes_nothing(inputs):
+    inputs["programs"][0]["conditions"] = PRESENT
+    other = skipped("morning", day=date(2026, 11, 20)) | skipped("evening")
+    assert len(build_device_plan(**inputs, skipped=other).intervals) == 1
 
 
 @pytest.mark.parametrize("state", ["vacation", "disabled", "no_action", "unmanaged"])
@@ -186,7 +210,7 @@ def test_one_shots_are_emitted_at_their_scheduled_instant_without_past_replay(in
                                                  {"temperature": 21}, "t21", "office", False),) if count else ())
 
 
-@pytest.mark.parametrize("reason", ["vacation", "disabled", "program_condition", "slot_condition", "missing_action"])
+@pytest.mark.parametrize("reason", ["vacation", "disabled", "skipped", "missing_action"])
 def test_ineligible_one_shots_do_not_publish_an_event(inputs, reason):
     heating = inputs["programs"][0]
     heating["profiles"][0]["days"][4] = [slot("shot", "09:00", None)]
@@ -194,13 +218,18 @@ def test_ineligible_one_shots_do_not_publish_an_event(inputs, reason):
         inputs["vacation"] = True
     elif reason == "disabled":
         heating["enabled"] = False
-    elif reason == "program_condition":
-        heating["conditions"] = [{"condition": "state", "entity_id": "binary_sensor.present", "state": "on"}]
-    elif reason == "slot_condition":
-        heating["profiles"][0]["days"][4][0]["conditions"] = [{"condition": "state", "entity_id": "binary_sensor.present", "state": "on"}]
+    elif reason == "skipped":
+        heating["conditions"] = PRESENT
+        inputs["skipped"] = skipped("shot")
     else:
         heating["profiles"][0]["days"][4][0]["label"] = "missing"
     assert build_device_plan(**inputs).intervals == ()
+
+
+def test_an_upcoming_conditional_one_shot_is_published(inputs):
+    heating = inputs["programs"][0]
+    heating["profiles"][0]["days"][4] = [slot("shot", "09:00", None, conditions=PRESENT)]
+    assert [i.start.hour for i in build_device_plan(**inputs).intervals] == [9]
 
 
 def test_skip_suppresses_one_segment_then_the_next_request_runs_normally(inputs):
@@ -399,21 +428,27 @@ def test_a_higher_priority_slot_starting_inside_the_block_cuts_it(inputs):
 
 def test_an_end_without_its_start_is_outranked_by_a_higher_running_slot(inputs):
     low = _start_stop(inputs)
-    low["profiles"][0]["days"][4][0]["conditions"] = [{"condition": "state", "entity_id": "binary_sensor.present", "state": "on"}]
+    low["profiles"][0]["days"][4][0]["conditions"] = PRESENT
     high = deepcopy(low)
     high.update(id="high", priority=1)
     high["profiles"][0]["days"][4] = [slot("high", "09:30", "12:00", "t19")]
-    plan = build_device_plan(**{**inputs, "programs": [low, high]})
+    plan = build_device_plan(**{**inputs, "programs": [low, high]}, skipped=skipped("car"))
     assert [(i.start.hour, i.end and i.end.hour, i.program_id) for i in plan.intervals] == [(9, 12, "high")]
 
 
 @pytest.mark.parametrize("reason", ["slot_condition", "program_condition"])
-def test_a_blocked_start_publishes_no_block_but_the_end_still_runs(inputs, reason):
+def test_a_skipped_start_stop_slot_publishes_no_block_and_no_end(inputs, reason):
     heating = _start_stop(inputs)
     target = heating if reason == "program_condition" else heating["profiles"][0]["days"][4][0]
-    target["conditions"] = [{"condition": "state", "entity_id": "binary_sensor.present", "state": "on"}]
-    assert build_device_plan(**inputs).intervals == (
-        PublishedInterval(datetime(2026, 11, 27, 10, tzinfo=UTC), None, {"temperature": 19}, "t19", "office", False),)
+    target["conditions"] = PRESENT
+    assert build_device_plan(**inputs, skipped=skipped("car")).intervals == ()
+
+
+def test_an_upcoming_conditional_start_stop_slot_publishes_its_block_and_its_end(inputs):
+    heating = _start_stop(inputs)
+    heating["profiles"][0]["days"][4][0]["conditions"] = PRESENT
+    assert [(i.start.hour, i.end and i.end.hour, i.setting_id) for i in build_device_plan(**inputs).intervals] == [
+        (9, 10, "t21"), (10, None, "t19")]
 
 
 @pytest.mark.parametrize("reason", ["vacation", "disabled"])

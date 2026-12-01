@@ -160,15 +160,44 @@ async def test_turning_the_option_off_removes_the_schedule(hass, hass_storage, f
     assert entries(ha_package) == {} and hass.states.get(SCHEDULE) is None
 
 
-async def test_a_condition_change_republishes_the_schedule(hass, hass_storage, freezer, ha_package):
-    hass.states.async_set("binary_sensor.home", "on")
-    await start(hass, hass_storage, freezer, programs=[heating(conditions=[
-        {"condition": "state", "entity_id": "binary_sensor.home", "state": "on"}])])
-    assert blocks(ha_package)
+HOME_ON = {"condition": "state", "entity_id": "binary_sensor.home", "state": "on"}
+
+
+async def test_an_upcoming_conditional_slot_is_published_whatever_its_condition_now(hass, hass_storage, freezer, ha_package):
     hass.states.async_set("binary_sensor.home", "off")
-    await tick(hass, freezer, timedelta(minutes=3))  # the condition settles (debounce), then the window passes
+    await start(hass, hass_storage, freezer, programs=[heating(conditions=[HOME_ON])])
+    assert blocks(ha_package) and blocks(ha_package, "tuesday")
+
+
+async def test_a_condition_entity_change_alone_neither_regenerates_nor_notifies(hass, hass_storage, freezer, ha_package):
+    hass.states.async_set("binary_sensor.home", "on")
+    engine = await start(hass, hass_storage, freezer, programs=[heating(conditions=[HOME_ON], default=None)])
+    writes, notified = engine.publisher.writes, []
+    engine.on_plan_change = lambda: notified.append(1)
+    hass.states.async_set("binary_sensor.home", "off")
+    await tick(hass, freezer, timedelta(minutes=3))  # the condition settles (debounce)
     await publish(hass, freezer)
-    assert blocks(ha_package) == []
+    assert notified == [] and engine.publisher.writes == writes and blocks(ha_package)
+
+
+async def test_a_slot_skipped_at_its_start_is_removed_from_the_published_schedule(hass, hass_storage, freezer, ha_package):
+    hass.states.async_set("binary_sensor.home", "off")
+    engine = await start(hass, hass_storage, freezer, programs=[heating(conditions=[HOME_ON])])
+    assert [b["from"] for b in blocks(ha_package)] == ["08:00:00"]
+    await go_to(hass, freezer, local(26, 8, 1))  # the start reads the condition: false, skipped
+    await publish(hass, freezer)
+    assert blocks(ha_package) == [] and blocks(ha_package, "tuesday")  # today's removed, tomorrow's kept
+    assert engine.publisher.writes == 2
+
+
+async def test_a_slot_started_at_its_start_stays_published_when_the_condition_turns_false(hass, hass_storage, freezer, ha_package):
+    hass.states.async_set("binary_sensor.home", "on")
+    await start(hass, hass_storage, freezer, programs=[heating(conditions=[HOME_ON])])
+    await go_to(hass, freezer, local(26, 8, 1))
+    hass.states.async_set("binary_sensor.home", "off")
+    await tick(hass, freezer, timedelta(minutes=3))
+    await publish(hass, freezer)
+    assert [b["from"] for b in blocks(ha_package)] == ["08:00:00"]
 
 
 async def test_midnight_moves_the_rolling_window(hass, hass_storage, freezer, ha_package):
@@ -392,7 +421,7 @@ def _snapshot(devices, programs, **kwargs):
     from .helpers import labels
     return Snapshot(now=datetime(2026, 10, 26, 6, tzinfo=UTC), tz=UTC, devices=devices, programs=programs,
                     labels={item["id"]: item for item in labels()}, descriptions=None, vacation=False,
-                    profiles={}, effective={}, holiday=NO_HOLIDAY, skip_at={}, suppressed={}, states={},
+                    profiles={}, skipped=frozenset(), holiday=NO_HOLIDAY, skip_at={}, suppressed={}, states={},
                     suns={}, **kwargs)
 
 
