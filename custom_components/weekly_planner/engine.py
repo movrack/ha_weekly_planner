@@ -479,7 +479,7 @@ class PlannerEngine:
         return {
             "now": now, "tz": self.tz, "programs": list(self.store.programs), "labels": self.labels,
             "descriptions": self.descriptions, "vacation": self.store.config.get("vacation", False),
-            "profiles": self._profiles(), "effective": dict(self.condition_values),
+            "profiles": self._profiles(), "skipped": DecisionBook(runtime).skipped_keys(),
             "holiday": self.holiday_view(now), "skip_at": skip_at, "suppressed": suppressed,
         }
 

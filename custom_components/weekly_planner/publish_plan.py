@@ -1,34 +1,34 @@
 """Project the existing resolver onto a dated, seven-local-day device plan.
 
-Conditions, modes, holidays and live action sources are a caller-supplied snapshot,
-not a prediction. The publisher regenerates when that snapshot changes. No actions
+Modes, holidays and live action sources are a caller-supplied snapshot, not a prediction.
+Conditions are never read here: a conditional occurrence is published as if it will start,
+unless the decision of the day recorded it ``skipped`` (spec § 5.6). The publisher regenerates when that snapshot changes. No actions
 are executed here and no input dictionaries or runtime records are modified.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, tzinfo
 
 from .const import DEFAULT_PRIORITY
+from .decisions import DecisionKey
 from .modes import effective_profile
 from .publish_types import DevicePlan, PublishedInterval
 from .resolver import (
     NO_HOLIDAY,
-    ConditionCheck,
     Holiday,
     OccurrenceCache,
     Resolve,
     Segment,
     active_profile,
-    check_gate,
     is_start_stop,
     occurrences_around,
     resolve_entity,
 )
-from .timeline import SunProvider, local_datetime
+from .timeline import Occurrence, SunProvider, local_datetime
 
 ActionData = Callable[[str, dict], Mapping[str, object]]
 
@@ -71,7 +71,6 @@ def build_device_plan(
     now: datetime,
     tz: tzinfo,
     sun: SunProvider,
-    conditions_ok: ConditionCheck,
     *,
     vacation: bool = False,
     active_profiles: dict[str, str] | None = None,
@@ -80,6 +79,7 @@ def build_device_plan(
     suppressed_segments: Mapping[str, tuple] | None = None,
     action_data: ActionData | None = None,
     cache: OccurrenceCache | None = None,
+    skipped: Collection[DecisionKey] = frozenset(),
 ) -> DevicePlan:
     """Resolve full local midnight today through midnight today+7.
 
@@ -87,6 +87,11 @@ def build_device_plan(
     IDs are normalized with the existing mode helper too. Disabled programs with
     ``paused_until`` resume at that instant; plain disabled programs stay off.
     Vacation remains in force throughout this snapshot.
+
+    ``skipped`` holds the keys of the occurrences the decision of the day recorded ``skipped``
+    (program, slot, local date of the start). Every other occurrence is published, whatever its
+    conditions are now: an upcoming one as if it will start, a started one as running. A skipped
+    one is absent, and a skipped slot with an end setting publishes no end either.
 
     Defaults are retained with ``rest_of_time=True``; no action is a gap, never
     an invented value. One-shots remain events (``end=None``), are never replayed
@@ -129,8 +134,8 @@ def build_device_plan(
     if any(moment.utcoffset() is None for moment in skips.values()):
         raise ValueError("skip_at must be timezone-aware")
     boundaries = {start, end, now}
-    shots: list[tuple[datetime, dict, dict]] = []
-    stops: list[tuple[datetime, datetime, dict, dict]] = []
+    shots: list[tuple[datetime, dict, dict, Occurrence]] = []
+    stops: list[tuple[datetime, datetime, dict, dict, Occurrence]] = []
     for moment in pauses.values():
         if start < moment < end:
             boundaries.add(moment)
@@ -152,16 +157,19 @@ def build_device_plan(
                     if edge is not None and start < edge < end:
                         boundaries.add(edge)
                 if eid == entity_id and occ.end is None and now <= occ.start < end:
-                    shots.append((occ.start, program, slot))
+                    shots.append((occ.start, program, slot, occ))
                 if eid == entity_id and is_start_stop(slot) and occ.end > start and occ.start < end:
-                    stops.append((occ.start, occ.end, program, slot))
+                    stops.append((occ.start, occ.end, program, slot, occ))
+
+    def planned(program: dict, slot: dict, occ: Occurrence) -> bool:
+        return DecisionKey(program["id"], slot["id"], occ.start.astimezone(tz).date()) not in skipped
 
     def programs_at(moment: datetime) -> list[dict]:
         return [{**p, "enabled": True} if p["id"] in pauses and moment >= pauses[p["id"]] else p
                 for p in programs]
 
     def segment(eid: str, moment: datetime, current: list[dict]) -> Segment:
-        return resolve_entity(eid, current, resolve, moment, tz, sun, check_gate(conditions_ok),
+        return resolve_entity(eid, current, resolve, moment, tz, sun, planned,
                               vacation=vacation, active_profiles=profiles, cache=cache, holiday=holiday)
 
     intervals: list[PublishedInterval] = []
@@ -206,17 +214,17 @@ def build_device_plan(
         return bool(seg.in_slot and seg.program_id != program["id"]
                     and by_id[seg.program_id].get("priority", DEFAULT_PRIORITY) < program.get("priority", DEFAULT_PRIORITY))
 
-    def start_action(moment: datetime, program: dict, slot: dict) -> dict | None:
+    def start_action(moment: datetime, program: dict, slot: dict, occ: Occurrence) -> dict | None:
         """The setting a one-shot (or the start of a slot with an end setting) sends, or None."""
         current = programs_at(moment)
         enabled = next(p for p in current if p["id"] == program["id"]).get("enabled", True)
-        if vacation or not enabled or not conditions_ok(program.get("conditions", [])) or not conditions_ok(slot.get("conditions", [])):
+        if vacation or not enabled or not planned(program, slot, occ):
             return None
         action = resolve(program, entity_id, slot.get("label"))
         return None if action is None or outranked(moment, program, current) else action
 
-    for begin, finish, program, slot in stops:
-        action = start_action(begin, program, slot)
+    for begin, finish, program, slot, occ in stops:
+        action = start_action(begin, program, slot, occ)
         if action is not None:
             key = segment(entity_id, begin, programs_at(begin)).key
             stop = next((m for m in ordered if begin < m < finish
@@ -231,12 +239,12 @@ def build_device_plan(
         live = next(p for p in current if p["id"] == program["id"])
         end_action = resolve(program, entity_id, slot["end_label"])
         if end_action is not None and (action is not None or (
-                not vacation and (live.get("enabled", True) or live.get("paused_until"))
+                planned(program, slot, occ) and not vacation and (live.get("enabled", True) or live.get("paused_until"))
                 and not outranked(finish, program, current))):
             intervals.append(PublishedInterval(finish, None, _values(entity_id, end_action, action_data),
                                                slot["end_label"], program["id"], False))
-    for moment, program, slot in shots:
-        action = start_action(moment, program, slot)
+    for moment, program, slot, occ in shots:
+        action = start_action(moment, program, slot, occ)
         if action is not None:
             intervals.append(PublishedInterval(moment, None, _values(entity_id, action, action_data),
                                                slot.get("label") or "", program["id"], False))

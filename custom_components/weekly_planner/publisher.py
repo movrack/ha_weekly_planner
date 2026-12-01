@@ -41,7 +41,7 @@ from homeassistant.util import slugify
 
 from . import package_notice
 from .actions import call_for, resolve_action
-from .ha_conditions import values_check
+from .decisions import DecisionKey
 from .messages import message
 from .native_codec import encode_native_schedule
 from .publish_plan import build_device_plan
@@ -176,7 +176,7 @@ class Snapshot:
     descriptions: dict | None
     vacation: bool
     profiles: dict[str, str]
-    effective: dict[str, Any]
+    skipped: frozenset[DecisionKey]
     holiday: Holiday
     skip_at: dict[str, datetime]
     suppressed: dict[str, tuple]
@@ -220,10 +220,9 @@ def device_plan(snapshot: Snapshot, entity_id: str, cache: Any = None) -> Device
     return build_device_plan(
         entity_id, programs, partial(resolve_action, labels=snapshot.labels, accepts=accepts),
         snapshot.now, snapshot.tz, lambda event, day: snapshot.suns.get((event, day)),
-        values_check(snapshot.effective),
         vacation=snapshot.vacation, active_profiles=snapshot.profiles, holiday=snapshot.holiday,
         skip_at=snapshot.skip_at, suppressed_segments=snapshot.suppressed,
-        action_data=_action_data(snapshot.states), cache=cache,
+        action_data=_action_data(snapshot.states), cache=cache, skipped=snapshot.skipped,
     )
 
 
@@ -354,7 +353,7 @@ class SchedulePublisher:
         return Snapshot(
             now=now, tz=inputs["tz"], devices=devices, programs=programs, labels=deepcopy(inputs["labels"]),
             descriptions=inputs["descriptions"], vacation=inputs["vacation"], profiles=inputs["profiles"],
-            effective=inputs["effective"], holiday=inputs["holiday"], skip_at=inputs["skip_at"],
+            skipped=inputs["skipped"], holiday=inputs["holiday"], skip_at=inputs["skip_at"],
             suppressed=inputs["suppressed"], states={eid: self.hass.states.get(eid) for eid in sorted(sources)},
             suns=suns,
         )
