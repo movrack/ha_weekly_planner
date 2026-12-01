@@ -132,8 +132,8 @@ def test_shutters_follow_the_sun_with_limits():
 
 
 def test_summer_shutters_are_two_one_shot_programs_under_conditions_and_leave_the_rest_alone():
-    hot = [{"entity_id": "sensor.season", "op": "eq", "value": "summer"},
-           {"entity_id": "sensor.temperature_exterieure", "op": "gt", "value": 24}]
+    hot = [{"condition": "state", "entity_id": "sensor.season", "state": "summer"},
+           {"condition": "numeric_state", "entity_id": "sensor.temperature_exterieure", "above": 24}]
     close = program("ete-fermer", {"cover.volet_salon": None, "cover.volet_chambre_sud": None},
                     days(ALL, slot("a", "12:00", None, "Mi-fermé")), conditions=hot)
     reopen = program("ete-rouvrir", {"cover.volet_salon": None, "cover.volet_chambre_sud": None},
@@ -144,7 +144,7 @@ def test_summer_shutters_are_two_one_shot_programs_under_conditions_and_leave_th
 
 
 def test_watering_runs_three_days_and_stops_when_it_rains():
-    rain = [{"entity_id": "sensor.pluviometre_24h", "op": "lt", "value": 2}]
+    rain = [{"condition": "numeric_state", "entity_id": "sensor.pluviometre_24h", "below": 2}]
     prog = program("arrosage", {"switch.arrosage_jardin": "Arrêt"},
                    days([MON, WED, SAT], slot("w", "06:00", "06:20", "Marche")), conditions=rain)
     dry = lambda c: True
@@ -156,7 +156,7 @@ def test_watering_runs_three_days_and_stops_when_it_rains():
 
 
 def test_car_preheating_saturday_before_the_club_below_ten_degrees():
-    cold = [{"entity_id": "sensor.temperature_exterieure", "op": "lt", "value": 10}]
+    cold = [{"condition": "numeric_state", "entity_id": "sensor.temperature_exterieure", "below": 10}]
     press = label("Préchauffer", svc("button.press"))
     labels = {**LABELS, "Préchauffer": press}
     prog = check_program({
@@ -239,7 +239,7 @@ def test_child_night_light_ends_at_7_on_school_mornings_and_at_8_on_weekend_morn
 
 def test_alternating_custody_needs_the_same_rest_of_the_time_in_both_programs():
     room = "climate.chambre_enfants"
-    present = [{"entity_id": "input_boolean.enfants_presents", "op": "eq", "value": "on"}]
+    present = [{"condition": "state", "entity_id": "input_boolean.enfants_presents", "state": "on"}]
 
     def build(rest_of_the_kids_week):
         base = program("base", {room: "Nuit maison"}, days(ALL, slot("b", "07:00", "22:00", "Éco")), priority=2)
@@ -264,7 +264,7 @@ def test_peak_hours_hand_each_radiator_back_to_its_own_rest():
     rooms = {"climate.salon": "Éco", "climate.chambre": "Éco"}
     living = program("salon", {"climate.salon": "Éco"}, days(ALL, slot("c", "17:00", "22:00", "Confort")), priority=2)
     peak = lambda rest: program("pointe", rooms, days(ALL, slot("p", "17:00", "20:00", "Pointe")), priority=1,
-                                conditions=[{"entity_id": "input_boolean.pointe", "value": "on"}]) | {
+                                conditions=[{"condition": "state", "entity_id": "input_boolean.pointe", "state": "on"}]) | {
         "entities": [{"entity_id": e, "default_label": rest, "label_overrides": {}} for e in rooms]}
     good = [peak("Éco"), living]
     assert now(good, "climate.salon", at(WED, 18)) == {"temperature": 17}
@@ -281,6 +281,6 @@ def test_remote_work_example_of_the_priorities_page():
     base = program("chauffage", {salon: "Éco"}, days(ALL, slot("m", "06:30", "08:30", "Confort"),
                                                       slot("s", "17:00", "22:30", "Confort")), priority=2)
     remote = program("teletravail", {salon: "Éco"}, days(WEEKDAYS, slot("t", "09:00", "18:00", "Bureau")),
-                     priority=1, conditions=[{"entity_id": "input_boolean.teletravail", "value": "on"}])
+                     priority=1, conditions=[{"condition": "state", "entity_id": "input_boolean.teletravail", "state": "on"}])
     for hour, minute, want in [(5, 0, 16), (7, 0, 19), (8, 45, 16), (12, 0, 21), (18, 30, 19), (23, 0, 16)]:
         assert now([remote, base], salon, at(WED, hour, minute))["temperature"] == want, (hour, minute)

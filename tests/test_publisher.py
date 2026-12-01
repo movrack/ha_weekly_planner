@@ -163,7 +163,7 @@ async def test_turning_the_option_off_removes_the_schedule(hass, hass_storage, f
 async def test_a_condition_change_republishes_the_schedule(hass, hass_storage, freezer, ha_package):
     hass.states.async_set("binary_sensor.home", "on")
     await start(hass, hass_storage, freezer, programs=[heating(conditions=[
-        {"entity_id": "binary_sensor.home", "op": "eq", "value": "on"}])])
+        {"condition": "state", "entity_id": "binary_sensor.home", "state": "on"}])])
     assert blocks(ha_package)
     hass.states.async_set("binary_sensor.home", "off")
     await tick(hass, freezer, timedelta(minutes=3))  # the condition settles (debounce), then the window passes

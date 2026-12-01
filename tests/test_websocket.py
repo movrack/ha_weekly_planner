@@ -41,6 +41,60 @@ async def test_overlap_refused(hass, hass_storage, freezer, hass_ws_client):
     assert not res["success"] and res["error"]["code"] == "invalid"
 
 
+_REFUSED = [{"condition": "numeric_state", "entity_id": "sensor.t"}]  # neither above nor below: HA refuses it
+
+
+@pytest.mark.parametrize(("where", "language", "text"), [
+    ("program", "en", "A condition of the program was refused by Home Assistant: "),
+    ("slot", "en", "A condition of a schedule was refused by Home Assistant: "),
+    ("program", "fr", "Une condition du programme est refusée par Home Assistant : "),
+    ("slot", "fr", "Une condition d'un horaire est refusée par Home Assistant : "),
+])
+async def test_a_program_with_a_condition_refused_by_home_assistant_is_not_saved(
+        hass, hass_storage, freezer, hass_ws_client, where, language, text):
+    Recorder(hass)
+    await hass.config.async_update(language=language)
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    ws = await _client(hass, hass_ws_client)
+    prog = program(slots=[slot("s1", "08:00", "12:00", conditions=_REFUSED if where == "slot" else None)],
+                   conditions=_REFUSED if where == "program" else None)
+    before = [dict(p) for p in engine.store.programs]
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/program/save", "program": prog})
+    res = await ws.receive_json()
+    assert not res["success"] and res["error"]["code"] == "invalid"
+    assert res["error"]["message"].startswith(text)
+    assert engine.store.programs == before
+
+
+@pytest.mark.parametrize(("conditions", "text"), [
+    ([{"condition": "state", "entity_id": "sensor.t", "state": "1"}] * 11, "A list holds at most 10 conditions"),
+    ([{"condition": "trigger", "id": "x"}], "The trigger condition cannot be used here"),
+    (["sensor.t"], "A condition is not written correctly"),
+])
+async def test_a_program_with_conditions_of_a_wrong_shape_is_not_saved(hass, hass_storage, freezer, hass_ws_client,
+                                                                       conditions, text):
+    Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    ws = await _client(hass, hass_ws_client)
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/program/save", "program": program(conditions=conditions)})
+    res = await ws.receive_json()
+    assert not res["success"] and res["error"]["code"] == "invalid"
+    assert res["error"]["message"] == text
+    assert engine.store.programs[0]["conditions"] == []
+
+
+async def test_a_program_with_valid_ha_conditions_is_saved_raw(hass, hass_storage, freezer, hass_ws_client):
+    Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    ws = await _client(hass, hass_ws_client)
+    conditions = [{"or": [{"condition": "state", "entity_id": "binary_sensor.door", "state": "on", "for": "00:02:00"},
+                          {"condition": "time", "after": "08:00"}]}]
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/program/save", "program": program(conditions=conditions)})
+    res = await ws.receive_json()
+    assert res["success"]
+    assert engine.store.programs[0]["conditions"] == conditions
+
+
 async def test_admin_only_and_sensitive(hass, hass_storage, freezer, hass_ws_client, hass_read_only_access_token):  # S19
     Recorder(hass)
     await setup(hass, hass_storage, freezer, [program()], None, admin_only=True)

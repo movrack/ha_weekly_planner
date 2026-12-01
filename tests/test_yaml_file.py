@@ -631,6 +631,21 @@ async def test_a_refused_file_says_why_in_the_log_and_in_the_repair_issue(hass, 
     assert f"Weekly Planner ignored {yaml_in_tmp}, nothing was changed: {error}" in caplog.text
 
 
+@pytest.mark.parametrize(("conditions", "error"), [
+    ([{"condition": "numeric_state", "entity_id": "sensor.t"}],
+     "A condition of the program was refused by Home Assistant: "),
+    ([{"condition": "trigger", "id": "x"}], "The trigger condition cannot be used here"),
+])
+async def test_a_file_with_a_refused_condition_changes_nothing_and_says_why(hass, hass_storage, freezer, yaml_in_tmp,
+                                                                            conditions, error):
+    engine = await _start(hass, hass_storage, freezer)
+    before = json.dumps(engine.store.config)
+    _edit(yaml_in_tmp, lambda d: d["programs"][0].update(conditions=conditions))
+    await _later(hass, freezer, 31)
+    assert json.dumps(engine.store.config) == before
+    assert _error(hass).startswith(error)
+
+
 async def test_a_long_reason_is_cut_to_500_characters_and_a_refused_file_is_reported_once(hass, hass_storage, freezer, yaml_in_tmp, caplog):
     await _start(hass, hass_storage, freezer)
     caplog.set_level(logging.ERROR)

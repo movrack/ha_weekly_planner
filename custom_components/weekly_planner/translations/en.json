@@ -227,6 +227,24 @@
     },
     "source_invalid": {
       "message": "Invalid value source for {key}"
+    },
+    "too_many_conditions": {
+      "message": "A list holds at most 10 conditions"
+    },
+    "conditions_too_deep": {
+      "message": "Conditions can be nested at most 3 levels deep (and, or, not)"
+    },
+    "trigger_condition": {
+      "message": "The trigger condition cannot be used here"
+    },
+    "invalid_condition": {
+      "message": "A condition is not written correctly"
+    },
+    "invalid_program_condition": {
+      "message": "A condition of the program was refused by Home Assistant: {error}"
+    },
+    "invalid_slot_condition": {
+      "message": "A condition of a schedule was refused by Home Assistant: {error}"
     }
   }
 }

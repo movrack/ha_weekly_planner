@@ -103,7 +103,7 @@ async def test_ihp_postponement_restores_normal_setting_then_restarts(hass,hass_
 async def test_conditions_are_checked_at_anticipated_start_and_when_they_change(hass,hass_storage,freezer):
     rec=Recorder(hass)
     hass.states.async_set('input_boolean.home','off')
-    condition={'entity_id':'input_boolean.home','value':'on'}
+    condition={'condition':'state','entity_id':'input_boolean.home','state':'on'}
     p=program(slots=[slot('s','08:00','12:00',conditions=[condition])])
     p['anticipation']={'mode':'fixed','minutes':45}
     await setup(hass,hass_storage,freezer,[p],local(26,7),debounce_min=0)

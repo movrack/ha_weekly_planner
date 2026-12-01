@@ -22,6 +22,7 @@ from .const import (
 )
 from .engine import MAX_PAUSE_DAYS, PlannerEngine
 from .frontend import CARD_VERSION_KEY
+from .messages import async_reason, condition_error
 from .modes import apply_default_mode, profile_slots
 from .priorities import apply_order, devices, settle_saved, write_ranks
 from .resolver import NO_HOLIDAY, Holiday, OccurrenceCache, active_profile, occurrences_around
@@ -32,6 +33,7 @@ from .timeline import resolve
 from .validation import (
     ANTICIPATION_CONFIG,
     PROGRAM,
+    async_check_conditions,
     check_holiday_loop,
     check_label,
     check_mode_config,
@@ -44,6 +46,13 @@ from .validation import (
 
 # The saving user's own Home Assistant rights refuse the action (rights.py).
 RIGHTS_ERROR = "Your Home Assistant rights do not allow this action"
+
+
+async def _invalid_text(hass: HomeAssistant, err: vol.Invalid) -> str:
+    """What a refused save answers: a refused condition in plain words (instance language), else the code."""
+    if (error := condition_error(str(err))) is not None:
+        return await async_reason(hass, error)
+    return str(err)
 
 
 async def _descriptions(hass: HomeAssistant) -> dict | None:
@@ -269,8 +278,9 @@ async def ws_program_save(hass, connection, msg) -> None:
         program = _clean_slot_entities(existing, _keep_holidays(existing, program))
         program = check_program(program, engine.labels, hass, descriptions, engine.reapply_default)
         _check_loop(engine, program=program)
+        await async_check_conditions(hass, program)
     except vol.Invalid as err:
-        connection.send_error(msg["id"], "invalid", str(err))
+        connection.send_error(msg["id"], "invalid", await _invalid_text(hass, err))
         return
     if not program_allowed(hass, connection.user, program, engine.labels):
         connection.send_error(msg["id"], "unauthorized", RIGHTS_ERROR)

@@ -343,7 +343,7 @@ def test_removed_device_leaves_the_day_off_lists():
 
 
 def test_rename_follows_the_day_off_entity_and_its_slots():
-    cond = {"entity_id": "sensor.old", "op": "eq", "value": "on"}
+    cond = {"condition": "state", "entity_id": "sensor.old", "state": "on"}
     prog = with_holiday({"day": [{**slot("a", "08:00", "09:00", conditions=[cond]), "entities": [CLIMATE]}]})
     config = {"labels": [], "programs": [prog], "holiday_entity": "binary_sensor.old"}
     assert rename_entity(config, "binary_sensor.old", "binary_sensor.new")

@@ -42,7 +42,7 @@ def big_program(index: int, *, condition: str | None = None, per_device: bool = 
         return [
             {"id": f"{MODES[mode]}{weekday}s{n}", "start": dict(start), "end": dict(end),
              "label": LABEL_IDS[(n + weekday + mode) % len(LABEL_IDS)],
-             "conditions": [{"entity_id": condition, "op": "eq", "value": "on"}] if condition and n == 0 else [],
+             "conditions": [{"condition": "state", "entity_id": condition, "state": "on"}] if condition and n == 0 else [],
              **(_targets(eids, n, weekday) if per_device else {})}
             for n, (start, end) in enumerate(_DAY_PATTERN)
         ]

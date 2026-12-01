@@ -96,13 +96,13 @@ def test_contiguous_slots_are_distinct_segments():  # S39
 
 
 def test_program_condition():  # S10
-    progs = [program("a", 1, [slot("s1", "08:00", "12:00")], conditions=[{"entity_id": "x"}])]
+    progs = [program("a", 1, [slot("s1", "08:00", "12:00")], conditions=[{"condition": "state", "entity_id": "x", "state": "on"}])]
     seg = resolve(progs, 9, cond=lambda c: not c)
     assert seg.key == ("default", "a")
 
 
 def test_slot_condition():  # S11
-    progs = [program("a", 1, [slot("s1", "08:00", "12:00", conditions=[{"entity_id": "x"}])])]
+    progs = [program("a", 1, [slot("s1", "08:00", "12:00", conditions=[{"condition": "state", "entity_id": "x", "state": "on"}])])]
     assert not resolve(progs, 9, cond=lambda c: not c).in_slot
     assert resolve(progs, 9).in_slot
 
@@ -454,7 +454,7 @@ def test_programs_with_equal_priority_order_by_creation_and_a_missing_date_comes
 
 
 def test_a_program_whose_conditions_fail_is_skipped_and_the_next_one_may_win():
-    blocked = _prog("blocked", {WED: [_s("b", "08:00", "10:00")]}, priority=1, conditions=[{"entity_id": "x"}])
+    blocked = _prog("blocked", {WED: [_s("b", "08:00", "10:00")]}, priority=1, conditions=[{"condition": "state", "entity_id": "x", "state": "on"}])
     open_ = _prog("open", {WED: [_s("o", "08:00", "10:00")]}, priority=2)
     seg = _run([blocked, open_], CLI, _at(9), cond=lambda c: not c)
     assert (seg.program_id, seg.slot_id) == ("open", "o")

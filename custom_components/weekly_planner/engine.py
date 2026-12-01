@@ -25,6 +25,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import (
     async_track_point_in_utc_time,
     async_track_state_change_event,
+    async_track_time_interval,
 )
 from homeassistant.helpers.service import async_get_all_descriptions
 from homeassistant.helpers.sun import get_astral_event_date
@@ -32,7 +33,6 @@ from homeassistant.util import dt as dt_util
 
 from .actions import call_for, resolve_action
 from .anticipation import Anticipation
-from .conditions import ConditionTracker, condition_key
 from .const import (
     CONF_HOLIDAY_ENTITY,
     CONF_HOLIDAY_INVERT,
@@ -47,6 +47,7 @@ from .const import (
     VERIFY_SETTLE_S,
     VERIFY_TOLERANCE,
 )
+from .ha_conditions import ConditionRegistry, list_hash, values_check
 from .messages import async_reason, message, validation_error
 from .modes import (
     MAX_RENAMES,
@@ -57,7 +58,6 @@ from .modes import (
     mode_proposals,
     orphan_modes,
     profile_for_mode,
-    profile_slots,
     rename_profile,
     set_follow,
     unambiguous_rename,
@@ -87,6 +87,7 @@ _LOGGER = logging.getLogger(__name__)
 STABILIZATION = timedelta(seconds=30)
 RESYNC_SPACING_S = 2.0  # pause between two commands of a resynchronisation (cloud devices refuse bursts)
 RESYNC_CALL_TIMEOUT_S = 30.0  # longest wait for one command before moving on
+CONDITION_POLL = timedelta(minutes=1)  # re-read of the conditions HA cannot follow (time, sun, template, ``for:``)
 RETRY_STEPS = (1, 2, 5, 10, 15)  # minutes after a failed service call, then give up
 UNAVAILABLE = ("unavailable", "unknown")
 
@@ -160,9 +161,9 @@ class _Pass:
         self.labels = engine.labels
         self.profiles = engine._profiles()
         self.vacation = store.config.get("vacation", False)
-        self.effective = effective = engine.conditions.effective()
-        # ConditionTracker.check on the effective values of the start of the pass
-        self.check = lambda conds: all(effective.get(condition_key(c)) is True for c in conds)
+        self.effective = effective = dict(engine.condition_values)
+        # condition lists as read at the start of the pass (interim semantics, #62 T5)
+        self.check = values_check(effective)
         self.descriptions = engine.descriptions
         self.occurrences = occurrences or OccurrenceCache()
         self.actions: dict[tuple, dict | None] = {}
@@ -211,7 +212,7 @@ class _Pass:
         return (
             len(programs) == len(self.programs) and all(a is b for a, b in zip(programs, self.programs, strict=True))
             and engine.labels == self.labels and engine.store.config.get("vacation", False) == self.vacation
-            and engine._profiles() == self.profiles and engine.conditions.effective() == self.effective
+            and engine._profiles() == self.profiles and engine.condition_values == self.effective
             and engine.descriptions is self.descriptions and engine.holiday_view() == self.holiday
         )
 
@@ -245,7 +246,11 @@ class PlannerEngine:
         self.store = store
         self.options = options
         self.anticipation = Anticipation(self)
-        self.conditions = ConditionTracker(timedelta(minutes=options.get("debounce_min", 2)))
+        # Program and slot conditions run by Home Assistant's checkers (spec § 5.6, #62); their truth now, per list.
+        self.conditions = ConditionRegistry(hass)
+        self.condition_values: dict[str, bool] = {}
+        self._condition_unsubs: list[CALLBACK_TYPE] = []
+        self._condition_poll: CALLBACK_TYPE | None = None
         self._unsubs: list[CALLBACK_TYPE] = []  # state listeners, rebuilt on config changes
         self._static_unsubs: list[CALLBACK_TYPE] = []  # lifecycle listeners
         self._timer: CALLBACK_TYPE | None = None
@@ -253,7 +258,6 @@ class PlannerEngine:
         self._action_generations: dict[str, int] = {}
         self._ready = False
         self._listeners: list[Callable[[], None]] = []
-        self._conditions_by_entity: dict[str, list[dict]] = {}
         self._mode: str | None = None  # active global mode (selector option name); None: no selector or none known
         self._orphan_key: tuple | None = None  # last orphan set given to the repair issue (no spam)
         self._mode_lost = False  # the selector is unusable now (logged once per loss)
@@ -290,7 +294,6 @@ class PlannerEngine:
     # ------------------------------------------------------------------ lifecycle
 
     async def async_start(self) -> None:
-        self.conditions.restore(self.store.runtime.get("conditions", {}))
         for owner, rt in self.store.runtime["entities"].items():
             verify = rt.get("verify")
             if verify and not verify["checked"]:  # a restart cut the settle check short
@@ -303,6 +306,7 @@ class PlannerEngine:
         self._holiday_key = self._holiday_config()
         self._last_profiles = self._profiles()
         self._subscribe()
+        await self._async_sync_conditions()
         self._sync_pauses()
         self._static_unsubs.append(async_track_registry(self.hass, self))
         if self.hass.is_running:
@@ -332,7 +336,7 @@ class PlannerEngine:
             self._ready = True
             await self.async_load_descriptions()
             async_check_missing(self.hass, self)
-            self._observe_all_conditions()
+            self._refresh_conditions()
             self._sync_mode()
             self._holiday_start_of_day(dt_util.utcnow(), startup=True)
             await self._async_recompute("startup")
@@ -343,6 +347,8 @@ class PlannerEngine:
             unsub()
         self._unsubs.clear()
         self._static_unsubs.clear()
+        self._stop_condition_tracking()
+        self.conditions.async_unload()
         if self._timer:
             self._timer()
             self._timer = None
@@ -426,7 +432,7 @@ class PlannerEngine:
         return {
             "now": now, "tz": self.tz, "programs": list(self.store.programs), "labels": self.labels,
             "descriptions": self.descriptions, "vacation": self.store.config.get("vacation", False),
-            "profiles": self._profiles(), "effective": dict(self.conditions.effective()),
+            "profiles": self._profiles(), "effective": dict(self.condition_values),
             "holiday": self.holiday_view(now), "skip_at": skip_at, "suppressed": suppressed,
         }
 
@@ -476,7 +482,7 @@ class PlannerEngine:
             return self._segment_in(self._pass, entity_id, at)
         # A single lookup: nothing to share, read the inputs directly.
         return resolve_entity(
-            entity_id, self.store.programs, self.resolve, at, self.tz, self.sun, self.conditions.check,
+            entity_id, self.store.programs, self.resolve, at, self.tz, self.sun, values_check(self.condition_values),
             vacation=self.store.config.get("vacation", False), active_profiles=self._profiles(),
             holiday=self.holiday_view(),
         )
@@ -492,7 +498,6 @@ class PlannerEngine:
         return self.store.entity_runtime(entity_id)
 
     def _persist(self) -> None:
-        self.store.runtime["conditions"] = self.conditions.dump()
         self.store.save_runtime()
 
     def active_profile_id(self, program_id: str) -> str | None:
@@ -630,9 +635,6 @@ class PlannerEngine:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
-        self._conditions_by_entity = {}
-        for condition in self._all_conditions():
-            self._conditions_by_entity.setdefault(condition["entity_id"], []).append(condition)
         watched = set(self.managed_entities())
         actions = [label["action"] for label in self.labels.values()]
         actions += [action for program in self.store.programs for entity in program["entities"]
@@ -642,7 +644,6 @@ class PlannerEngine:
         self._source_entities = {source["entity_id"] for action in actions
                                  for source in (action.get("data_sources") or {}).values() if source.get("entity_id")}
         watched |= self._source_entities
-        watched |= self._conditions_by_entity.keys()
         if selector := self.store.config.get("mode_selector"):
             watched.add(selector)
         if holiday := self._holiday_config()[0]:
@@ -652,19 +653,44 @@ class PlannerEngine:
         if watched:
             self._unsubs.append(async_track_state_change_event(self.hass, sorted(watched), self._on_state))
 
-    def _all_conditions(self) -> list[dict]:
-        conds: list[dict] = []
-        for program in self.store.programs:
-            conds += program.get("conditions", [])
-            for profile in program["profiles"]:
-                for slot in profile_slots(profile):  # the own day of a day off too
-                    conds += slot.get("conditions", [])
-        return conds
+    async def _async_sync_conditions(self) -> None:
+        """Compile the condition lists of the programs, unload those gone or edited, follow their changes."""
+        await self.conditions.async_sync(self.store.programs)
+        self._stop_condition_tracking()
+        compiled = self.conditions.lists()
+        self._condition_unsubs = [await item.async_track_changes(self._on_condition_change) for item in compiled]
+        if any(item.needs_polling for item in compiled):
+            self._condition_poll = async_track_time_interval(self.hass, self._on_condition_poll, CONDITION_POLL)
+        self._refresh_conditions()
 
-    def _observe_all_conditions(self) -> None:
-        now = dt_util.utcnow()
-        for cond in self._all_conditions():
-            self.conditions.observe(cond, self.hass.states.get(cond["entity_id"]), now)
+    def _stop_condition_tracking(self) -> None:
+        for unsub in self._condition_unsubs:
+            unsub()
+        self._condition_unsubs = []
+        if self._condition_poll is not None:
+            self._condition_poll()
+            self._condition_poll = None
+
+    def _refresh_conditions(self) -> bool:
+        """Read every condition list now (interim semantics, #62 T5: a slot with conditions counts as running
+        while the program's list and its own are true; an invalid list is false). True if a value changed."""
+        values = {list_hash(item.raw): item.evaluate()[0] for item in self.conditions.lists()}
+        changed = values != self.condition_values
+        self.condition_values = values
+        return changed
+
+    @callback
+    def _on_condition_change(self) -> None:
+        if self._ready and not self._stopped:
+            self.hass.async_create_task(self._async_locked(self._async_condition_changed))
+
+    @callback
+    def _on_condition_poll(self, _now: datetime) -> None:
+        self._on_condition_change()
+
+    async def _async_condition_changed(self) -> None:
+        if self._refresh_conditions():
+            await self._async_recompute("condition")
 
     @callback
     def _on_state(self, event: Event) -> None:
@@ -714,15 +740,6 @@ class PlannerEngine:
         self.anticipation.manual_change(entity_id, old, new, now)
         if entity_id.startswith("switch.") and (entry := er.async_get(self.hass).async_get(entity_id)) and entry.platform == "intelligent_heating_pilot":
             yield partial(self._async_recompute, "anticipation")
-        cond_changed = False
-        conditions = self._conditions_by_entity.get(entity_id, [])
-        before_settle = self.conditions.next_settle() if conditions else None
-        for cond in conditions:
-            cond_changed |= self.conditions.observe(cond, new, now)
-        if cond_changed:
-            yield partial(self._async_recompute, "condition")
-        elif conditions and before_settle != self.conditions.next_settle():
-            self._arm_timer()
         if self._verifying and (owners := self._verifying.get(entity_id)):  # no cost without a pending check
             for owner in sorted(owners):
                 yield partial(self._async_verify_event, owner, new, now)
@@ -764,7 +781,7 @@ class PlannerEngine:
             return
         self._slice_start = time.perf_counter()
         now = dt_util.utcnow()
-        self.conditions.settle(now)
+        self._refresh_conditions()
         self._holiday_start_of_day(now)  # a new day takes its day-off flag once the entity settled
         waiting = self._holiday_settles_at(now) is not None
         affected = profile_program_ids if profile_program_ids is not None else ({program_id} if program_id else set())
@@ -1031,7 +1048,6 @@ class PlannerEngine:
         candidates = [
             next_transition(self.store.programs, now, self.tz, self.sun, active_profiles=self._profiles(),
                             cache=occurrences, holiday=self.holiday_view(now)),
-            self.conditions.next_settle(),
             self.anticipation.next_transition(now),
             self._next_local_midnight(now),
             self._holiday_settles_at(now),
@@ -1355,8 +1371,8 @@ class PlannerEngine:
                         p["id"] == program_id and any(e["entity_id"] == eid for e in p["entities"]) for p in programs):
                     continue
                 seen.add(eid)
-                decision = expected_state(eid, programs, self.resolve, now, self.tz, self.sun, self.conditions.check,
-                                          vacation=vacation, active_profiles=profiles, cache=cache,
+                decision = expected_state(eid, programs, self.resolve, now, self.tz, self.sun,
+                                          values_check(self.condition_values), vacation=vacation, active_profiles=profiles, cache=cache,
                                           holiday=self.holiday_view(now))
                 decision = await settle_manual_change(decision, eid, now, self.history)
                 item: dict[str, Any] = {"entity_id": eid, "send": False, "reason": decision.reason}
@@ -1800,8 +1816,8 @@ class PlannerEngine:
         self._release_removed()
         await self.async_load_descriptions()
         self._subscribe()
+        await self._async_sync_conditions()
         self._sync_pauses()
-        self._observe_all_conditions()
         if self._ready:
             async_check_missing(self.hass, self)  # programs/entities edited: refresh the repair issue
         holiday_changed = self._sync_holiday_config()

@@ -3,9 +3,20 @@
 from __future__ import annotations
 
 import logging
+from copy import deepcopy
+
+import pytest
+import voluptuous as vol
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.condition import (
+    async_conditions_from_config,
+    async_validate_conditions_config,
+)
 
 from custom_components.weekly_planner.const import DOMAIN
 from custom_components.weekly_planner.migration import (
+    convert_conditions,
+    convert_programs_conditions,
     convert_setpoint,
     migrate_config_v1,
     migrate_runtime_v1,
@@ -200,3 +211,147 @@ def test_label_names_in_french_and_from_service_names():
     start = {"kind": "service", "service": "vacuum.start", "data": {}}
     assert label_name(start, "fr", {"vacuum.start": "Démarrer"}) == "Démarrer"
     assert label_name(start, "fr") == "vacuum.start"
+
+
+# --- Old conditions -> Home Assistant conditions (#62, spec § 5.6 "Migration") ---
+
+OLD_TO_HA = [
+    ({"entity_id": "binary_sensor.window", "op": "eq", "value": "off"}, 3,
+     {"condition": "state", "entity_id": "binary_sensor.window", "state": "off", "for": {"minutes": 3}}),
+    ({"entity_id": "binary_sensor.window", "value": "off"}, 0,
+     {"condition": "state", "entity_id": "binary_sensor.window", "state": "off"}),
+    ({"entity_id": "input_number.level", "op": "eq", "value": 2}, 2,
+     {"condition": "state", "entity_id": "input_number.level", "state": "2", "for": {"minutes": 2}}),
+    ({"entity_id": "person.anna", "op": "ne", "value": "home"}, 2,
+     {"condition": "not", "conditions": [{"condition": "state", "entity_id": "person.anna", "state": "home"}]}),
+    ({"entity_id": "sensor.temp", "op": "lt", "value": 18}, 2,
+     {"condition": "numeric_state", "entity_id": "sensor.temp", "below": 18.0}),
+    ({"entity_id": "sensor.temp", "op": "gt", "value": "21.5"}, 2,
+     {"condition": "numeric_state", "entity_id": "sensor.temp", "above": 21.5}),
+    ({"entity_id": "climate.living", "attribute": "current_temperature", "op": "lt", "value": 19}, 2,
+     {"condition": "numeric_state", "entity_id": "climate.living", "attribute": "current_temperature", "below": 19.0}),
+    ({"entity_id": "climate.living", "attribute": "hvac_action", "op": "eq", "value": "heating"}, 2,
+     {"condition": "state", "entity_id": "climate.living", "attribute": "hvac_action", "state": "heating"}),
+    ({"entity_id": "climate.living", "attribute": "hvac_action", "op": "ne", "value": "idle"}, 2,
+     {"condition": "not", "conditions": [
+         {"condition": "state", "entity_id": "climate.living", "attribute": "hvac_action", "state": "idle"}]}),
+    ({"entity_id": "climate.living", "attribute": "temperature", "op": "eq", "value": 21}, 2,
+     {"condition": "template",
+      "value_template": "{{ (state_attr('climate.living', 'temperature') | string) == '21' }}"}),
+    ({"entity_id": "light.desk", "attribute": "is_on", "op": "ne", "value": True}, 2,
+     {"condition": "template", "value_template": "{{ (state_attr('light.desk', 'is_on') | string) != 'True' }}"}),
+    ({"entity_id": "binary_sensor.window", "attribute": None, "op": "eq", "value": "on"}, 0,
+     {"condition": "state", "entity_id": "binary_sensor.window", "state": "on"}),
+]
+
+
+@pytest.mark.parametrize(("old", "debounce", "expected"), OLD_TO_HA)
+async def test_old_conditions_convert_to_ha_conditions(hass, old, debounce, expected):
+    converted, report = convert_conditions([old], debounce)
+
+    assert converted == [expected]
+    assert report["converted"] == 1
+    assert report["invalid"] == []
+    await async_validate_conditions_config(hass, cv.CONDITIONS_SCHEMA(deepcopy(converted)))
+
+
+@pytest.mark.parametrize("old", [
+    {"entity_id": "sensor.temp", "op": "lt", "value": "cold"},
+    {"entity_id": "sensor.temp", "op": "between", "value": 2},
+    {"entity_id": "sensor.temp", "op": "eq", "value": None},
+    {"entity_id": "sensor.temp", "op": "eq", "value": ["a"]},
+    {"entity_id": 12, "value": "on"},
+    {"entity_id": "sensor.temp", "attribute": 3, "value": "on"},
+    {"value": "on"},
+    "binary_sensor.window",
+])
+async def test_an_unconvertible_condition_is_kept_unchanged_and_listed(hass, old):
+    conds = [{"entity_id": "binary_sensor.window", "value": "off"}, old]
+
+    converted, report = convert_conditions(conds, 2)
+
+    assert converted[1] == old
+    assert report == {"converted": 1, "invalid": [1], "debounce_dropped": False}
+    with pytest.raises(vol.Invalid):
+        cv.CONDITIONS_SCHEMA(deepcopy(converted))
+
+
+async def test_ha_conditions_are_left_untouched(hass):
+    ha = [
+        {"condition": "state", "entity_id": "binary_sensor.window", "state": "off", "for": {"minutes": 3}},
+        {"condition": "or", "conditions": [
+            {"condition": "sun", "after": "sunset"},
+            {"condition": "template", "value_template": "{{ is_state('person.anna', 'home') }}"}]},
+    ]
+    old = [{"entity_id": "person.anna", "op": "ne", "value": "home"}]
+
+    once, report = convert_conditions(ha + old, 2)
+    twice, again = convert_conditions(once, 2)
+
+    assert once[:2] == ha
+    assert twice == once
+    assert report["converted"] == 1
+    assert again == {"converted": 0, "invalid": [], "debounce_dropped": False}
+
+
+@pytest.mark.parametrize(("value", "attribute", "matches"), [
+    (21, 21, True),
+    (21, 21.5, False),
+    (True, True, True),
+    (0.5, 0.5, True),
+])
+async def test_a_converted_attribute_template_compares_texts_like_the_old_code(hass, value, attribute, matches):
+    hass.states.async_set("climate.living", "heat", {"temperature": attribute})
+    converted, _ = convert_conditions([{"entity_id": "climate.living", "attribute": "temperature", "value": value}], 0)
+
+    assert await _check(hass, converted) is matches
+
+
+@pytest.mark.parametrize("attribute", ["it's", "back\\slash", "}} {% raise %}", "line\nbreak", "été 🌞", '"quoted"'])
+async def test_a_template_keeps_odd_attribute_names_safe(hass, attribute):
+    hass.states.async_set("sensor.odd", "1", {attribute: 7})
+    converted, _ = convert_conditions([{"entity_id": "sensor.odd", "attribute": attribute, "value": 7}], 0)
+    hass.states.async_set("sensor.odd", "1", {attribute: 8})
+    differs = await _check(hass, converted)
+    hass.states.async_set("sensor.odd", "1", {attribute: 7})
+
+    assert (differs, await _check(hass, converted)) == (False, True)
+
+
+async def _check(hass, conds) -> bool:
+    validated = await async_validate_conditions_config(hass, cv.CONDITIONS_SCHEMA(deepcopy(conds)))
+    checker = await async_conditions_from_config(hass, validated, logging.getLogger(__name__), "test")
+    try:
+        return checker.async_check()
+    finally:
+        checker.async_unload()
+
+
+@pytest.mark.parametrize(("conds", "debounce", "dropped"), [
+    ([{"entity_id": "binary_sensor.window", "value": "off"}], 2, False),
+    ([{"entity_id": "person.anna", "op": "ne", "value": "home"}], 2, True),
+    ([{"entity_id": "sensor.temp", "op": "lt", "value": 18}], 0, False),
+    ([{"entity_id": "climate.living", "attribute": "hvac_action", "value": "heating"}], 1, True),
+])
+def test_the_debounce_is_dropped_except_on_a_plain_state_equality(conds, debounce, dropped):
+    assert convert_conditions(conds, debounce)[1]["debounce_dropped"] is dropped
+
+
+def test_conversion_report_names_the_programs_whose_debounce_was_dropped():
+    window = {"entity_id": "binary_sensor.window", "value": "off"}
+    away = {"entity_id": "person.anna", "op": "ne", "value": "home"}
+    programs = [
+        {"id": "p1", "name": "Heating", "conditions": [window],
+         "profiles": [{"days": [[{"id": "s1", "conditions": [away]}], []]}]},
+        {"id": "p2", "name": "Covers", "conditions": [window, {"value": 1}], "profiles": []},
+        {"id": "p3", "name": "Lights", "profiles": [{"days": [[{"id": "s2", "conditions": []}]]}]},
+    ]
+    before = deepcopy(programs)
+
+    converted, report = convert_programs_conditions(programs, 2)
+
+    assert report == {"converted": ["Heating", "Covers"], "invalid": ["Covers"], "debounce_dropped": ["Heating"]}
+    assert converted[0]["profiles"][0]["days"][0][0]["conditions"] == [
+        {"condition": "not", "conditions": [{"condition": "state", "entity_id": "person.anna", "state": "home"}]}]
+    assert converted[1]["conditions"][1] == {"value": 1}
+    assert programs == before

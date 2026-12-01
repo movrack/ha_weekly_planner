@@ -41,7 +41,7 @@ from homeassistant.util import slugify
 
 from . import package_notice
 from .actions import call_for, resolve_action
-from .conditions import condition_key
+from .ha_conditions import values_check
 from .messages import message
 from .native_codec import encode_native_schedule
 from .publish_plan import build_device_plan
@@ -216,12 +216,11 @@ def device_plan(snapshot: Snapshot, entity_id: str, cache: Any = None) -> Device
             return True
         return service_accepts(snapshot.descriptions, action.get("service", ""), action.get("target_entity_id", eid))
 
-    effective = snapshot.effective
     programs = [p for p in snapshot.programs if any(e["entity_id"] == entity_id for e in p["entities"])]
     return build_device_plan(
         entity_id, programs, partial(resolve_action, labels=snapshot.labels, accepts=accepts),
         snapshot.now, snapshot.tz, lambda event, day: snapshot.suns.get((event, day)),
-        lambda conds: all(effective.get(condition_key(c)) is True for c in conds),
+        values_check(snapshot.effective),
         vacation=snapshot.vacation, active_profiles=snapshot.profiles, holiday=snapshot.holiday,
         skip_at=snapshot.skip_at, suppressed_segments=snapshot.suppressed,
         action_data=_action_data(snapshot.states), cache=cache,

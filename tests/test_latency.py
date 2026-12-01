@@ -11,6 +11,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.weekly_planner import engine as engine_module
 from custom_components.weekly_planner import timeline
+from custom_components.weekly_planner.ha_conditions import values_check
 from custom_components.weekly_planner.resolver import OccurrenceCache, occurrences_around
 
 from .helpers import CLIMATE, Recorder, local, program, setup, slot
@@ -51,17 +52,17 @@ async def test_state_change_during_a_pass_waits_for_it(hass, hass_storage, freez
     """A condition that changes while a pass decides is handled after it, by its own recompute."""
     rec = Recorder(hass)
     hass.states.async_set("binary_sensor.window", "off")
-    closed = {"entity_id": "binary_sensor.window", "op": "eq", "value": "off"}
+    closed = {"condition": "state", "entity_id": "binary_sensor.window", "state": "off"}
     prog = program(entities=_entities(3, hass), slots=[slot("s1", "08:00", "12:00", "t21", [closed])])
     engine = await setup(hass, hass_storage, freezer, [prog], local(26, 9, 0), debounce_min=0)
     rec.calls.clear()
     task = await _paused_recompute(hass, engine, monkeypatch, "startup")
     hass.states.async_set("binary_sensor.window", "on")  # arrives in the middle of the pass
-    assert engine._deferred_states
-    assert engine.conditions.check([closed])  # not observed yet: the pass keeps its view
+    await asyncio.sleep(0)
+    assert values_check(engine.condition_values)([closed])  # not read yet: the pass keeps its view
     await task
     await hass.async_block_till_done()
-    assert not engine.conditions.check([closed])
+    assert not values_check(engine.condition_values)([closed])
     # startup re-sends the slot (reapply), then the condition ends it: in this order, per entity
     assert [data["temperature"] for _, data in rec.calls] == [21, 21, 21, 15, 15, 15]
 

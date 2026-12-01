@@ -227,6 +227,24 @@
     },
     "source_invalid": {
       "message": "Source de valeur non valide pour {key}"
+    },
+    "too_many_conditions": {
+      "message": "Une liste contient au plus 10 conditions"
+    },
+    "conditions_too_deep": {
+      "message": "Les conditions s'imbriquent sur 3 niveaux au plus (et, ou, non)"
+    },
+    "trigger_condition": {
+      "message": "La condition de déclencheur n'est pas utilisable ici"
+    },
+    "invalid_condition": {
+      "message": "Une condition est mal écrite"
+    },
+    "invalid_program_condition": {
+      "message": "Une condition du programme est refusée par Home Assistant : {error}"
+    },
+    "invalid_slot_condition": {
+      "message": "Une condition d'un horaire est refusée par Home Assistant : {error}"
     }
   }
 }

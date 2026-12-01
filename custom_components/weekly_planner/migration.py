@@ -287,6 +287,101 @@ def migrate_config_v2(data: dict, active_profiles: dict[str, str] | None = None)
     return data
 
 
+OLD_CONDITION_OPS = ("eq", "ne", "lt", "gt")
+
+
+def _jinja_text(value: str) -> str:
+    """A Jinja string literal holding ``value`` exactly (backslash, quote and line breaks escaped).
+
+    Jinja decodes its literals with ``unicode-escape`` after turning non-ASCII characters into escapes, so only the
+    backslash, the quote and the control characters need escaping here.
+    """
+    escaped = value.replace("\\", "\\\\").replace("'", "\\'")
+    escaped = "".join(ch if ch >= " " else f"\\x{ord(ch):02x}" for ch in escaped)
+    return f"'{escaped}'"
+
+
+def _convert_old_condition(cond: dict, debounce_min: int) -> dict | None:
+    """Home Assistant condition equivalent to an old ``{entity_id, attribute?, op, value}``, None if none."""
+    entity_id, attribute = cond.get("entity_id"), cond.get("attribute")
+    op, value = cond.get("op", "eq"), cond.get("value")
+    if (not isinstance(entity_id, str) or op not in OLD_CONDITION_OPS
+            or not isinstance(attribute, (str, type(None))) or not isinstance(value, (str, int, float))):
+        return None  # bool is an int: the old schema accepted it
+    target: dict[str, Any] = {"entity_id": entity_id}
+    if attribute:
+        target["attribute"] = attribute
+    if op in ("lt", "gt"):
+        try:
+            threshold = float(value)
+        except ValueError:
+            return None
+        return {"condition": "numeric_state", **target, "below" if op == "lt" else "above": threshold}
+    if attribute and not isinstance(value, str):
+        # The old code compared texts (str(attribute) == str(value)); HA's state condition compares the raw values.
+        compare = "==" if op == "eq" else "!="
+        template = (f"{{{{ (state_attr({_jinja_text(entity_id)}, {_jinja_text(attribute)}) | string) "
+                    f"{compare} {_jinja_text(str(value))} }}}}")
+        return {"condition": "template", "value_template": template}
+    state = {"condition": "state", **target, "state": str(value)}
+    if op == "ne":
+        return {"condition": "not", "conditions": [state]}
+    if not attribute and debounce_min > 0:
+        state["for"] = {"minutes": debounce_min}
+    return state
+
+
+def convert_conditions(conds: list, debounce_min: int) -> tuple[list, dict]:
+    """Old conditions -> Home Assistant automation conditions (spec § 5.6 "Migration", #62).
+
+    ``eq`` without attribute becomes ``state`` (value as text) with ``for:`` = the old debounce; ``ne`` becomes ``not`` +
+    ``state``; ``lt``/``gt`` become ``numeric_state`` ``below``/``above``; an attribute keeps ``state``/``numeric_state``
+    with ``attribute`` and no ``for:``, except a non-text value compared with ``eq``/``ne``, which becomes a ``template``
+    comparing texts. A condition already in HA format (it has ``condition``) is kept as is, so a second pass changes
+    nothing. Anything else is kept unchanged: HA validation refuses it later and its slot is skipped (owner, Q3).
+
+    Report: ``converted`` (how many), ``invalid`` (indexes kept unchanged), ``debounce_dropped`` (a converted condition
+    lost the debounce). Pure function, the input is not modified.
+    """
+    converted: list = []
+    report: dict[str, Any] = {"converted": 0, "invalid": [], "debounce_dropped": False}
+    for index, cond in enumerate(conds):
+        if isinstance(cond, dict) and "condition" in cond:
+            converted.append(deepcopy(cond))
+            continue
+        new = _convert_old_condition(cond, debounce_min) if isinstance(cond, dict) else None
+        if new is None:
+            converted.append(deepcopy(cond))
+            report["invalid"].append(index)
+            continue
+        converted.append(new)
+        report["converted"] += 1
+        if debounce_min > 0 and "for" not in new:
+            report["debounce_dropped"] = True
+    return converted, report
+
+
+def convert_programs_conditions(programs: list[dict], debounce_min: int) -> tuple[list[dict], dict]:
+    """Every program and slot condition list converted (:func:`convert_conditions`), with a report by program name:
+    ``converted``, ``invalid`` and ``debounce_dropped`` list the names of the programs concerned (for the one-time
+    Repairs notice). Pure function, the input is not modified."""
+    programs = deepcopy(programs)
+    names: dict[str, list[str]] = {"converted": [], "invalid": [], "debounce_dropped": []}
+    for program in programs:
+        lists = [program] + [slot for profile in program.get("profiles") or []
+                             for day in profile.get("days") or [] for slot in day]
+        seen: set[str] = set()
+        for owner in lists:
+            if not owner.get("conditions"):
+                continue
+            owner["conditions"], report = convert_conditions(owner["conditions"], debounce_min)
+            seen.update(key for key in ("converted", "invalid", "debounce_dropped") if report[key])
+        for key, listed in names.items():
+            if key in seen:
+                listed.append(program.get("name", program.get("id")))
+    return programs, names
+
+
 def migrate_runtime_v1(data: dict) -> dict:
     """Runtime of version 1 -> version 2: manual-change bookkeeping and Adaptive Lighting state dropped."""
     data = deepcopy(data)

@@ -145,26 +145,26 @@ def test_label_schema():
             v.LABEL(bad)
 
 
-def test_condition_schema():
-    cond = {"entity_id": "sensor.t", "value": 1}
-    assert v.CONDITION(cond)["op"] == "eq"
-    for op in ("eq", "ne", "lt", "gt"):
-        assert v.CONDITION({**cond, "op": op})["op"] == op
-    for value in ("a", 1, 1.5, True):
-        assert v.CONDITION({**cond, "value": value})["value"] == value
-    assert v.CONDITION({**cond, "attribute": None})["attribute"] is None
-    for bad in ({**cond, "op": "ge"}, {**cond, "value": None}, {"entity_id": "sensor.t"}, {"value": 1},
-                {**cond, "value": [1]}):
-        with pytest.raises(vol.Invalid):
-            v.CONDITION(bad)
+@pytest.mark.parametrize(("conditions", "code"), [
+    ([{"condition": "state", "entity_id": "sensor.t", "state": "1"}] * 10, None),
+    ([{"condition": "state", "entity_id": "sensor.t", "state": "1"}] * 11, "too_many_conditions"),
+    ([{"condition": "trigger", "id": "x"}], "trigger_condition"),
+    (["sensor.t"], "invalid_condition"),
+])
+def test_slot_and_program_schemas_take_ha_conditions_raw(conditions, code):
+    schemas = ((v.SLOT, slot("s", "08:00", "09:00")), (v.PROGRAM, program()))
+    for schema, base in schemas:
+        if code is None:
+            assert schema({**base, "conditions": conditions})["conditions"] is conditions
+        else:
+            with pytest.raises(vol.Invalid, match=code):
+                schema({**base, "conditions": conditions})
 
 
 def test_slot_schema_limits():
     base = slot("s", "08:00", "09:00")
     assert v.SLOT({k: x for k, x in base.items() if k != "conditions"})["conditions"] == []
-    cond = {"entity_id": "sensor.t", "value": 1}
-    assert len(v.SLOT({**base, "conditions": [cond] * 10})["conditions"]) == 10
-    for bad in ({**base, "conditions": [cond] * 11}, {k: x for k, x in base.items() if k != "label"},
+    for bad in ({k: x for k, x in base.items() if k != "label"},
                 {k: x for k, x in base.items() if k != "id"}, {k: x for k, x in base.items() if k != "start"}):
         with pytest.raises(vol.Invalid):
             v.SLOT(bad)
@@ -932,3 +932,78 @@ def test_start_stop_slots_may_not_overlap():
 def test_an_end_label_counts_as_a_use_of_the_label():
     prog = program(slots=[slot("car", "10:30", "11:00", "t21", end_label="boost")], default=None)
     assert v.label_users([prog], "boost") == ["office"]
+
+
+# Home Assistant automation conditions (#62, spec § 5.6): shape rules without HA, then HA's own validation.
+
+def _state(entity_id: str = "binary_sensor.door", state: str = "off") -> dict:
+    return {"condition": "state", "entity_id": entity_id, "state": state}
+
+
+def _nest(levels: int) -> dict:
+    """A condition nested ``levels`` deep in and / or / not."""
+    found = _state()
+    for n in range(levels):
+        found = {"condition": ("and", "or", "not")[n % 3], "conditions": [found]}
+    return found
+
+
+@pytest.mark.parametrize(("conditions", "code"), [
+    ([_state()] * 10, None),
+    ([], None),
+    ([_nest(3)], None),
+    ([{"or": [{"and": [{"not": [_state()]}]}]}], None),  # HA's shorthand counts the same way
+    ([_state()] * 11, "too_many_conditions"),
+    ([_nest(4)], "conditions_too_deep"),
+    ([{"or": [{"and": [{"not": [{"or": [_state()]}]}]}]}], "conditions_too_deep"),
+    ([{"condition": "trigger", "id": "x"}], "trigger_condition"),
+    ([{"condition": "not", "conditions": [{"condition": "trigger", "id": "x"}]}], "trigger_condition"),
+    (["{{ is_state('binary_sensor.door', 'off') }}"], "invalid_condition"),
+    ([{"condition": "or", "conditions": ["{{ true }}"]}], "invalid_condition"),
+    ({"condition": "state"}, "invalid_condition"),
+])
+def test_condition_list_shape(conditions, code):
+    if code is None:
+        assert v.HA_CONDITIONS(conditions) is conditions  # the raw list is what is stored
+    else:
+        assert _error(v.HA_CONDITIONS, conditions) == code
+
+
+def test_a_missing_condition_list_is_empty():
+    assert v.HA_CONDITIONS(None) == []
+
+
+def _conditional_program(slot_conditions=None, program_conditions=None) -> dict:
+    return program(slots=[slot("s1", "08:00", "12:00", conditions=slot_conditions)], conditions=program_conditions)
+
+
+@pytest.mark.parametrize(("slot_conditions", "program_conditions", "code"), [
+    ([{"condition": "numeric_state", "entity_id": "sensor.t"}], None, "invalid_condition:s1:"),
+    (None, [{"condition": "numeric_state", "entity_id": "sensor.t", "below": 2, "for": {"minutes": 5}}],
+     "invalid_condition:program:"),
+    (None, [{"condition": "no_such_condition"}], "invalid_condition:program:"),
+    ([_state()] * 11, None, "too_many_conditions"),
+    (None, [{"condition": "trigger", "id": "x"}], "trigger_condition"),
+])
+async def test_a_condition_home_assistant_refuses_is_refused_with_a_simple_message(
+        hass, slot_conditions, program_conditions, code):
+    prog = _conditional_program(slot_conditions, program_conditions)
+    message = await _async_error(v.async_check_conditions, hass, prog)
+    assert message.startswith(code)
+    if code.startswith("invalid_condition"):
+        assert len(message) > len(code)  # Home Assistant's own explanation follows
+
+
+async def _async_error(func, *args) -> str:
+    with pytest.raises(v.ProgramError) as exc:
+        await func(*args)
+    return exc.value.msg
+
+
+async def test_valid_conditions_are_accepted_and_stored_raw(hass):
+    held = {**_state(), "for": {"minutes": 5}}
+    prog = _conditional_program([held, {"or": [_state(state="on")]}],
+                                [{"condition": "numeric_state", "entity_id": "sensor.t", "below": 20}])
+    before = deepcopy(prog)
+    assert await v.async_check_conditions(hass, prog) is None
+    assert prog == before  # HA's validation rewrites its input: it only ever sees a copy

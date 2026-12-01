@@ -59,7 +59,7 @@ def test_current_false_conditions_exclude_requests_but_preserve_the_owner_defaul
     heating = inputs["programs"][0]
     heating["entities"][0]["default_label"] = "t15"
     target = heating if when == "program" else heating["profiles"][0]["days"][4][0]
-    target["conditions"] = [{"entity_id": "binary_sensor.present"}]
+    target["conditions"] = [{"condition": "state", "entity_id": "binary_sensor.present", "state": "on"}]
     plan = build_device_plan(**inputs)
     assert plan.intervals == (
         PublishedInterval(datetime(2026, 11, 27, tzinfo=UTC), datetime(2026, 12, 4, tzinfo=UTC),
@@ -195,9 +195,9 @@ def test_ineligible_one_shots_do_not_publish_an_event(inputs, reason):
     elif reason == "disabled":
         heating["enabled"] = False
     elif reason == "program_condition":
-        heating["conditions"] = [{"entity_id": "binary_sensor.present"}]
+        heating["conditions"] = [{"condition": "state", "entity_id": "binary_sensor.present", "state": "on"}]
     elif reason == "slot_condition":
-        heating["profiles"][0]["days"][4][0]["conditions"] = [{"entity_id": "binary_sensor.present"}]
+        heating["profiles"][0]["days"][4][0]["conditions"] = [{"condition": "state", "entity_id": "binary_sensor.present", "state": "on"}]
     else:
         heating["profiles"][0]["days"][4][0]["label"] = "missing"
     assert build_device_plan(**inputs).intervals == ()
@@ -399,7 +399,7 @@ def test_a_higher_priority_slot_starting_inside_the_block_cuts_it(inputs):
 
 def test_an_end_without_its_start_is_outranked_by_a_higher_running_slot(inputs):
     low = _start_stop(inputs)
-    low["profiles"][0]["days"][4][0]["conditions"] = [{"entity_id": "binary_sensor.present"}]
+    low["profiles"][0]["days"][4][0]["conditions"] = [{"condition": "state", "entity_id": "binary_sensor.present", "state": "on"}]
     high = deepcopy(low)
     high.update(id="high", priority=1)
     high["profiles"][0]["days"][4] = [slot("high", "09:30", "12:00", "t19")]
@@ -411,7 +411,7 @@ def test_an_end_without_its_start_is_outranked_by_a_higher_running_slot(inputs):
 def test_a_blocked_start_publishes_no_block_but_the_end_still_runs(inputs, reason):
     heating = _start_stop(inputs)
     target = heating if reason == "program_condition" else heating["profiles"][0]["days"][4][0]
-    target["conditions"] = [{"entity_id": "binary_sensor.present"}]
+    target["conditions"] = [{"condition": "state", "entity_id": "binary_sensor.present", "state": "on"}]
     assert build_device_plan(**inputs).intervals == (
         PublishedInterval(datetime(2026, 11, 27, 10, tzinfo=UTC), None, {"temperature": 19}, "t19", "office", False),)
 

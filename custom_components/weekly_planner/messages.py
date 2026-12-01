@@ -73,6 +73,28 @@ def validation_error(key: str, /, **placeholders: str) -> ServiceValidationError
         translation_domain=DOMAIN, translation_key=key, translation_placeholders=placeholders or None)
 
 
+CONDITION_CODES = ("too_many_conditions", "conditions_too_deep", "trigger_condition", "invalid_condition")
+
+
+def condition_error(code: str) -> ServiceValidationError | None:
+    """The translated error of a condition code raised by validation, or None for any other code.
+
+    ``invalid_condition:<where>:<HA message>`` names the program's own list (``program``) or a slot's list (its
+    id): the text says "the program" or "a slot" in the user's language and keeps HA's own message. A code read
+    from a schema error (``too_many_conditions @ data['conditions']``) is recognised too.
+    """
+    key, _, rest = code.partition(":")
+    key = key.split(" ")[0]  # a code has no space; voluptuous adds `` @ data[...]`` or `` at '...'``
+    if key not in CONDITION_CODES:
+        return None
+    if key == "invalid_condition" and rest:
+        where, _, error = rest.partition(":")
+        if where == "program":
+            return validation_error("invalid_program_condition", error=error)
+        return validation_error("invalid_slot_condition", error=error)
+    return validation_error(key)
+
+
 async def async_reason(hass: HomeAssistant, err: HomeAssistantError) -> str:
     """The error text in the instance language (base language, English by default)."""
     key = err.translation_key

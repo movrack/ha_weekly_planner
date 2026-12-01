@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.weekly_planner.messages import message
+from custom_components.weekly_planner.messages import condition_error, message
 
 TRANSLATIONS = Path(__file__).parent.parent / "custom_components" / "weekly_planner" / "translations"
 
@@ -51,3 +51,34 @@ def test_resync_texts_use_the_names_of_the_screen_not_one_shot_jargon():
         assert ("À cette heure seulement" if language == "fr" else "At this time only") in text
         options = json.loads((TRANSLATIONS / f"{language}.json").read_text(encoding="utf-8"))
         assert word not in options["options"]["step"]["resync"]["description"]
+
+
+@pytest.mark.parametrize(("code", "key", "placeholders"), [
+    ("too_many_conditions", "too_many_conditions", None),
+    ("conditions_too_deep", "conditions_too_deep", None),
+    ("trigger_condition", "trigger_condition", None),
+    ("too_many_conditions @ data['conditions']", "too_many_conditions", None),
+    ("invalid_condition @ data['conditions']", "invalid_condition", None),
+    ("trigger_condition at 'conditions'", "trigger_condition", None),
+    ("invalid_condition:program:expected float: a: b", "invalid_program_condition", {"error": "expected float: a: b"}),
+    ("invalid_condition:s1:expected float: a: b", "invalid_slot_condition", {"error": "expected float: a: b"}),
+])
+def test_a_condition_code_becomes_a_translated_error(code, key, placeholders):
+    err = condition_error(code)
+    assert (err.translation_key, err.translation_placeholders) == (key, placeholders)
+
+
+def test_other_codes_are_not_condition_errors():
+    assert condition_error("overlapping_slots:cover.a") is None
+
+
+@pytest.mark.parametrize(("language", "key", "word"), [
+    ("fr", "invalid_program_condition", "programme"),
+    ("fr", "invalid_slot_condition", "horaire"),
+    ("en", "invalid_program_condition", "program"),
+    ("en", "invalid_slot_condition", "schedule"),
+])
+def test_a_refused_condition_names_the_program_or_the_slot_in_the_user_language(language, key, word):
+    texts = json.loads((TRANSLATIONS / f"{language}.json").read_text(encoding="utf-8"))["exceptions"]
+    text = texts[key]["message"]
+    assert word in text and "{where}" not in text and "{error}" in text

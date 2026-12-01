@@ -193,7 +193,7 @@ async def test_cover_close_open_one_shots(hass, hass_storage, freezer):
 
 # -- start / stop slots (issue #93): one setting at the start, another one at the end ----------------------------
 
-CAR_ON = [{"entity_id": "sensor.outside", "op": "lt", "value": 10}]
+CAR_ON = [{"condition": "numeric_state", "entity_id": "sensor.outside", "below": 10}]
 
 
 def _car(conditions: list | None = None) -> dict:

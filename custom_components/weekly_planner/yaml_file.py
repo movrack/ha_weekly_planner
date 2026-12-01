@@ -25,10 +25,12 @@ from homeassistant.helpers.event import async_call_later, async_track_time_inter
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_HOLIDAY_ENTITY, CONF_HOLIDAY_INVERT, DOMAIN
+from .messages import async_reason, condition_error
 from .slots import normalise_slot_entities, remove_device_from_slots
 from .store import PlannerStore, new_id
 from .validation import (
     ANTICIPATION_CONFIG,
+    async_check_conditions,
     check_holiday_config,
     check_label,
     check_mode_config,
@@ -357,7 +359,8 @@ class YamlSync:
         try:
             labels, programs, vacation, mode, holiday, published_schedules = await self._async_validate(data)
         except (ValueError, vol.Invalid, TypeError, KeyError, AttributeError) as err:
-            self._reject(file_hash, str(err))
+            error = condition_error(str(err)) if isinstance(err, vol.Invalid) else None
+            self._reject(file_hash, await async_reason(self.hass, error) if error is not None else str(err))
             return
         self._importing = True
         try:
@@ -409,8 +412,9 @@ class YamlSync:
             existing = self.store.program(program["id"])
             program = program_from_file(program, existing)
             program = keep_pause(existing, self._clean_slot_entities(existing, program), keep_enabled=False)
-            programs.append(check_program(program, labels, self.hass, descriptions,
-                                          self.engine.reapply_default))
+            program = check_program(program, labels, self.hass, descriptions, self.engine.reapply_default)
+            await async_check_conditions(self.hass, program)  # Home Assistant's own rules (spec § 5.6)
+            programs.append(program)
             await asyncio.sleep(0)
         mode = None
         if "mode_selector" in raw or "default_mode" in raw:  # a file without them leaves the settings alone
