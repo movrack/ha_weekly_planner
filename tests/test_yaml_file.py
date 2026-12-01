@@ -817,3 +817,39 @@ async def test_a_file_with_a_holiday_off_the_driven_entities_is_refused_with_the
     _edit(yaml_in_tmp, lambda d: d["programs"][0]["entities"][0].update(entity_id="switch.office"))
     await _later(hass, freezer, 31)
     assert _error(hass) == "driven_holiday_entity"
+
+
+async def test_a_file_with_old_conditions_is_imported_converted_and_told_once(hass, hass_storage, freezer, yaml_in_tmp):
+    engine = await _start(hass, hass_storage, freezer)
+    old = {"entity_id": "binary_sensor.window", "value": "off"}
+
+    def mutate(doc):
+        doc["programs"][0]["conditions"] = [old]
+        doc["programs"][0]["modes"]["Base"]["mon"][0]["conditions"] = [{"entity_id": "sensor.t", "op": "lt", "value": 18}]
+
+    _edit(yaml_in_tmp, mutate)
+    await _later(hass, freezer, 31)
+
+    stored = engine.store.programs[0]
+    assert _issue(hass) is None
+    assert stored["conditions"] == [
+        {"condition": "state", "entity_id": "binary_sensor.window", "state": "off", "for": {"minutes": 2}}]
+    assert stored["profiles"][0]["days"][0][0]["conditions"] == [
+        {"condition": "numeric_state", "entity_id": "sensor.t", "below": 18.0}]
+    notice = ir.async_get(hass).async_get_issue(DOMAIN, "conditions_migrated")
+    assert notice.translation_placeholders["converted"] == "office"
+
+    ir.async_get(hass).async_delete(DOMAIN, "conditions_migrated")
+    _edit(yaml_in_tmp, lambda d: d["programs"][0].update(conditions=[{**old, "value": "on"}]))
+    await _later(hass, freezer, 31)
+    assert engine.store.programs[0]["conditions"][0]["state"] == "on"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "conditions_migrated") is None  # shown once only
+
+
+async def test_an_old_condition_that_cannot_be_converted_refuses_the_file(hass, hass_storage, freezer, yaml_in_tmp):
+    engine = await _start(hass, hass_storage, freezer)
+    before = json.dumps(engine.store.config)
+    _edit(yaml_in_tmp, lambda d: d["programs"][0].update(conditions=[{"entity_id": "sensor.t", "op": "lt", "value": "x"}]))
+    await _later(hass, freezer, 31)
+    assert json.dumps(engine.store.config) == before
+    assert _error(hass).startswith("A condition of the program was refused by Home Assistant: ")

@@ -27,12 +27,10 @@
           "admin_only": "Seuls les administrateurs peuvent modifier les programmes",
           "reapply_default": "Renvoyer le réglage en cours après un redémarrage ou un changement (valeur par défaut des nouveaux programmes)",
           "show_sidebar": "Afficher le lien Weekly Planner dans la barre latérale",
-          "notify_delay_min": "Alerte si un appareil est indisponible depuis",
-          "debounce_min": "Attendre avant d'appliquer un changement de condition"
+          "notify_delay_min": "Alerte si un appareil est indisponible depuis"
         },
         "data_description": {
-          "notify_delay_min": "Si un appareil piloté par un horaire reste indisponible plus longtemps que cette durée, Home Assistant affiche une notification. Le réglage est renvoyé tout seul au retour de l'appareil.",
-          "debounce_min": "Un programme peut avoir des conditions que vous ajoutez vous-même, par exemple « quelqu'un est présent » ou « température > 24 °C ». Quand l'une d'elles change, Weekly Planner attend cette durée avant d'agir, pour ignorer les oscillations brèves. 0 = tout de suite."
+          "notify_delay_min": "Si un appareil piloté par un horaire reste indisponible plus longtemps que cette durée, Home Assistant affiche une notification. Le réglage est renvoyé tout seul au retour de l'appareil."
         },
         "sections": {
           "mode_and_day_off": {
@@ -183,6 +181,10 @@
     "schedule_package_foreign": {
       "title": "Weekly Planner : fichier de plannings occupé",
       "description": "{path} n'a pas été écrit par Weekly Planner (ou est un lien) : il est laissé intact et aucun planning n'est publié. Déplacez-le ou renommez-le ; la publication reprend au prochain changement."
+    },
+    "conditions_migrated": {
+      "title": "Weekly Planner : conditions converties",
+      "description": "Les conditions des programmes et des horaires utilisent maintenant les conditions d'automatisation de Home Assistant ; vos anciennes conditions ont été converties toutes seules. Ce qui change : une condition est lue une seule fois, au début de l'horaire ; un appareil indisponible la rend fausse, sauf une condition « n'est pas », qui est alors vraie ; l'ancienne attente avant d'agir n'est gardée que sur les conditions « égal ». Programmes convertis : {converted}. Attente supprimée : {debounce_dropped}. Gardées telles quelles car impossibles à convertir (leurs horaires sont sautés tant que vous ne les corrigez pas) : {invalid}. Plus d'explications dans le wiki : {wiki}"
     }
   },
   "exceptions": {

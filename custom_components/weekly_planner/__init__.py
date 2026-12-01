@@ -12,6 +12,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from . import services, websocket, yaml_file
+from .condition_notice import async_conditions_migrated
 from .const import CONF_SHOW_SIDEBAR, DEFAULT_SHOW_SIDEBAR, DOMAIN
 from .engine import PlannerEngine
 from .frontend import (
@@ -44,7 +45,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: WeeklyPlannerConfigEntry) -> bool:
     """Set up Weekly Planner from a config entry."""
-    store = PlannerStore(hass)
+    store = PlannerStore(hass, entry.options)
     try:
         await store.async_load()
     except ConfigStoreError as err:
@@ -59,6 +60,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WeeklyPlannerConfigEntry
         return False
 
     async_finish_mode_migration(hass, entry, store)  # old per-program selects and their repair issue
+    async_conditions_migrated(hass, store, store.conditions_report)  # old conditions converted (#62), told once
     engine = PlannerEngine(hass, store, dict(entry.options), entry.entry_id)
     entry.runtime_data = engine
     publisher = engine.publisher = SchedulePublisher(hass, engine)  # native schedules (#95), opt-in per device
@@ -66,6 +68,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WeeklyPlannerConfigEntry
     yaml_sync = YamlSync(hass, engine, _descriptions)
     await yaml_sync.async_start()  # a hand-edited file is imported before the entities exist
     store.on_config_saved = yaml_sync.schedule_write
+    if any((store.conditions_report or {}).values()):
+        yaml_sync.schedule_write()  # the mirror shows the converted conditions (#62)
     entry.async_on_unload(yaml_sync.async_stop)
     if await async_register_card(hass):  # without the built card, the schedules still run
         await async_register_panel(hass, bool(entry.options.get(CONF_SHOW_SIDEBAR, DEFAULT_SHOW_SIDEBAR)))

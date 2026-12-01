@@ -27,12 +27,10 @@
           "admin_only": "Only administrators can edit programs",
           "reapply_default": "Send the current setting again after a restart or a change (default for new programs)",
           "show_sidebar": "Show the Weekly Planner link in the sidebar",
-          "notify_delay_min": "Alert when a device has been unavailable for",
-          "debounce_min": "Wait before applying a change of condition"
+          "notify_delay_min": "Alert when a device has been unavailable for"
         },
         "data_description": {
-          "notify_delay_min": "If a device driven by a schedule stays unavailable longer than this, Home Assistant shows a notification. The setting is sent again by itself when the device comes back.",
-          "debounce_min": "A program can have conditions that you add yourself, for example “someone is home” or “temperature > 24 °C”. When one of them changes, Weekly Planner waits this long before acting, to ignore brief flickers. 0 = immediately."
+          "notify_delay_min": "If a device driven by a schedule stays unavailable longer than this, Home Assistant shows a notification. The setting is sent again by itself when the device comes back."
         },
         "sections": {
           "mode_and_day_off": {
@@ -183,6 +181,10 @@
     "schedule_package_foreign": {
       "title": "Weekly Planner: schedules file in the way",
       "description": "{path} was not written by Weekly Planner (or is a link), so it is left untouched and no schedule is published. Move or rename it; publication resumes at the next change."
+    },
+    "conditions_migrated": {
+      "title": "Weekly Planner: conditions converted",
+      "description": "Program and schedule conditions now use Home Assistant's own automation conditions; your old conditions were converted by themselves. What changes: a condition is read once, at the start of the schedule; an unavailable device makes it false, except an “is not” condition, which is then true; the old wait before acting is kept only on “equals” conditions. Programs converted: {converted}. Wait dropped: {debounce_dropped}. Kept as they were because they could not be converted (their schedules are skipped until you fix them): {invalid}. More in the wiki: {wiki}"
     }
   },
   "exceptions": {

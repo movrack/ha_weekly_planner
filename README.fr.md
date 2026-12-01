@@ -128,7 +128,6 @@ Le [guide illustré](https://github.com/movrack/ha_weekly_planner/wiki/Guide-uti
 | Renvoyer le réglage en cours après un redémarrage ou un changement | oui | Valeur de départ de la case **Renvoyer le réglage en cours après un redémarrage ou un changement** pour chaque nouveau programme. |
 | Afficher le lien Weekly Planner dans la barre latérale | oui | Éteint, le lien de la barre latérale disparaît ; le panneau reste ouvert depuis le menu des options. |
 | Alerte si un appareil est indisponible depuis | 30 min | Délai avant la notification, de 1 à 1440 minutes. |
-| Attendre avant d’appliquer un changement de condition | 2 min | Délai de stabilité des conditions du programme, de 0 à 60 minutes. |
 | Sélecteur de mode (facultatif) | aucun | Une entité `input_select` ou `select` dont l’état est le mode de la maison ; un mode par défaut est demandé ensuite. |
 | Jour férié ou congé (facultatif) | aucun | Une entité `binary_sensor`, `input_boolean`, `switch` ou `calendar` qui dit si aujourd’hui est un jour férié. |
 | Cette entité est allumée les jours travaillés, pas les jours fériés | non | À cocher seulement pour une entité allumée les jours travaillés, comme un capteur Workday. |

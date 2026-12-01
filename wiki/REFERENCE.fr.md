@@ -263,7 +263,6 @@ sont refusées, aussi lors de l’enregistrement d’un programme ou d’un rég
 | `holiday_entity`, `holiday_invert` | aucune, `false` | Dans la même sous-section **Mode et jour férié** (le mode est prioritaire sur le jour férié, qui ne s’applique qu’au mode actuel). Entité jour férié facultative de la maison et la case « Cette entité est allumée les jours travaillés, pas les jours fériés ». Réservé aux administrateurs ; rangé avec le sélecteur de mode, pas dans les options de l’entrée. |
 | `reapply_default` | `true` | Valeur de départ de **Renvoyer le réglage en cours** pour tout nouveau programme (carte, WebSocket, programme d’un fichier YAML sans `reapply`). |
 | `notify_delay_min` | `30` | Notification d’entité indisponible, 1 à 1440 minutes. |
-| `debounce_min` | `2` | Délai de stabilité des conditions, 0 à 60 minutes. |
 
 Indépendamment de `admin_only`, on ne peut enregistrer une action que si ses propres droits
 Home Assistant permettent cet appel (contrôle des entités visées, services réservés aux

@@ -20,6 +20,7 @@ from custom_components.weekly_planner.migration import (
     convert_setpoint,
     migrate_config_v1,
     migrate_runtime_v1,
+    old_debounce_min,
 )
 
 from .helpers import local
@@ -355,3 +356,37 @@ def test_conversion_report_names_the_programs_whose_debounce_was_dropped():
         {"condition": "not", "conditions": [{"condition": "state", "entity_id": "person.anna", "state": "home"}]}]
     assert converted[1]["conditions"][1] == {"value": 1}
     assert programs == before
+
+
+@pytest.mark.parametrize("program", [
+    "not a program",
+    {"id": "p", "conditions": "not a list", "profiles": "not a list"},
+    {"id": "p", "profiles": ["not a profile", {"days": "x", "holiday": "x"}, {"days": [None, ["x"]], "holiday": None}]},
+])
+def test_a_malformed_program_is_left_for_validation_to_refuse(program):
+    converted, report = convert_programs_conditions([program], 2)
+    assert converted == [program]
+    assert report == {"converted": [], "invalid": [], "debounce_dropped": []}
+
+
+def test_the_day_off_slots_are_converted_too():
+    programs = [{"id": "p", "name": "P", "profiles": [{"days": [], "holiday": {"day": [
+        {"id": "s", "conditions": [{"entity_id": "sensor.t", "op": "gt", "value": 3}]}]}}]}]
+    converted, report = convert_programs_conditions(programs, 2)
+    assert converted[0]["profiles"][0]["holiday"]["day"][0]["conditions"] == [
+        {"condition": "numeric_state", "entity_id": "sensor.t", "above": 3.0}]
+    assert report["converted"] == ["P"]
+
+
+@pytest.mark.parametrize(("options", "minutes"), [
+    ({"debounce_min": 7}, 7),
+    ({"debounce_min": 4.0}, 4),
+    ({"debounce_min": 0}, 0),
+    ({}, 2),
+    ({"debounce_min": -1}, 2),
+    ({"debounce_min": True}, 2),
+    ({"debounce_min": "5"}, 2),
+    (None, 2),
+])
+def test_the_old_debounce_option_falls_back_to_its_old_default(options, minutes):
+    assert old_debounce_min(options) == minutes
