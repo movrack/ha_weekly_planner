@@ -70,9 +70,8 @@ def list_hash(conditions: list) -> str:
 
 
 def values_check(values: Mapping[str, bool]) -> Callable[[list], bool]:
-    """The ``ConditionCheck`` of the pure modules over values read beforehand (list hash -> truth now): an empty
-    list holds, a list not evaluated (not compiled yet, unknown) does not. Interim semantics until the decision
-    of the day (#62 T6a)."""
+    """A check over values read beforehand (list hash -> truth now): an empty list holds, a list not evaluated
+    (not compiled yet, unknown) does not."""
     return lambda conditions: not conditions or values.get(list_hash(conditions)) is True
 
 

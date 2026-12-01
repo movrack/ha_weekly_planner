@@ -23,7 +23,7 @@ from custom_components.weekly_planner.resync import (
     settle_manual_change,
 )
 
-from .helpers import CLIMATE, Recorder, act, label, labels, local, program, setup, slot
+from .helpers import CLIMATE, Recorder, act, gate_of, label, labels, local, program, setup, slot
 
 COVERS = [f"cover.s{i}" for i in range(1, 7)]
 
@@ -463,9 +463,9 @@ def rule_resolve(program, entity_id, label_id):
 
 def rule_decide(programs, now, **kwargs):
     kwargs.setdefault("sun", no_sun)
-    kwargs.setdefault("conditions_ok", conditions_pass)
+    kwargs.setdefault("gate", gate_of(conditions_pass))
     tz = kwargs.pop("tz", TZ)
-    return expected_state(E, programs, rule_resolve, now, tz, kwargs.pop("sun"), kwargs.pop("conditions_ok"), **kwargs)
+    return expected_state(E, programs, rule_resolve, now, tz, kwargs.pop("sun"), kwargs.pop("gate"), **kwargs)
 
 
 def decided_label(decision):
@@ -605,9 +605,9 @@ def test_conditions_of_the_program_and_of_the_slot_are_asked_and_skip_only_what_
 
     blocked = rule_prog("blocked", [rule_slot("s", "08:00", label="night")], conditions=["no"], priority=1)
     fine = rule_prog("fine", [rule_slot("s", "07:00", label="comfort")], priority=2)
-    assert rule_decide([blocked, fine], at(9), conditions_ok=conditions).expected.program_id == "fine"
+    assert rule_decide([blocked, fine], at(9), gate=gate_of(conditions)).expected.program_id == "fine"
     shot = rule_prog("a", [rule_slot("a1", "08:00", label="night", conditions=["no"]), rule_slot("a2", "07:00", label="comfort")])
-    assert rule_decide([shot], at(9), conditions_ok=conditions).expected.slot_id == "a2"
+    assert rule_decide([shot], at(9), gate=gate_of(conditions)).expected.slot_id == "a2"
     assert ["no"] in asked
 
 
@@ -618,7 +618,7 @@ def test_a_program_or_slot_without_conditions_is_asked_with_an_empty_list():
 
     bare = rule_prog("a", [{"id": "s", "start": {"time": "08:00"}, "label": "night"}])
     del bare["conditions"]
-    assert rule_decide([bare], at(9), conditions_ok=strict).expected.slot_id == "s"
+    assert rule_decide([bare], at(9), gate=gate_of(strict)).expected.slot_id == "s"
 
 
 def test_a_one_shot_under_a_higher_priority_running_slot_is_skipped_but_an_equal_priority_one_is_not():
@@ -807,10 +807,80 @@ def test_a_one_shot_is_not_hidden_by_a_slot_of_another_device_only_by_its_own_de
 
 
 def test_start_stop_slot_expects_its_start_setting_then_its_end_setting():
-    """Issue #93: the start counts as a one-shot, then its end setting; the condition only blocks the start."""
+    """Issue #93: the start counts as a one-shot, then its end setting; a skipped slot sends neither (spec § 5.6)."""
     car = rule_prog("car", [rule_slot("s", "08:00", "10:00", label="comfort", end_label="night",
                                       conditions=[{"condition": "state", "entity_id": "sensor.x", "state": "1"}])], default=None)
     assert decided_label(rule_decide([car], at(9))) == "comfort"
     assert decided_label(rule_decide([car], at(11))) == "night"
-    blocked = rule_decide([car], at(9), conditions_ok=lambda conds: not conds)
-    assert decided_label(blocked) == "night" and blocked.expected.start == at(10, day=27)  # yesterday's end
+    blocked = rule_decide([car], at(9), gate=gate_of(lambda conds: not conds))
+    assert blocked == Decision(reason="no_action")
+
+
+# -- the decision of the day (#62, spec § 5.6) ----------------------------------------------------------------------
+
+HOME = "input_boolean.home"
+AT_HOME = {"condition": "state", "entity_id": HOME, "state": "on"}
+
+
+def conditional_slot_program() -> dict:
+    return program(slots=[slot("s1", "08:00", "12:00", "t21", [AT_HOME])])
+
+
+def decision_of(engine) -> str | None:
+    found = engine.store.runtime.get("condition_decisions", {}).get("2026-10-26", {}).get("office", {}).get("s1")
+    return found["outcome"] if found else None
+
+
+def sent_slot(plan) -> bool:
+    return any(item["send"] and item.get("slot_id") == "s1" for item in plan)
+
+
+async def conditional_day(hass, hass_storage, freezer, home_at_start: str):
+    """A running 08:00-12:00 slot with a condition, read at 08:00 while ``HOME`` is ``home_at_start``; it is 09:00."""
+    from .helpers import go_to
+
+    hass.states.async_set(CLIMATE, "heat", {})
+    hass.states.async_set(HOME, home_at_start)
+    engine = await setup(hass, hass_storage, freezer, [conditional_slot_program()], local(26, 7, 0))
+    await go_to(hass, freezer, local(26, 9, 0))
+    return engine
+
+
+async def test_resync_never_replays_a_slot_skipped_by_its_conditions(hass, hass_storage, freezer):
+    engine = await conditional_day(hass, hass_storage, freezer, "off")
+    assert decision_of(engine) == "skipped"
+    hass.states.async_set(HOME, "on")  # true now: too late, the occurrence stays skipped
+    plan = await engine.async_plan_resync()
+    assert not sent_slot(plan)
+    assert decision_of(engine) == "skipped"
+
+
+async def test_resync_of_a_decided_started_slot_sends_it_again_even_if_the_condition_turned_false(
+        hass, hass_storage, freezer):
+    engine = await conditional_day(hass, hass_storage, freezer, "on")
+    assert decision_of(engine) == "started"
+    hass.states.async_set(HOME, "off")
+    plan = await engine.async_plan_resync()
+    assert sent_slot(plan)
+
+
+@pytest.mark.parametrize(("home", "outcome"), [("on", "started"), ("off", "skipped")])
+async def test_apply_now_reads_an_undecided_running_slot_once_and_records_it(
+        hass, hass_storage, freezer, home, outcome):
+    engine = await conditional_day(hass, hass_storage, freezer, "on")
+    engine.store.runtime["condition_decisions"] = {}  # a slot with no decision (created or enabled mid-slot)
+    hass.states.async_set(HOME, home)
+    plan = await engine.async_plan_resync()
+    assert decision_of(engine) == outcome
+    assert sent_slot(plan) is (outcome == "started")
+
+
+async def test_apply_now_does_not_read_a_decided_slot_a_second_time(hass, hass_storage, freezer):
+    engine = await conditional_day(hass, hass_storage, freezer, "on")
+    engine.store.runtime["condition_decisions"] = {}
+    hass.states.async_set(HOME, "off")
+    await engine.async_plan_resync()
+    assert decision_of(engine) == "skipped"
+    hass.states.async_set(HOME, "on")
+    plan = await engine.async_plan_resync()
+    assert decision_of(engine) == "skipped" and not sent_slot(plan)
