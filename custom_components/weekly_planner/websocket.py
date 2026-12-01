@@ -311,6 +311,8 @@ async def ws_program_save(hass, connection, msg) -> None:
     for other in reranked:
         engine.store.programs[next(i for i, p in enumerate(engine.store.programs) if p["id"] == other["id"])] = other
     engine.store.save_config()
+    if existing:
+        engine.inherit_decisions(existing, program)  # a cut piece takes the decision of its origin (§ 5.6)
     await engine.async_config_changed(reapply=not inactive_mode_edit,
                                       metadata_only=chart_metadata_only and not reranked)
     connection.send_result(msg["id"], {"program": program})

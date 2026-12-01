@@ -88,6 +88,14 @@ class DecisionBook:
         self._days.setdefault(target.day.isoformat(), {}).setdefault(target.program, {})[target.slot] = decision
         return True
 
+    def decided_days(self, program: str) -> list[date]:
+        """Local dates that hold a decision of the program."""
+        return sorted(day for text, programs in self._days.items()
+                      if program in programs and (day := _day(text)) is not None)
+
+    def decided_slots(self, program: str, day: date) -> frozenset[str]:
+        return frozenset(self._days.get(day.isoformat(), {}).get(program, {}))
+
     def purge(self, today: date) -> None:
         """Drop the decisions of days more than ``PURGE_AFTER_DAYS`` before ``today`` (and unreadable days)."""
         oldest = today - timedelta(days=PURGE_AFTER_DAYS)
@@ -105,3 +113,34 @@ class DecisionBook:
             for slot, record in slots.items()
             if record.get("outcome") == "skipped"
         )
+
+
+class Piece(NamedTuple):
+    """One placed occurrence of a slot: its id and its UTC start and end (None for a one-shot)."""
+
+    slot: str
+    start: datetime
+    end: datetime | None
+
+
+def inherit_after_edit(book: DecisionBook, program: str, day: date, old: list[Piece], new: list[Piece],
+                       tz: Any) -> int:
+    """A new slot id whose occurrence starts inside a decided occurrence of the stored version takes its decision.
+
+    ``old`` and ``new``: the occurrences of the program's day before and after the edit. A slot id that exists in
+    ``old`` keeps its own decision (a moved slot keeps its id, so its key follows), a decided piece is never replaced.
+    Returns how many pieces inherited.
+    """
+    old_ids = {piece.slot for piece in old}
+    origins = [piece for piece in old if book.outcome(key(program, piece.slot, day)) is not None]
+    inherited = 0
+    for piece in new:
+        if piece.slot in old_ids:
+            continue
+        for origin in origins:
+            inside = origin.start <= piece.start < origin.end if origin.end is not None else piece.start == origin.start
+            if inside and book.inherit(key(program, origin.slot, day),
+                                        key(program, piece.slot, piece.start.astimezone(tz).date())):
+                inherited += 1
+                break
+    return inherited

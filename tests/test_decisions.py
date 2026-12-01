@@ -7,7 +7,13 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from custom_components.weekly_planner.decisions import DecisionBook, key, reason
+from custom_components.weekly_planner.decisions import (
+    DecisionBook,
+    Piece,
+    inherit_after_edit,
+    key,
+    reason,
+)
 
 DAY = date(2026, 12, 1)
 AT = datetime(2026, 12, 1, 6, 30, tzinfo=UTC)
@@ -147,3 +153,23 @@ def test_skipped_keys_list_only_skipped_occurrences():
     book.record(key("covers", "morning", date(2026, 11, 30)), "skipped", AT)
 
     assert book.skipped_keys() == {key("heat", "morning", DAY), key("covers", "morning", date(2026, 11, 30))}
+
+
+@pytest.mark.parametrize(("piece_start", "piece_slot", "inherits"), [
+    (10, "s2", True),   # starts inside the decided occurrence
+    (8, "s2", True),    # starts with it
+    (12, "s2", False),  # starts at its end: outside
+    (7, "s2", False),   # starts before it
+    (10, "s1", False),  # an existing id keeps its own decision, never takes another
+])
+def test_a_new_slot_inherits_when_it_starts_inside_a_decided_occurrence(piece_start, piece_slot, inherits):
+    def at(hour: int) -> datetime:
+        return datetime(2026, 10, 26, hour, tzinfo=UTC)
+
+    book = DecisionBook({})
+    book.record(key("p", "s1", date(2026, 10, 26)), "skipped", at(8))
+    old = [Piece("s1", at(8), at(12))]
+    new = [Piece("s1", at(8), at(10)), Piece(piece_slot, at(piece_start), at(piece_start + 1))]
+    found = inherit_after_edit(book, "p", date(2026, 10, 26), old, new, UTC)
+    assert found == (1 if inherits else 0)
+    assert (book.outcome(key("p", "s2", date(2026, 10, 26))) == "skipped") is inherits

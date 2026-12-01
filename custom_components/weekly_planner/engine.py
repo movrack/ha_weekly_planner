@@ -47,7 +47,7 @@ from .const import (
     VERIFY_SETTLE_S,
     VERIFY_TOLERANCE,
 )
-from .decisions import DecisionBook, DecisionKey
+from .decisions import DecisionBook, DecisionKey, Piece, inherit_after_edit
 from .decisions import key as decision_key
 from .ha_conditions import ConditionRegistry, list_hash, values_check
 from .messages import async_reason, message, validation_error
@@ -1964,6 +1964,24 @@ class PlannerEngine:
             self.store.save_config()
             await self._async_config_changed(reapply=False)
             return renamed
+
+    def inherit_decisions(self, old: dict, new: dict) -> int:
+        """After a program edit, the new slot ids take the decision of the day of the occurrence they were cut from
+        (spec § 5.6); a moved or edited slot keeps its id, so its decision stays. Returns the pieces that inherited."""
+        ctx = _Pass(self)
+        book = ctx.gates.book
+        found = 0
+        for day in book.decided_days(old["id"]):
+            noon = local_datetime(day, 12, 0, ctx.tz)[0]
+            placed = []
+            for program in (old, new):
+                profile = active_profile(program, ctx.profiles)
+                placed.append([Piece(occ.slot_id, occ.start, occ.end) for occ, _slot in occurrences_around(
+                    profile, noon, ctx.tz, ctx.sun, (0,), program_id=program["id"], holiday=ctx.holiday) if occ.runs])
+            found += inherit_after_edit(book, old["id"], day, placed[0], placed[1], ctx.tz)
+        if found:
+            self.store.save_runtime()
+        return found
 
     async def async_config_changed(self, *, reapply: bool = True, metadata_only: bool = False) -> None:
         async with self._lock:
