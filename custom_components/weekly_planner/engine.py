@@ -94,6 +94,7 @@ RESYNC_CALL_TIMEOUT_S = 30.0  # longest wait for one command before moving on
 CONDITION_POLL = timedelta(minutes=1)  # re-read of the conditions HA cannot follow (time, sun, template, ``for:``)
 RETRY_STEPS = (1, 2, 5, 10, 15)  # minutes after a failed service call, then give up
 UNAVAILABLE = ("unavailable", "unknown")
+CONDITION_WAIT_MAX = timedelta(minutes=10)  # longest startup wait of a first condition read (spec § 5.6)
 
 # Reasons that only re-apply when the program asks for it (spec § 5.5). "modification" is narrowed (D2,
 # #34): a save re-sends only to devices whose effective segment or target changed, see _process_entity.
@@ -302,6 +303,9 @@ class PlannerEngine:
         self.condition_values: dict[str, bool] = {}
         self._condition_unsubs: list[CALLBACK_TYPE] = []
         self._condition_poll: CALLBACK_TYPE | None = None
+        # Startup wait of the first read (spec § 5.6): when the engine started, and the wake-up of the nearest wait.
+        self._started_at: datetime = dt_util.utcnow()
+        self._wait_timer: CALLBACK_TYPE | None = None
         self._unsubs: list[CALLBACK_TYPE] = []  # state listeners, rebuilt on config changes
         self._static_unsubs: list[CALLBACK_TYPE] = []  # lifecycle listeners
         self._timer: CALLBACK_TYPE | None = None
@@ -345,6 +349,7 @@ class PlannerEngine:
     # ------------------------------------------------------------------ lifecycle
 
     async def async_start(self) -> None:
+        self._started_at = dt_util.utcnow()
         for owner, rt in self.store.runtime["entities"].items():
             verify = rt.get("verify")
             if verify and not verify["checked"]:  # a restart cut the settle check short
@@ -400,6 +405,7 @@ class PlannerEngine:
         self._static_unsubs.clear()
         self._stop_condition_tracking()
         self.conditions.async_unload()
+        self._arm_condition_wait([])
         if self._timer:
             self._timer()
             self._timer = None
@@ -747,7 +753,7 @@ class PlannerEngine:
         self._refresh_conditions()
         if not self._ready or self._stopped:
             return
-        # Hook for the startup wait (#62 T7): its wake-up resumes this decision phase only.
+        # The wake-up of the startup wait (_arm_condition_wait) comes here too: the decision phase only.
         if self._decide(_Pass(self), dt_util.utcnow(), held=set(self._held), events=False):
             await self._async_recompute("decision")
 
@@ -766,7 +772,9 @@ class PlannerEngine:
         """
         book = ctx.gates.book
         book.purge(now.astimezone(ctx.tz).date())  # keep today and the 2 days before (a slot may cross midnight)
+        waits: list[datetime] = []  # wake-ups of the reads that wait for the startup (spec § 5.6)
         if ctx.vacation:
+            self._arm_condition_wait(waits)
             return 0
         last = self.store.parse(self.store.runtime.get("last_tick")) if events else None
         since = since or {}
@@ -789,13 +797,48 @@ class PlannerEngine:
                     k = ctx.gates.key(program, slot, occ.start)
                     if not due or book.outcome(k) is not None:
                         continue
+                    if (until := self._condition_wait_until(program, slot, now)) is not None:
+                        waits.append(until)  # undecided meanwhile: not started, not skipped
+                        continue
                     # Hook for the anticipated start (#62 T9): the earliest effective start of the devices reads.
                     started, why = self._read_conditions(program, slot)
                     if started is None:
                         continue  # a list not compiled yet: read at the next pass
                     book.record(k, "started" if started else "skipped", now, why)
                     decided += 1
+        self._arm_condition_wait(waits)
         return decided
+
+    def _condition_wait_until(self, program: dict, slot: dict, now: datetime) -> datetime | None:
+        """Startup wait of a first read (spec § 5.6): None when it can read now, else when to look again. It reads
+        once every cited entity is neither ``unavailable`` nor ``unknown`` (nor missing) and the longest ``for:`` of
+        its lists has elapsed since the engine started, at most CONDITION_WAIT_MAX after that start."""
+        limit = self._started_at + CONDITION_WAIT_MAX
+        if now >= limit:
+            return None
+        lists = [self.conditions.get(program["id"], slot_id, raw)
+                 for slot_id, raw in ((None, program.get("conditions")), (slot["id"], slot.get("conditions"))) if raw]
+        lists = [item for item in lists if item is not None]
+        for item in lists:
+            for entity_id in item.entities:
+                state = self.hass.states.get(entity_id)
+                if state is None or state.state in UNAVAILABLE:
+                    return limit  # an entity change resumes the decision sooner
+        ready = self._started_at + max((item.max_for for item in lists), default=timedelta(0))
+        return min(ready, limit) if now < ready else None
+
+    def _arm_condition_wait(self, waits: list[datetime]) -> None:
+        """Wake-up "condition wait": the nearest of the waiting reads; replaces the previous one."""
+        if self._wait_timer:
+            self._wait_timer()
+            self._wait_timer = None
+        if waits and not self._stopped:
+            self._wait_timer = async_track_point_in_utc_time(self.hass, self._on_condition_wait, min(waits))
+
+    @callback
+    def _on_condition_wait(self, _now: datetime) -> None:
+        self._wait_timer = None
+        self._on_condition_change()
 
     def _read_conditions(self, program: dict, slot: dict) -> tuple[bool | None, dict | None]:
         """The program's list then the slot's (both must hold): (True, None), (False, reason of the first false

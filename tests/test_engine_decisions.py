@@ -93,8 +93,8 @@ async def test_a_condition_with_for_is_read_with_its_duration_at_the_start(hass,
 
 async def test_an_invalid_condition_list_skips_the_slot_with_the_reason_invalid(hass, hass_storage, freezer):
     rec = Recorder(hass)
-    old_format = [{"entity_id": HOME, "op": "eq", "value": "on"}]  # not converted: HA refuses it
-    engine = await setup(hass, hass_storage, freezer, [conditional("slot", old_format)], local(26, 9, 0))
+    unknown_type = [{"condition": "no_such_condition", "entity_id": HOME}]  # HA refuses it (a stored list is kept)
+    engine = await setup(hass, hass_storage, freezer, [conditional("slot", unknown_type)], local(26, 9, 0))
     assert temps(rec) == [15]
     reason = engine.store.runtime["condition_decisions"][MONDAY.isoformat()]["office"]["s1"]["reason"]
     assert reason["kind"] == "invalid" and reason["list"] == "slot"
@@ -352,3 +352,53 @@ def test_a_decision_is_keyed_on_the_program_the_slot_and_the_local_date_of_its_s
     plain = {"id": "s1", "conditions": []}
     assert (gates.running(prog, plain, occ), gates.planned(prog, plain, occ), gates.skipped(prog, plain, occ)) == (
         True, True, False)
+
+
+# -- startup wait of the first read (#62 T7) -----------------------------------------------------------------------------
+
+
+async def test_a_first_read_waits_for_its_entities_and_resumes_when_one_answers(hass, hass_storage, freezer):
+    rec = Recorder(hass)
+    hass.states.async_set(HOME, "unavailable")
+    engine = await setup(hass, hass_storage, freezer, [conditional("slot")], local(26, 8, 0))
+    assert outcome(engine) is None and temps(rec) == [15]  # undecided: neither started nor skipped, not sent yet
+    await go_to(hass, freezer, local(26, 8, 5))
+    assert outcome(engine) is None
+    await home(hass, "on")
+    assert outcome(engine) == "started" and temps(rec) == [15, 21]
+
+
+@pytest.mark.parametrize(("held", "decided_at"), [(5, 5), (30, 10)])
+async def test_a_first_read_waits_for_the_longest_for_since_startup_and_never_over_ten_minutes(
+        hass, hass_storage, freezer, held, decided_at):
+    Recorder(hass)
+    hass.states.async_set(HOME, "on")
+    engine = await setup(hass, hass_storage, freezer, [conditional("slot", [{**AT_HOME, "for": {"minutes": held}}])],
+                         local(26, 8, 0))
+    assert outcome(engine) is None
+    await go_to(hass, freezer, local(26, 8, decided_at) - timedelta(seconds=1))
+    assert outcome(engine) is None
+    await go_to(hass, freezer, local(26, 8, decided_at))  # the timer alone resumes the decision
+    assert outcome(engine) is not None
+
+
+async def test_an_entity_that_never_answers_is_read_at_ten_minutes_as_false(hass, hass_storage, freezer):
+    Recorder(hass)
+    hass.states.async_set(HOME, "unknown")
+    engine = await setup(hass, hass_storage, freezer, [conditional("program")], local(26, 8, 0))
+    await go_to(hass, freezer, local(26, 8, 10) - timedelta(seconds=1))
+    assert outcome(engine) is None
+    await go_to(hass, freezer, local(26, 8, 10))
+    assert outcome(engine) == "skipped"
+
+
+async def test_a_decided_slot_is_not_waited_on_nor_read_again_after_a_restart(hass, hass_storage, freezer):
+    rec = Recorder(hass)
+    hass.states.async_set(HOME, "on")
+    engine = await setup(hass, hass_storage, freezer, [conditional("slot")], local(26, 7, 0))
+    await go_to(hass, freezer, local(26, 8, 0))
+    assert outcome(engine) == "started"
+    await home(hass, "unavailable")
+    engine = await restart(hass, freezer, engine)
+    assert outcome(engine) == "started" and engine.segment(CLIMATE).in_slot
+    assert 15 not in temps(rec)[1:]  # the running slot is not interrupted
