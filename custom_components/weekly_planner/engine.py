@@ -1,7 +1,7 @@
 """The planner engine: turns segments into actions.
 
-Rules: docs/SPEC.md § 5. The engine acts only on segment transitions (start or end of a slot,
-condition, program or vacation change) and does not watch what a device becomes afterwards.
+Rules: docs/SPEC.md § 5. The engine acts only on segment transitions (start or end of a slot, decision of the
+day of a conditional slot, program or vacation change) and does not watch what a device becomes afterwards.
 """
 
 from __future__ import annotations
@@ -47,6 +47,8 @@ from .const import (
     VERIFY_SETTLE_S,
     VERIFY_TOLERANCE,
 )
+from .decisions import DecisionBook, DecisionKey
+from .decisions import key as decision_key
 from .ha_conditions import ConditionRegistry, list_hash, values_check
 from .messages import async_reason, message, validation_error
 from .modes import (
@@ -68,8 +70,10 @@ from .resolver import (
     Holiday,
     OccurrenceCache,
     Segment,
+    SlotGate,
     active_profile,
     default_label,
+    device_groups_around,
     has_holiday,
     holiday_setting,
     is_start_stop,
@@ -79,8 +83,8 @@ from .resolver import (
 )
 from .resync import RecorderManualChanges, expected_state, settle_manual_change
 from .store import PlannerStore
-from .timeline import local_datetime
-from .validation import service_accepts
+from .timeline import Occurrence, local_datetime
+from .validation import condition_lists, service_accepts
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -124,6 +128,41 @@ def same_value(requested: Any, actual: Any) -> bool:
     return str(requested) == str(actual)
 
 
+def has_conditions(program: dict, slot: dict) -> bool:
+    """Does the slot read conditions (the program's list or its own) when it starts (spec § 5.6)?"""
+    return bool(program.get("conditions")) or bool(slot.get("conditions"))
+
+
+class Gates:
+    """The decision of the day of conditional slots as the pure modules see it (spec § 5.6, #62).
+
+    The key of an occurrence is (program, slot id, local date of its start), one for every device.
+    """
+
+    __slots__ = ("book", "tz")
+
+    def __init__(self, runtime: dict, tz: Any) -> None:
+        self.book = DecisionBook(runtime)
+        self.tz = tz
+
+    def key(self, program: dict, slot: dict, start: datetime) -> DecisionKey:
+        return decision_key(program["id"], slot["id"], start.astimezone(self.tz).date())
+
+    def outcome(self, program: dict, slot: dict, occ: Occurrence) -> str | None:
+        return self.book.outcome(self.key(program, slot, occ.start))
+
+    def running(self, program: dict, slot: dict, occ: Occurrence) -> bool:
+        """The engine's gate: no conditions, or the occurrence started (undecided or skipped: not running)."""
+        return not has_conditions(program, slot) or self.outcome(program, slot, occ) == "started"
+
+    def planned(self, program: dict, slot: dict, occ: Occurrence) -> bool:
+        """The gate of what is to come: every occurrence that is not skipped."""
+        return not has_conditions(program, slot) or self.outcome(program, slot, occ) != "skipped"
+
+    def skipped(self, program: dict, slot: dict, occ: Occurrence) -> bool:
+        return has_conditions(program, slot) and self.outcome(program, slot, occ) == "skipped"
+
+
 class _Pass:
     """Inputs of one engine pass, read once, and the caches shared by all its lookups.
 
@@ -143,6 +182,7 @@ class _Pass:
         "check",
         "descriptions",
         "effective",
+        "gates",
         "holiday",
         "labels",
         "occurrences",
@@ -168,6 +208,7 @@ class _Pass:
         self.occurrences = occurrences or OccurrenceCache()
         self.actions: dict[tuple, dict | None] = {}
         self.tz = engine.tz
+        self.gates = Gates(store.runtime, self.tz)  # read live: the decision phase of the pass records into it
         self.holiday: Holiday = engine.holiday_view()  # which dates are days off for this pass (issue #54)
         self._sun = engine.sun
         self._suns: dict[tuple[str, date], datetime | None] = {}  # every program shares the sun times
@@ -215,6 +256,16 @@ class _Pass:
             and engine._profiles() == self.profiles and engine.condition_values == self.effective
             and engine.descriptions is self.descriptions and engine.holiday_view() == self.holiday
         )
+
+    def would_start(self, program: dict, slot: dict, start: datetime) -> bool:
+        """Before its start (anticipation): the decision when there is one, else the lists read now.
+
+        Interim rule until the decision is read at the anticipated start (#62 T9).
+        """
+        outcome = self.gates.book.outcome(self.gates.key(program, slot, start))
+        if outcome is not None:
+            return outcome == "started"
+        return self.check(program.get("conditions", [])) and self.check(slot.get("conditions", []))
 
     def accepts(self, entity_id: str, action: dict) -> bool:
         """Same rule as :meth:`PlannerEngine.accepts`, on the descriptions of this pass."""
@@ -482,15 +533,16 @@ class PlannerEngine:
             return self._segment_in(self._pass, entity_id, at)
         # A single lookup: nothing to share, read the inputs directly.
         return resolve_entity(
-            entity_id, self.store.programs, self.resolve, at, self.tz, self.sun, values_check(self.condition_values),
+            entity_id, self.store.programs, self.resolve, at, self.tz, self.sun, Gates(self.store.runtime, self.tz).running,
             vacation=self.store.config.get("vacation", False), active_profiles=self._profiles(),
             holiday=self.holiday_view(),
         )
 
-    def _segment_in(self, ctx: _Pass, entity_id: str, at: datetime) -> Segment:
+    def _segment_in(self, ctx: _Pass, entity_id: str, at: datetime, gate: SlotGate | None = None) -> Segment:
+        """Segment at ``at``; ``gate`` defaults to the engine's (running: no conditions or started)."""
         # Only the programs of the entity: resolve_entity ignores the others anyway.
         return resolve_entity(
-            entity_id, ctx.programs_of(entity_id), ctx.resolve, at, ctx.tz, ctx.sun, ctx.check,
+            entity_id, ctx.programs_of(entity_id), ctx.resolve, at, ctx.tz, ctx.sun, gate or ctx.gates.running,
             vacation=ctx.vacation, active_profiles=ctx.profiles, cache=ctx.occurrences, holiday=ctx.holiday,
         )
 
@@ -576,7 +628,7 @@ class PlannerEngine:
                                           cache=ctx.occurrences, entity_id=eid, holiday=ctx.holiday)
             if not any(occ.runs and moment in (occ.start, occ.end) for occ, _slot in timeline):
                 continue
-            seg = self._segment_in(ctx, eid, moment)
+            seg = self._segment_in(ctx, eid, moment, ctx.gates.planned)
             targets.append({"entity_id": eid, "action": seg.action, "label": seg.label})
         return targets
 
@@ -584,7 +636,8 @@ class PlannerEngine:
         """Next thing the plan does to an entity: ``{"at": iso, "action": {...}, "label": id}``.
 
         Looks at the next days of the enabled programs: a slot gives its action at its start and,
-        when it has an end, the default action at its end.
+        when it has an end, the default action at its end. An occurrence skipped by condition gives nothing; one
+        still to be decided counts as starting (spec § 5.6).
         """
         if ctx.vacation:
             return None
@@ -598,7 +651,7 @@ class PlannerEngine:
                                        program_id=program["id"], cache=ctx.occurrences, entity_id=entity_id,
                                        holiday=ctx.holiday)
             for occ, slot in found:
-                if not occ.runs:
+                if not occ.runs or ctx.gates.skipped(program, slot, occ):
                     continue
                 action = ctx.resolve(program, entity_id, slot.get("label"))
                 if is_start_stop(slot):  # two events (issue #93): its setting, then the end setting
@@ -619,7 +672,7 @@ class PlannerEngine:
             if end["entity_id"] == entity_id and moment is not None and moment > now:
                 edges[moment] = {"oneshot": True, "action": end["action"], "label": end["label"]}
         for moment in sorted(edges):
-            seg = self._segment_in(ctx, entity_id, moment)
+            seg = self._segment_in(ctx, entity_id, moment, ctx.gates.planned)
             edge = edges[moment]
             action = edge["action"] if edge["oneshot"] else seg.action
             changed = seg.key != previous_key
@@ -672,8 +725,8 @@ class PlannerEngine:
             self._condition_poll = None
 
     def _refresh_conditions(self) -> bool:
-        """Read every condition list now (interim semantics, #62 T5: a slot with conditions counts as running
-        while the program's list and its own are true; an invalid list is false). True if a value changed."""
+        """Read every condition list now, for the readers that look ahead of a start (anticipation, publication,
+        resynchronisation; replaced by #62 T9 to T11). True if a value changed."""
         values = {list_hash(item.raw): item.evaluate()[0] for item in self.conditions.lists()}
         changed = values != self.condition_values
         self.condition_values = values
@@ -689,8 +742,75 @@ class PlannerEngine:
         self._on_condition_change()
 
     async def _async_condition_changed(self) -> None:
-        if self._refresh_conditions():
-            await self._async_recompute("condition")
+        """A condition entity changed: never a full pass (spec § 5.6). Only the occurrences due and still undecided
+        are read; a new decision then recomputes."""
+        self._refresh_conditions()
+        if not self._ready or self._stopped:
+            return
+        # Hook for the startup wait (#62 T7): its wake-up resumes this decision phase only.
+        if self._decide(_Pass(self), dt_util.utcnow(), held=set(self._held), events=False):
+            await self._async_recompute("decision")
+
+    def _decide(self, ctx: _Pass, now: datetime, *, held: set[str] | frozenset[str] = frozenset(),
+                since: dict[str, datetime] | None = None, excluded: set[str] | frozenset[str] = frozenset(),
+                events: bool = True) -> int:
+        """Decision phase (spec § 5.6): read once the conditions of every occurrence whose start applies now and
+        record ``started`` or ``skipped``; returns how many decisions were taken.
+
+        Every program decides whatever its priority (a losing program resumes with its decision). Nothing is
+        decided during Vacation, for a disabled or paused program, or for one held by the day-off wait (it decides
+        once released). Occurrences with an end are due while they run (a program enabled mid-slot reads then);
+        one-shots and start / stop starts are due when their start time came since the last tick (``since``: the
+        programs released from a wait, from their own tick), not for the programs in ``excluded`` (a mode change
+        does not replay their one-shots), and not at all when ``events`` is false.
+        """
+        book = ctx.gates.book
+        book.purge(now.astimezone(ctx.tz).date())  # keep today and the 2 days before (a slot may cross midnight)
+        if ctx.vacation:
+            return 0
+        last = self.store.parse(self.store.runtime.get("last_tick")) if events else None
+        since = since or {}
+        decided = 0
+        for program in ctx.programs:
+            pid = program["id"]
+            if not program.get("enabled", True) or pid in held or next(condition_lists(program), None) is None:
+                continue
+            after = min(since.get(pid, last), last) if last is not None and pid not in excluded else None
+            profile = active_profile(program, ctx.profiles)
+            for timeline in device_groups_around(program, profile, now, ctx.tz, ctx.sun, (-1, 0),
+                                                 cache=ctx.occurrences, holiday=ctx.holiday):
+                for occ, slot in timeline:
+                    if not occ.runs or not has_conditions(program, slot):
+                        continue
+                    if occ.end is None or is_start_stop(slot):
+                        due = after is not None and after < occ.start <= now
+                    else:
+                        due = occ.start <= now < occ.end
+                    k = ctx.gates.key(program, slot, occ.start)
+                    if not due or book.outcome(k) is not None:
+                        continue
+                    # Hook for the anticipated start (#62 T9): the earliest effective start of the devices reads.
+                    started, why = self._read_conditions(program, slot)
+                    if started is None:
+                        continue  # a list not compiled yet: read at the next pass
+                    book.record(k, "started" if started else "skipped", now, why)
+                    decided += 1
+        return decided
+
+    def _read_conditions(self, program: dict, slot: dict) -> tuple[bool | None, dict | None]:
+        """The program's list then the slot's (both must hold): (True, None), (False, reason of the first false
+        or invalid condition, with ``list`` = ``program`` or ``slot``), or (None, None) when a list is not compiled."""
+        for level, slot_id, raw in (("program", None, program.get("conditions")),
+                                    ("slot", slot["id"], slot.get("conditions"))):
+            if not raw:
+                continue
+            compiled = self.conditions.get(program["id"], slot_id, raw)
+            if compiled is None:
+                return None, None
+            ok, why = compiled.evaluate()
+            if not ok:
+                return False, {**(why or {}), "list": level}
+        return True, None
 
     @callback
     def _on_state(self, event: Event) -> None:
@@ -799,6 +919,8 @@ class PlannerEngine:
         released = {pid: since for pid, since in self._held.items() if pid not in held}
         for pid in released:
             del self._held[pid]
+        # Decision of the day (spec § 5.6), before the segments and the one-shots that depend on it.
+        self._decide(ctx, now, held=held, since=released, excluded=excluded)
         held_entities = {e["entity_id"] for p in ctx.programs if p["id"] in held for e in p["entities"]}
         entities = sorted(ctx.owners)  # every managed entity
         segments: dict[str, Segment] = {}
@@ -883,9 +1005,6 @@ class PlannerEngine:
         if reason in REAPPLY_REASONS and not reapply and not missed_end:
             rt["suppressed"] = True
             return
-        if reason == "condition" and seg.in_slot and not reapply:
-            rt["suppressed"] = True
-            return
         await self.async_apply(entity_id, reason)
 
     def _missed_end(self, rt: dict, seg: Segment) -> bool:
@@ -928,8 +1047,9 @@ class PlannerEngine:
         lookup gives: sending an action changes none of their inputs). ``since``: programs whose
         one-shots waited (day-off settle, issue #54) and the tick they wait from.
 
-        Start / stop slots: conditions, a pause and a disabled program block the start only; the end goes
-        out at its time in a timed pause too. Once a start went out, its end is committed in the runtime
+        Start / stop slots: a pause and a disabled program block the start only; the end goes out at its time in
+        a timed pause too. A conditional start needs its decision ``started``; an occurrence skipped by condition
+        sends neither its start nor its end (spec § 5.6). Once a start went out, its end is committed in the runtime
         (``ends``) and goes out at its time whatever happens meanwhile (mode change, edit, program disabled,
         global suspension, restart).
         """
@@ -967,12 +1087,12 @@ class PlannerEngine:
                            "at": occ.end.isoformat(), "label": slot["end_label"], "action": end_action}
             due.append((moment, eid, action, end))
 
-        def events(occ, slot: dict, after: datetime, starts: bool) -> list[tuple[datetime, str]]:
-            if not occ.runs:
+        def events(program: dict, occ, slot: dict, after: datetime, starts: bool) -> list[tuple[datetime, str]]:
+            if not occ.runs or ctx.gates.skipped(program, slot, occ):
                 return []
             found = []
             if (starts and (occ.end is None or is_start_stop(slot)) and after < occ.start <= now
-                    and ctx.check(slot.get("conditions", []))):
+                    and ctx.gates.running(program, slot, occ)):
                 found.append((occ.start, "start"))
             if is_start_stop(slot) and after < occ.end <= now:
                 found.append((occ.end, "end"))
@@ -983,7 +1103,6 @@ class PlannerEngine:
             enabled = program.get("enabled", True)
             if program["id"] in excluded or not (enabled or program.get("paused_until")):
                 continue
-            starts = enabled and ctx.check(program.get("conditions", []))
             profile = active_profile(program, ctx.profiles)
             eids = [entity["entity_id"] for entity in program["entities"]]
             after = min(since.get(program["id"], last), last)
@@ -992,14 +1111,14 @@ class PlannerEngine:
                                             ctx.holiday)
                 if not day.lists:  # one timeline for every device: same order as before lists existed
                     for occ, slot in day.all():
-                        for moment, event in events(occ, slot, after, starts):
+                        for moment, event in events(program, occ, slot, after, enabled):
                             for eid in eids:
                                 due_for(program, eid, slot, moment, event, occ)
                     continue
                 # Per-device timelines (#34): a one-shot of the cover inside a thermostat slot runs for
                 # the cover, a one-shot never reaches a device it does not apply to.
                 found = [(moment, index, eid, slot, event, occ) for index, eid in enumerate(eids)
-                         for occ, slot in day.device(eid) for moment, event in events(occ, slot, after, starts)]
+                         for occ, slot in day.device(eid) for moment, event in events(program, occ, slot, after, enabled)]
                 found.sort(key=lambda item: (item[0], item[1]))  # by time, then program order of devices
                 for moment, _index, eid, slot, event, occ in found:
                     due_for(program, eid, slot, moment, event, occ)

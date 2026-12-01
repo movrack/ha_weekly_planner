@@ -100,7 +100,8 @@ async def test_ihp_postponement_restores_normal_setting_then_restarts(hass,hass_
     assert rec.calls[-1]==('climate.set_temperature',{'temperature':21})
 
 
-async def test_conditions_are_checked_at_anticipated_start_and_when_they_change(hass,hass_storage,freezer):
+async def test_a_condition_change_during_the_anticipation_window_sends_nothing(hass,hass_storage,freezer):
+    """A condition entity change never runs a full pass (spec § 5.6); the read at the anticipated start is #62 T9."""
     rec=Recorder(hass)
     hass.states.async_set('input_boolean.home','off')
     condition={'condition':'state','entity_id':'input_boolean.home','state':'on'}
@@ -112,7 +113,7 @@ async def test_conditions_are_checked_at_anticipated_start_and_when_they_change(
     assert rec.calls==[]
     hass.states.async_set('input_boolean.home','on')
     await hass.async_block_till_done()
-    assert rec.calls[-1]==('climate.set_temperature',{'temperature':21})
+    assert rec.calls==[]
 
 
 async def test_intermediate_slot_does_not_replace_started_anticipation(hass,hass_storage,freezer):

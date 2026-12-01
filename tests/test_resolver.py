@@ -12,6 +12,7 @@ from custom_components.weekly_planner.modes import EMPTY_PROFILE, NO_PROFILE
 from custom_components.weekly_planner.resolver import (
     OccurrenceCache,
     active_profile,
+    check_gate,
     device_groups_around,
     next_transition,
     occurrences_around,
@@ -30,7 +31,8 @@ LABELS = {
 }
 
 
-def all_true(conditions):
+def all_true(_program, _slot, _occ):
+    """The gate of a plan without conditions: every occurrence runs."""
     return True
 
 
@@ -60,7 +62,7 @@ def local(h, m=0):  # Wednesday 2026-10-28
 
 
 def resolve(programs, h, m=0, **kw):
-    return resolve_entity(E, programs, resolve_label, local(h, m), TZ, no_sun, kw.pop("cond", all_true), **kw)
+    return resolve_entity(E, programs, resolve_label, local(h, m), TZ, no_sun, check_gate(kw.pop("cond", lambda c: True)), **kw)
 
 
 def test_inside_and_outside_slot():
@@ -394,8 +396,9 @@ def test_next_transition_takes_the_earliest_of_equal_edges_from_several_programs
 # running_slot / resolve_entity
 
 
-def _run(prog, entity, moment, cond=all_true, **kw):
-    return resolve_entity(entity, [prog] if isinstance(prog, dict) else prog, resolve_label, moment, AKL, _no_sun, cond, **kw)
+def _run(prog, entity, moment, cond=lambda c: True, **kw):
+    return resolve_entity(entity, [prog] if isinstance(prog, dict) else prog, resolve_label, moment, AKL, _no_sun,
+                          check_gate(cond), **kw)
 
 
 def test_running_slot_edges_are_start_inclusive_end_exclusive_in_the_zone():
@@ -458,6 +461,30 @@ def test_a_program_whose_conditions_fail_is_skipped_and_the_next_one_may_win():
     open_ = _prog("open", {WED: [_s("o", "08:00", "10:00")]}, priority=2)
     seg = _run([blocked, open_], CLI, _at(9), cond=lambda c: not c)
     assert (seg.program_id, seg.slot_id) == ("open", "o")
+
+
+def test_the_gate_receives_the_program_the_slot_and_the_occurrence_of_this_device():
+    received = []
+
+    def gate(program, slot, occ):
+        received.append((program["id"], slot["id"], occ.start, occ.end))
+        return True
+
+    prog = _prog("a", {WED: [_s("s", "08:00", "09:00")]})
+    assert resolve_entity(CLI, [prog], resolve_label, _at(8, 30), AKL, _no_sun, gate).in_slot
+    assert received == [("a", "s", _at(8), _at(9))]
+
+
+def test_a_program_whose_occurrence_is_skipped_still_gives_the_rest_of_the_time():
+    """Spec § 5.6: a program whose condition is false keeps the rest of the time of its devices."""
+    skipped = _prog("skipped", {WED: [_s("s", "08:00", "10:00")]}, priority=1)
+    other = _prog("other", {WED: [_s("o", "07:00", "11:00")]}, priority=2)
+    seg = resolve_entity(CLI, [skipped, other], resolve_label, _at(9), AKL, _no_sun,
+                         lambda program, _slot, _occ: program["id"] != "skipped")
+    assert (seg.program_id, seg.slot_id) == ("other", "o")
+    seg = resolve_entity(CLI, [skipped], resolve_label, _at(9), AKL, _no_sun,
+                         lambda program, _slot, _occ: program["id"] != "skipped")
+    assert seg.key == ("default", "skipped")
 
 
 def _sunny(event, day):

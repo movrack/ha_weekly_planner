@@ -27,6 +27,7 @@ from .resolver import (
     OccurrenceCache,
     Resolve,
     active_profile,
+    check_gate,
     is_start_stop,
     occurrences_around,
     resolve_entity,
@@ -102,7 +103,7 @@ def expected_state(
     if not enabled:
         return Decision(reason="paused" if any(p.get("paused_until") for p in owners) else "off")
 
-    seg = resolve_entity(entity_id, programs, resolve, now, tz, sun, conditions_ok,
+    seg = resolve_entity(entity_id, programs, resolve, now, tz, sun, check_gate(conditions_ok),
                          active_profiles=active_profiles, cache=cache, holiday=holiday)
     by_id = {p["id"]: p for p in enabled}
     running = seg.program_id if seg.in_slot else None

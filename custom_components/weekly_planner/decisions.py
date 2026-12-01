@@ -63,6 +63,11 @@ class DecisionBook:
         record = self._days.get(k.day.isoformat(), {}).get(k.program, {}).get(k.slot)
         return deepcopy(record) if record is not None else None
 
+    def outcome(self, k: DecisionKey) -> str | None:
+        """``"started"``, ``"skipped"`` or None (not decided): the read of every lookup, without copying."""
+        record = self._days.get(k.day.isoformat(), {}).get(k.program, {}).get(k.slot)
+        return record.get("outcome") if record is not None else None
+
     def record(self, k: DecisionKey, outcome: Outcome, at: datetime, why: dict | None = None) -> dict:
         """Record the decision unless one exists (a decision is never overwritten); return the one that holds."""
         if outcome not in OUTCOMES:

@@ -26,6 +26,15 @@ def test_a_decision_is_found_by_program_slot_and_local_date():
         "outcome": "started", "at": "2026-12-01T06:30:00+00:00"}}}}}
 
 
+@pytest.mark.parametrize(("recorded", "expected"), [("started", "started"), ("skipped", "skipped"), (None, None)])
+def test_the_outcome_of_an_occurrence_is_read_without_its_record(recorded, expected):
+    book = DecisionBook({})
+    if recorded is not None:
+        book.record(key("heat", "morning", DAY), recorded, AT)
+
+    assert book.outcome(key("heat", "morning", DAY)) == expected
+
+
 def test_a_decision_is_never_overwritten():
     book = DecisionBook({})
     why = reason("false", 0, "state", "binary_sensor.window")

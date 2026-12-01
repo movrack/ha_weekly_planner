@@ -49,7 +49,7 @@ async def test_recompute_yields_between_entities(hass, hass_storage, freezer, mo
 
 
 async def test_state_change_during_a_pass_waits_for_it(hass, hass_storage, freezer, monkeypatch):
-    """A condition that changes while a pass decides is handled after it, by its own recompute."""
+    """A condition that changes while a pass decides is read after it; a started slot keeps going (spec § 5.6)."""
     rec = Recorder(hass)
     hass.states.async_set("binary_sensor.window", "off")
     closed = {"condition": "state", "entity_id": "binary_sensor.window", "state": "off"}
@@ -63,8 +63,8 @@ async def test_state_change_during_a_pass_waits_for_it(hass, hass_storage, freez
     await task
     await hass.async_block_till_done()
     assert not values_check(engine.condition_values)([closed])
-    # startup re-sends the slot (reapply), then the condition ends it: in this order, per entity
-    assert [data["temperature"] for _, data in rec.calls] == [21, 21, 21, 15, 15, 15]
+    # startup re-sends the slot (reapply); the slot decided at its start does not end with its condition
+    assert [data["temperature"] for _, data in rec.calls] == [21, 21, 21]
 
 
 async def test_stop_during_a_pass_sends_nothing_more(hass, hass_storage, freezer, monkeypatch):

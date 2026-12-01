@@ -23,6 +23,7 @@ from .resolver import (
     Resolve,
     Segment,
     active_profile,
+    check_gate,
     is_start_stop,
     occurrences_around,
     resolve_entity,
@@ -160,7 +161,7 @@ def build_device_plan(
                 for p in programs]
 
     def segment(eid: str, moment: datetime, current: list[dict]) -> Segment:
-        return resolve_entity(eid, current, resolve, moment, tz, sun, conditions_ok,
+        return resolve_entity(eid, current, resolve, moment, tz, sun, check_gate(conditions_ok),
                               vacation=vacation, active_profiles=profiles, cache=cache, holiday=holiday)
 
     intervals: list[PublishedInterval] = []

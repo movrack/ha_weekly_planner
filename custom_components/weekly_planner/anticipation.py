@@ -193,7 +193,7 @@ class Anticipation:
                         # Explicit switch-off is an opt-out, not an unavailable calculation.
                         if device is not None and (not device["enabled"] or device.get("conflicting_sources")):
                             continue
-                        if (previous and reason not in ("startup", "modification", "profile", "condition")
+                        if (previous and reason not in ("startup", "modification", "profile")
                                 and self.next_poll and now < self.next_poll):
                             record.update({k: previous[k] for k in ("start", "source", "confidence_level") if k in previous})
                             records.append(record)
@@ -313,7 +313,7 @@ class Anticipation:
             found = next((s for _o, s in occurrences_around(profile, at, ctx.tz, ctx.sun,
                 program_id=program["id"], cache=ctx.occurrences, entity_id=entity_id, holiday=ctx.holiday)
                 if s["id"] == record["slot_id"]), None)
-            if not found or not ctx.check(program.get("conditions", [])) or not ctx.check(found.get("conditions", [])):
+            if not found or not ctx.would_start(program, found, at):
                 continue
             if normal.program_id and normal.program_id != program["id"]:
                 owner = ctx.by_id[normal.program_id]

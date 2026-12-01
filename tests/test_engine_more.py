@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from datetime import timedelta
 
 import pytest
@@ -65,23 +64,6 @@ async def test_stale_action_dropped(hass, hass_storage, freezer):  # S21
     await engine._async_send_call(
         CLIMATE, temp(30), "test", ["slot", "office", "s1", "stale"], False)
     assert len(rec.calls) == count
-
-
-@pytest.mark.parametrize(("minutes", "expected"), [(1, 15), (3, 21)])
-async def test_a_condition_with_for_holds_until_its_duration_elapsed(hass, hass_storage, freezer, minutes, expected):
-    """No debounce of our own any more (#62): HA's ``for:`` gives the duration, read again every minute."""
-    rec = Recorder(hass)
-    freezer.move_to(local(26, 8, 50))
-    hass.states.async_set("input_boolean.home", "on")
-    cond = [{"condition": "state", "entity_id": "input_boolean.home", "state": "on", "for": {"minutes": 2}}]
-    await setup(hass, hass_storage, freezer, [program(conditions=cond)], local(26, 9, 0))
-    assert rec.calls[-1][1] == {"temperature": 21}  # on for long enough before the start
-    hass.states.async_set("input_boolean.home", "off")
-    await hass.async_block_till_done()
-    assert rec.calls[-1][1] == {"temperature": 15}  # off: false at once
-    hass.states.async_set("input_boolean.home", "on")  # back on: true again only 2 minutes later
-    await tick(hass, freezer, timedelta(minutes=minutes))
-    assert rec.calls[-1][1] == {"temperature": expected}
 
 
 async def test_rename_entity_follows(hass, hass_storage, freezer):  # S32
@@ -204,19 +186,6 @@ async def test_a_scene_and_a_matching_service_suit_the_entity(hass, hass_storage
 _HOME = {"condition": "state", "entity_id": "input_boolean.home", "state": "on"}
 
 
-@pytest.mark.parametrize(("reapply", "expected"), [(True, [21]), (False, [])])
-async def test_a_condition_turning_true_inside_a_slot_applies_it_unless_reapply_is_off(
-        hass, hass_storage, freezer, reapply, expected):
-    rec = Recorder(hass)
-    hass.states.async_set("input_boolean.home", "off")
-    prog = program(slots=[slot("s1", "08:00", "12:00", "t21", [_HOME])], reapply=reapply)
-    await setup(hass, hass_storage, freezer, [prog], local(26, 9, 0), debounce_min=0)
-    rec.calls.clear()
-    hass.states.async_set("input_boolean.home", "on")
-    await hass.async_block_till_done()
-    assert [data["temperature"] for _, data in rec.calls] == expected
-
-
 @pytest.mark.parametrize(("conditions", "expected"), [
     ([_HOME], 21),
     ([{"condition": "not", "conditions": [_HOME]}], 15),
@@ -229,25 +198,6 @@ async def test_a_slot_runs_while_its_conditions_hold_and_an_invalid_list_counts_
     await setup(hass, hass_storage, freezer, [program(slots=[slot("s1", "08:00", "12:00", "t21", conditions)])],
                 local(26, 9, 0))
     assert rec.calls[-1][1] == {"temperature": expected}
-
-
-@pytest.mark.parametrize(("states", "expected"), [(["off", "on"], []), (["on", "off"], [15]), (["off"], [15])])
-async def test_condition_changes_during_a_pass_are_read_once_after_it_at_their_latest_state(
-        hass, hass_storage, freezer, states, expected):
-    """HA's checkers read the state now (#62): changes made while a pass holds the engine are not replayed."""
-    rec = Recorder(hass)
-    hass.states.async_set("input_boolean.home", "on")
-    prog = program(slots=[slot("s1", "08:00", "12:00", "t21", [_HOME])])
-    engine = await setup(hass, hass_storage, freezer, [prog], local(26, 9, 0))
-    rec.calls.clear()
-    async with engine._lock:  # a pass in progress (private: the only way to hold one open)
-        for state in states:
-            hass.states.async_set("input_boolean.home", state)
-        await asyncio.sleep(0)
-        await asyncio.sleep(0)
-        assert rec.calls == []  # nothing decided while the pass holds the engine
-    await hass.async_block_till_done()
-    assert [data["temperature"] for _, data in rec.calls] == expected
 
 
 @pytest.mark.parametrize(("keeps_going", "expected"), [(True, [21]), (False, [])])

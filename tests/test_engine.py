@@ -193,8 +193,6 @@ async def test_cover_close_open_one_shots(hass, hass_storage, freezer):
 
 # -- start / stop slots (issue #93): one setting at the start, another one at the end ----------------------------
 
-CAR_ON = [{"condition": "numeric_state", "entity_id": "sensor.outside", "below": 10}]
-
 
 def _car(conditions: list | None = None) -> dict:
     """Saturday-like slot every day: 10:30 start (21 degrees), 11:00 stop (19 degrees); no rest-of-the-time."""
@@ -215,24 +213,6 @@ async def test_start_stop_slot_sends_its_start_setting_then_its_end_setting(hass
     assert _temps(rec) == [21, 19]
     await go_to(hass, freezer, local(26, 12, 0))
     assert _temps(rec) == [21, 19]
-
-
-async def test_start_stop_condition_blocks_the_start_only(hass, hass_storage, freezer):
-    rec = Recorder(hass)
-    hass.states.async_set("sensor.outside", "15")
-    await setup(hass, hass_storage, freezer, [_car(CAR_ON)], local(26, 10, 0))
-    await go_to(hass, freezer, local(26, 11, 0))
-    assert _temps(rec) == [19]  # too warm: no start, the stop still goes out
-
-
-async def test_start_stop_program_condition_blocks_the_start_only(hass, hass_storage, freezer):
-    rec = Recorder(hass)
-    hass.states.async_set("sensor.outside", "15")
-    prog = _car()
-    prog["conditions"] = CAR_ON
-    await setup(hass, hass_storage, freezer, [prog], local(26, 10, 0))
-    await go_to(hass, freezer, local(26, 11, 0))
-    assert _temps(rec) == [19]
 
 
 async def test_start_stop_timed_pause_blocks_the_start_not_the_end(hass, hass_storage, freezer):

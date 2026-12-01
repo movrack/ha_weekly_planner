@@ -1,7 +1,7 @@
 """Decide, for every managed entity, which program drives it right now.
 
 Pure logic (no Home Assistant objects). Inputs are the stored programs plus small callables
-for the things that depend on live state (conditions, sun times).
+for the things that depend on live state (decision of the day of conditional slots, sun times).
 See docs/SPEC.md § 5.1 and § 5.4.
 """
 
@@ -16,10 +16,23 @@ from .modes import EMPTY_PROFILE, NO_PROFILE
 from .slots import applies
 from .timeline import MIN_SLOT, Occurrence, SunProvider, local_datetime, place_day, trim
 
-# conditions list -> bool (all must hold); evaluated by the caller with debounce
+# conditions list -> bool (all must hold), read by the caller
 ConditionCheck = Callable[[list[dict]], bool]
+# (program, slot, occurrence) -> does this occurrence count as running (spec § 5.6: the engine says true when
+# the slot has no conditions or its decision of the day is ``started``)
+SlotGate = Callable[[dict, dict, Occurrence], bool]
 # (program, entity_id, label_id) -> action of the label for this entity, None when there is none
 Resolve = Callable[[dict, str, "str | None"], "dict | None"]
+
+
+def check_gate(check: ConditionCheck) -> SlotGate:
+    """A gate that reads the program's list and the slot's list with ``check`` (both must hold)."""
+    return lambda program, slot, _occ: check(program.get("conditions", [])) and check(slot.get("conditions", []))
+
+
+def always(_program: dict, _slot: dict, _occ: Occurrence) -> bool:
+    """The gate of a plan without conditions: every occurrence runs."""
+    return True
 
 
 def default_label(program: dict, entity_id: str) -> str | None:
@@ -288,7 +301,7 @@ def running_slot(
     moment: datetime,
     tz: tzinfo,
     sun: SunProvider,
-    conditions_ok: ConditionCheck,
+    gate: SlotGate,
     resolve: Resolve,
     cache: OccurrenceCache | None = None,
     holiday: Holiday = NO_HOLIDAY,
@@ -298,12 +311,13 @@ def running_slot(
     Only the slots that apply to the entity count (``applies`` before ``resolve``): they are trimmed
     among themselves, so a slot of another device neither shortens nor hides this device's slot, and
     a program whose running slot targets other devices does not win the priority arbitration here.
+    ``gate`` says whether a conditional occurrence runs (program list and slot list, spec § 5.6).
     """
     for occ, slot in occurrences_around(profile, moment, tz, sun, program_id=program["id"], cache=cache,
                                         entity_id=entity_id, holiday=holiday):
         if not occ.runs or occ.end is None or is_start_stop(slot):
             continue  # one-shot and start / stop slots are events, handled by the engine
-        if (occ.start <= moment < occ.end and applies(slot, entity_id) and conditions_ok(slot.get("conditions", []))
+        if (occ.start <= moment < occ.end and applies(slot, entity_id) and gate(program, slot, occ)
                 and resolve(program, entity_id, slot.get("label")) is not None):
             return occ, slot
     return None
@@ -316,14 +330,18 @@ def resolve_entity(
     moment: datetime,
     tz: tzinfo,
     sun: SunProvider,
-    conditions_ok: ConditionCheck,
+    gate: SlotGate,
     *,
     vacation: bool = False,
     active_profiles: dict[str, str] | None = None,
     cache: OccurrenceCache | None = None,
     holiday: Holiday = NO_HOLIDAY,
 ) -> Segment:
-    """Winning segment for an entity at ``moment`` (UTC)."""
+    """Winning segment for an entity at ``moment`` (UTC).
+
+    A program whose occurrence does not pass ``gate`` (skipped by condition) gives no slot, but stays the one
+    that gives the rest of the time when it ranks first (spec § 5.6, priorities).
+    """
     active_profiles = active_profiles or {}
     candidates = sorted(
         (
@@ -339,10 +357,8 @@ def resolve_entity(
         return Segment(("free",), None, None, None)
 
     for program in candidates:
-        if not conditions_ok(program.get("conditions", [])):
-            continue
         profile = active_profile(program, active_profiles)
-        found = running_slot(program, profile, entity_id, moment, tz, sun, conditions_ok, resolve, cache, holiday)
+        found = running_slot(program, profile, entity_id, moment, tz, sun, gate, resolve, cache, holiday)
         if found:
             occ, slot = found
             return Segment(
