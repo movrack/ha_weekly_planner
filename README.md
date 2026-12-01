@@ -123,7 +123,6 @@ shows every step with screenshots.
 | Send the current setting again after a restart or a change | on | Starting value of the **Send the current setting again after a restart or a change** box for every new program. |
 | Show the Weekly Planner link in the sidebar | on | Off hides the sidebar link; the panel stays reachable from the options menu. |
 | Alert when a device has been unavailable for | 30 min | Delay before the notification, 1 to 1440 minutes. |
-| Wait before applying a change of condition | 2 min | Stability delay of the program conditions, 0 to 60 minutes. |
 | Mode selector (optional) | none | An `input_select` or `select` entity whose state is the mode of the house; a default mode is asked next. |
 | Holiday or day off (optional) | none | A `binary_sensor`, `input_boolean`, `switch` or `calendar` entity that says whether today is a day off. |
 | This entity is on during working days, not on days off | off | Tick it only for an entity that is on on working days, such as a Workday sensor. |

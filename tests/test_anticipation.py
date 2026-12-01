@@ -106,7 +106,7 @@ async def test_conditions_are_checked_at_anticipated_start_and_when_they_change(
     condition={'condition':'state','entity_id':'input_boolean.home','state':'on'}
     p=program(slots=[slot('s','08:00','12:00',conditions=[condition])])
     p['anticipation']={'mode':'fixed','minutes':45}
-    await setup(hass,hass_storage,freezer,[p],local(26,7),debounce_min=0)
+    await setup(hass,hass_storage,freezer,[p],local(26,7))
     rec.calls.clear()
     await go_to(hass,freezer,local(26,7,15))
     assert rec.calls==[]

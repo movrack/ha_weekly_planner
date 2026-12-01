@@ -267,7 +267,6 @@ is saved.
 | `holiday_entity`, `holiday_invert` | none, `false` | In the same **Mode and day off** sub-section (the mode has priority over the day off, which only applies to the current mode). Optional day-off entity of the house and the box “This entity is on during working days, not on days off”. Reserved to administrators; stored with the mode selector, not in the entry options. |
 | `reapply_default` | `true` | Starting value of **Send the current setting again** for every new program (card, WebSocket, or a YAML file program without `reapply`). |
 | `notify_delay_min` | `30` | Unavailable-entity notification delay, 1–1440 minutes. |
-| `debounce_min` | `2` | Condition stability delay, 0–60 minutes. |
 
 Independently of `admin_only`, a user can save an action only if their own Home Assistant
 rights allow that call (entity control, administrator-only services); see

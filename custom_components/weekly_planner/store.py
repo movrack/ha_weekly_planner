@@ -11,7 +11,7 @@ import inspect
 import logging
 import shutil
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -22,12 +22,20 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, STORAGE_MINOR_VERSION, STORAGE_VERSION
-from .migration import migrate_config_v1, migrate_config_v2, migrate_runtime_v1
+from .decisions import RUNTIME_KEY as DECISIONS_KEY
+from .migration import (
+    convert_programs_conditions,
+    migrate_config_v1,
+    migrate_config_v2,
+    migrate_runtime_v1,
+    old_debounce_min,
+)
 from .priorities import renumber_all
 
 _LOGGER = logging.getLogger(__name__)
 
 JOURNAL_DAYS = 14
+HA_CONDITIONS_MINOR = 5  # first minor version whose conditions are Home Assistant conditions (#62)
 
 def new_id() -> str:
     return uuid.uuid4().hex[:12]
@@ -51,6 +59,8 @@ class _VersionedStore(Store):
         self._migrate = migrate
         self.old_major = 0  # major version of the file being migrated
         self.active_profiles: dict[str, str] = {}  # runtime: program id -> active profile id (migration 2 -> 3)
+        self.debounce_min = 0  # the removed option, ``for:`` of the converted conditions (minor 5, #62)
+        self.conditions_report: dict[str, list[str]] | None = None  # programs concerned by that conversion
 
     async def _async_migrate_func(self, old_major: int, old_minor: int, old_data: dict) -> dict:
         if old_major == self.version and old_minor > self.minor_version and self.key == DOMAIN:
@@ -60,20 +70,31 @@ class _VersionedStore(Store):
                 f"{self.key} was saved by a newer version ({old_major}.{old_minor} > "
                 f"{self.version}.{self.minor_version}); restore the backup or update Weekly Planner")
         _LOGGER.info("Migrating %s from %s.%s", self.key, old_major, old_minor)
+        older = old_major < self.version
+        if self.key == DOMAIN and not older and old_minor < HA_CONDITIONS_MINOR:
+            await self._async_backup(f"v{old_major}.{old_minor}")  # the conditions change format (#62)
         data = await self._migrate_data(old_major, old_data)
         if self.key == DOMAIN:
             data.setdefault("published_schedules", {})  # minor 4: publication is opt-in (#95)
-            if (old_major < self.version or old_minor < 3) and isinstance(data.get("programs"), list):
+            if (older or old_minor < 3) and isinstance(data.get("programs"), list):
                 renumber_all(data["programs"])  # minor 3: priorities become ranks, order kept (#60)
+            if (older or old_minor < HA_CONDITIONS_MINOR) and isinstance(data.get("programs"), list):
+                # minor 5: old conditions become HA conditions; an unconvertible one is kept, invalid (#62, Q3)
+                data["programs"], self.conditions_report = convert_programs_conditions(
+                    data["programs"], self.debounce_min)
         return data
+
+    async def _async_backup(self, version: str) -> None:
+        """Copy the file about to be migrated next to it (``<name>.<version>-backup-<UTC stamp>``)."""
+        path = Path(self.path)
+        stamp = dt_util.utcnow().strftime("%Y%m%d%H%M%S")
+        if await self.hass.async_add_executor_job(path.exists):
+            await self.hass.async_add_executor_job(
+                shutil.copy2, path, path.with_name(f"{path.name}.{version}-backup-{stamp}"))
 
     async def _migrate_data(self, old_major: int, old_data: dict) -> dict:
         if old_major < self.version and self._migrate is not None:
-            path = Path(self.path)
-            stamp = dt_util.utcnow().strftime("%Y%m%d%H%M%S")
-            if await self.hass.async_add_executor_job(path.exists):
-                await self.hass.async_add_executor_job(
-                    shutil.copy2, path, path.with_name(f"{path.name}.v{old_major}-backup-{stamp}"))
+            await self._async_backup(f"v{old_major}")
             self.old_major = old_major
             result = self._migrate(old_data)
             return await result if inspect.isawaitable(result) else result
@@ -83,11 +104,13 @@ class _VersionedStore(Store):
 class PlannerStore:
     """Configuration, runtime and journal stores."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, options: Mapping[str, Any] | None = None) -> None:
+        """``options``: those of the config entry; its old ``debounce_min`` is read by the migration to minor 5."""
         self.hass = hass
         self._config = _VersionedStore(hass, STORAGE_VERSION, DOMAIN,
                                        minor_version=STORAGE_MINOR_VERSION, atomic_writes=True,
                                        migrate=self._migrate_config)
+        self._config.debounce_min = old_debounce_min(options or {})
         self._runtime = _VersionedStore(hass, 2, f"{DOMAIN}.runtime", atomic_writes=True,
                                         migrate=migrate_runtime_v1)
         self._journal = _VersionedStore(hass, 1, f"{DOMAIN}.journal", atomic_writes=True)
@@ -121,6 +144,9 @@ class PlannerStore:
         existed = await self.hass.async_add_executor_job(self._config_path.exists)
         # The runtime is read first: the configuration migration needs the real active profiles.
         self.runtime = await self._runtime.async_load() or self.runtime
+        # #62: no condition value is kept any more (HA reads them); the decisions of the day replace them.
+        self.runtime.pop("conditions", None)
+        self.runtime.setdefault(DECISIONS_KEY, {})
         self._config.active_profiles = {
             pid: rt["active_profile"] for pid, rt in (self.runtime.get("programs") or {}).items()
             if rt.get("active_profile")}
@@ -135,6 +161,11 @@ class PlannerStore:
             raise ConfigStoreError("configuration file unreadable")
         self.config = data if data is not None else empty_config()
         self.journal = (await self._journal.async_load() or {}).get("segments", [])
+
+    @property
+    def conditions_report(self) -> dict[str, list[str]] | None:
+        """Programs whose conditions the load converted (minor 5, #62), None when no conversion ran."""
+        return self._config.conditions_report
 
     def save_config(self, *, mirror: bool = True) -> None:
         """Persist the configuration; ``mirror=False`` skips the YAML file (it was just imported)."""

@@ -210,7 +210,7 @@ async def test_a_condition_turning_true_inside_a_slot_applies_it_unless_reapply_
     rec = Recorder(hass)
     hass.states.async_set("input_boolean.home", "off")
     prog = program(slots=[slot("s1", "08:00", "12:00", "t21", [_HOME])], reapply=reapply)
-    await setup(hass, hass_storage, freezer, [prog], local(26, 9, 0), debounce_min=0)
+    await setup(hass, hass_storage, freezer, [prog], local(26, 9, 0))
     rec.calls.clear()
     hass.states.async_set("input_boolean.home", "on")
     await hass.async_block_till_done()

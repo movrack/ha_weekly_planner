@@ -27,7 +27,6 @@ from homeassistant.helpers.selector import (
 
 from .const import (
     CONF_ADMIN_ONLY,
-    CONF_DEBOUNCE_MIN,
     CONF_DEFAULT_MODE,
     CONF_HOLIDAY_ENTITY,
     CONF_HOLIDAY_INVERT,
@@ -36,7 +35,6 @@ from .const import (
     CONF_REAPPLY_DEFAULT,
     CONF_SHOW_SIDEBAR,
     DEFAULT_ADMIN_ONLY,
-    DEFAULT_DEBOUNCE_MIN,
     DEFAULT_NOTIFY_DELAY_MIN,
     DEFAULT_REAPPLY,
     DEFAULT_SHOW_SIDEBAR,
@@ -138,8 +136,7 @@ class WeeklyPlannerOptionsFlow(OptionsFlow):
             selector = group.get(CONF_MODE_SELECTOR) or None
             holiday = group.get(CONF_HOLIDAY_ENTITY) or None
             invert = group.get(CONF_HOLIDAY_INVERT, False)
-            for key in (CONF_NOTIFY_DELAY_MIN, CONF_DEBOUNCE_MIN):  # number selectors give floats (both are required)
-                user_input[key] = int(user_input[key])
+            user_input[CONF_NOTIFY_DELAY_MIN] = int(user_input[CONF_NOTIFY_DELAY_MIN])  # a number selector gives a float
             try:
                 check_mode_config(selector, None, self.hass)
             except vol.Invalid as err:
@@ -185,11 +182,6 @@ class WeeklyPlannerOptionsFlow(OptionsFlow):
                     default=options.get(CONF_NOTIFY_DELAY_MIN, DEFAULT_NOTIFY_DELAY_MIN),
                 ): NumberSelector(NumberSelectorConfig(
                     min=1, max=1440, step=1, mode=NumberSelectorMode.BOX, unit_of_measurement="min")),
-                vol.Required(
-                    CONF_DEBOUNCE_MIN,
-                    default=options.get(CONF_DEBOUNCE_MIN, DEFAULT_DEBOUNCE_MIN),
-                ): NumberSelector(NumberSelectorConfig(
-                    min=0, max=60, step=1, mode=NumberSelectorMode.SLIDER, unit_of_measurement="min")),
                 vol.Required(SECTION_MODE_DAY_OFF): section(
                     vol.Schema(
                         {

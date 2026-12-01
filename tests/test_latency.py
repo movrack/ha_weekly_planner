@@ -54,7 +54,7 @@ async def test_state_change_during_a_pass_waits_for_it(hass, hass_storage, freez
     hass.states.async_set("binary_sensor.window", "off")
     closed = {"condition": "state", "entity_id": "binary_sensor.window", "state": "off"}
     prog = program(entities=_entities(3, hass), slots=[slot("s1", "08:00", "12:00", "t21", [closed])])
-    engine = await setup(hass, hass_storage, freezer, [prog], local(26, 9, 0), debounce_min=0)
+    engine = await setup(hass, hass_storage, freezer, [prog], local(26, 9, 0))
     rec.calls.clear()
     task = await _paused_recompute(hass, engine, monkeypatch, "startup")
     hass.states.async_set("binary_sensor.window", "on")  # arrives in the middle of the pass

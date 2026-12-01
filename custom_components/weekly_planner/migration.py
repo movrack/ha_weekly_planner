@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Mapping
 from copy import deepcopy
 from itertools import pairwise
 from typing import Any
@@ -288,6 +289,9 @@ def migrate_config_v2(data: dict, active_profiles: dict[str, str] | None = None)
 
 
 OLD_CONDITION_OPS = ("eq", "ne", "lt", "gt")
+# The option removed by #62: it becomes the ``for:`` of the converted ``eq`` conditions (spec § 5.6 "Migration").
+OLD_DEBOUNCE_OPTION = "debounce_min"
+OLD_DEBOUNCE_DEFAULT_MIN = 2
 
 
 def _jinja_text(value: str) -> str:
@@ -361,6 +365,32 @@ def convert_conditions(conds: list, debounce_min: int) -> tuple[list, dict]:
     return converted, report
 
 
+def old_debounce_min(options: Any) -> int:
+    """The removed ``debounce_min`` option of the entry (minutes), its old default when absent or unusable."""
+    value = options.get(OLD_DEBOUNCE_OPTION, OLD_DEBOUNCE_DEFAULT_MIN) if isinstance(options, Mapping) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        return OLD_DEBOUNCE_DEFAULT_MIN
+    return int(value)
+
+
+def _lists(value: Any) -> list:
+    return value if isinstance(value, list) else []
+
+
+def _slots(program: Any) -> list:
+    """Every slot of a program, day-off days included; a malformed shape gives nothing (validation refuses it)."""
+    if not isinstance(program, dict):
+        return []
+    slots: list = []
+    for profile in _lists(program.get("profiles")):
+        if not isinstance(profile, dict):
+            continue
+        holiday = profile.get("holiday")
+        days = [*_lists(profile.get("days")), holiday.get("day") if isinstance(holiday, dict) else None]
+        slots.extend(slot for day in days for slot in _lists(day))
+    return slots
+
+
 def convert_programs_conditions(programs: list[dict], debounce_min: int) -> tuple[list[dict], dict]:
     """Every program and slot condition list converted (:func:`convert_conditions`), with a report by program name:
     ``converted``, ``invalid`` and ``debounce_dropped`` list the names of the programs concerned (for the one-time
@@ -368,11 +398,9 @@ def convert_programs_conditions(programs: list[dict], debounce_min: int) -> tupl
     programs = deepcopy(programs)
     names: dict[str, list[str]] = {"converted": [], "invalid": [], "debounce_dropped": []}
     for program in programs:
-        lists = [program] + [slot for profile in program.get("profiles") or []
-                             for day in profile.get("days") or [] for slot in day]
         seen: set[str] = set()
-        for owner in lists:
-            if not owner.get("conditions"):
+        for owner in [program, *_slots(program)]:
+            if not isinstance(owner, dict) or not isinstance(owner.get("conditions"), list) or not owner["conditions"]:
                 continue
             owner["conditions"], report = convert_conditions(owner["conditions"], debounce_min)
             seen.update(key for key in ("converted", "invalid", "debounce_dropped") if report[key])

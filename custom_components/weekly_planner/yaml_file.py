@@ -24,8 +24,10 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
+from .condition_notice import async_conditions_migrated
 from .const import CONF_HOLIDAY_ENTITY, CONF_HOLIDAY_INVERT, DOMAIN
 from .messages import async_reason, condition_error
+from .migration import convert_programs_conditions, old_debounce_min
 from .slots import normalise_slot_entities, remove_device_from_slots
 from .store import PlannerStore, new_id
 from .validation import (
@@ -262,6 +264,7 @@ class YamlSync:
         self._importing = False
         self._live = False
         self._stopped = False
+        self._converted: dict[str, list[str]] = {}  # programs of the last validated file whose old conditions were converted
 
     # -- lifecycle -------------------------------------------------------------
 
@@ -371,6 +374,7 @@ class YamlSync:
         self._error_hash = None
         ir.async_delete_issue(self.hass, DOMAIN, ISSUE)
         _LOGGER.info("Weekly Planner imported %s", self.path)
+        async_conditions_migrated(self.hass, self.store, self._converted)
 
     def _reject(self, file_hash: str, error: str) -> None:
         if self._error_hash == file_hash:
@@ -399,6 +403,8 @@ class YamlSync:
             await asyncio.sleep(0)  # let the event loop breathe: the checks stay on the loop (they read hass)
         programs: list[dict] = []
         seen: set[str] = set()
+        debounce = old_debounce_min(self.engine.options)
+        self._converted = {}
         for item in raw["programs"]:
             if not isinstance(item, dict):
                 raise TypeError("every program must be a mapping")
@@ -411,6 +417,10 @@ class YamlSync:
             seen.add(program["id"])
             existing = self.store.program(program["id"])
             program = program_from_file(program, existing)
+            # an old-format condition is converted by the storage migration rule (spec § 5.6 "Migration", #62)
+            [program], converted = convert_programs_conditions([program], debounce)
+            for key, names in converted.items():
+                self._converted.setdefault(key, []).extend(names)
             program = keep_pause(existing, self._clean_slot_entities(existing, program), keep_enabled=False)
             program = check_program(program, labels, self.hass, descriptions, self.engine.reapply_default)
             await async_check_conditions(self.hass, program)  # Home Assistant's own rules (spec § 5.6)

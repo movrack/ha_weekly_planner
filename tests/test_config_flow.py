@@ -53,7 +53,7 @@ async def _open_settings(flow, entry):
     return await flow.async_configure(result["flow_id"], {"next_step_id": "settings"})
 
 
-BASE = {"admin_only": True, "reapply_default": True, "show_sidebar": True, "notify_delay_min": 30, "debounce_min": 2,
+BASE = {"admin_only": True, "reapply_default": True, "show_sidebar": True, "notify_delay_min": 30,
         "mode_and_day_off": {}}
 
 
@@ -278,8 +278,8 @@ async def test_the_settings_form_defaults_follow_the_options_and_fall_back_to_th
     result = await _open_settings(hass.config_entries.options, entry)
     fields = _fields(result)
     assert result["step_id"] == "settings"
-    assert [fields[k][0].default() for k in ("admin_only", "reapply_default", "notify_delay_min", "debounce_min")] == [
-        False, True, 30, 2]
+    assert [fields[k][0].default() for k in ("admin_only", "reapply_default", "notify_delay_min")] == [False, True, 30]
+    assert "debounce_min" not in fields  # removed by #62: HA's own ``for:`` gives the duration
     assert fields["holiday_invert"][0].default() is False
     assert fields["mode_selector"][0].description == {"suggested_value": None}
     assert fields["holiday_entity"][0].description == {"suggested_value": None}
@@ -288,18 +288,17 @@ async def test_the_settings_form_defaults_follow_the_options_and_fall_back_to_th
 async def test_the_settings_form_shows_the_current_options_and_store_values_and_its_selectors(hass, hass_storage):
     entry = await _options_entry(
         hass, hass_storage,
-        options={"admin_only": True, "reapply_default": False, "notify_delay_min": 45, "debounce_min": 7},
+        options={"admin_only": True, "reapply_default": False, "notify_delay_min": 45, "debounce_min": 7},  # an old option stays harmless
         config={"mode_selector": "input_select.mode", "holiday_entity": "input_boolean.off", "holiday_invert": True})
     result = await _open_settings(hass.config_entries.options, entry)
     fields = _fields(result)
-    assert [fields[k][0].default() for k in ("admin_only", "reapply_default", "notify_delay_min", "debounce_min")] == [
-        True, False, 45, 7]
+    assert [fields[k][0].default() for k in ("admin_only", "reapply_default", "notify_delay_min")] == [True, False, 45]
+    assert "debounce_min" not in fields
     assert fields["holiday_invert"][0].default() is True
     assert fields["mode_selector"][0].description == {"suggested_value": "input_select.mode"}
     assert fields["holiday_entity"][0].description == {"suggested_value": "input_boolean.off"}
-    notify, debounce = fields["notify_delay_min"][1].config, fields["debounce_min"][1].config
+    notify = fields["notify_delay_min"][1].config
     assert (notify["min"], notify["max"], notify["step"], notify["mode"], notify["unit_of_measurement"]) == (1, 1440, 1, "box", "min")
-    assert (debounce["min"], debounce["max"], debounce["step"], debounce["mode"], debounce["unit_of_measurement"]) == (0, 60, 1, "slider", "min")
     assert fields["mode_selector"][1].config["domain"] == ["input_select", "select"]
     assert fields["holiday_entity"][1].config["domain"] == ["binary_sensor", "input_boolean", "switch", "calendar"]
 
