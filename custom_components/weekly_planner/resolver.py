@@ -16,18 +16,11 @@ from .modes import EMPTY_PROFILE, NO_PROFILE
 from .slots import applies
 from .timeline import MIN_SLOT, Occurrence, SunProvider, local_datetime, place_day, trim
 
-# conditions list -> bool (all must hold), read by the caller
-ConditionCheck = Callable[[list[dict]], bool]
 # (program, slot, occurrence) -> does this occurrence count as running (spec § 5.6: the engine says true when
 # the slot has no conditions or its decision of the day is ``started``)
 SlotGate = Callable[[dict, dict, Occurrence], bool]
 # (program, entity_id, label_id) -> action of the label for this entity, None when there is none
 Resolve = Callable[[dict, str, "str | None"], "dict | None"]
-
-
-def check_gate(check: ConditionCheck) -> SlotGate:
-    """A gate that reads the program's list and the slot's list with ``check`` (both must hold)."""
-    return lambda program, slot, _occ: check(program.get("conditions", [])) and check(slot.get("conditions", []))
 
 
 def always(_program: dict, _slot: dict, _occ: Occurrence) -> bool:

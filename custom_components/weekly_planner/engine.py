@@ -49,7 +49,7 @@ from .const import (
 )
 from .decisions import DecisionBook, DecisionKey
 from .decisions import key as decision_key
-from .ha_conditions import ConditionRegistry, list_hash, values_check
+from .ha_conditions import ConditionRegistry, list_hash
 from .messages import async_reason, message, validation_error
 from .modes import (
     MAX_RENAMES,
@@ -81,7 +81,7 @@ from .resolver import (
     occurrences_around,
     resolve_entity,
 )
-from .resync import RecorderManualChanges, expected_state, settle_manual_change
+from .resync import ONE_SHOT_WINDOW, RecorderManualChanges, expected_state, settle_manual_change
 from .store import PlannerStore
 from .timeline import Occurrence, local_datetime
 from .validation import condition_lists, service_accepts
@@ -180,7 +180,6 @@ class _Pass:
         "_sun",
         "_suns",
         "actions",
-        "check",
         "descriptions",
         "effective",
         "gates",
@@ -202,9 +201,7 @@ class _Pass:
         self.labels = engine.labels
         self.profiles = engine._profiles()
         self.vacation = store.config.get("vacation", False)
-        self.effective = effective = dict(engine.condition_values)
-        # condition lists as read at the start of the pass (interim semantics, #62 T5)
-        self.check = values_check(effective)
+        self.effective = dict(engine.condition_values)
         self.descriptions = engine.descriptions
         self.occurrences = occurrences or OccurrenceCache()
         self.actions: dict[tuple, dict | None] = {}
@@ -1520,6 +1517,11 @@ class PlannerEngine:
         profiles = self._profiles()
         vacation = bool(self.store.config.get("vacation"))
         cache = OccurrenceCache()
+        # An undecided running slot (or a one-shot of the last 24 h) is read once now and recorded; a decided one
+        # keeps its decision, so a skipped slot is never replayed (spec § 5.6).
+        if self._decide(_Pass(self), now, held=set(self._held), since={p["id"]: now - ONE_SHOT_WINDOW for p in programs}):
+            self.store.save_runtime()
+        gate = Gates(self.store.runtime, self.tz).running
         items: list[dict[str, Any]] = []
         seen: set[str] = set()
         sent_calls: set[tuple] = set()
@@ -1533,7 +1535,7 @@ class PlannerEngine:
                     continue
                 seen.add(eid)
                 decision = expected_state(eid, programs, self.resolve, now, self.tz, self.sun,
-                                          values_check(self.condition_values), vacation=vacation, active_profiles=profiles, cache=cache,
+                                          gate, vacation=vacation, active_profiles=profiles, cache=cache,
                                           holiday=self.holiday_view(now))
                 decision = await settle_manual_change(decision, eid, now, self.history)
                 item: dict[str, Any] = {"entity_id": eid, "send": False, "reason": decision.reason}

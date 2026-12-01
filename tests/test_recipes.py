@@ -10,9 +10,11 @@ from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from custom_components.weekly_planner.actions import resolve_action
-from custom_components.weekly_planner.resolver import check_gate, resolve_entity
+from custom_components.weekly_planner.resolver import resolve_entity
 from custom_components.weekly_planner.timeline import occurrence
 from custom_components.weekly_planner.validation import check_program
+
+from .helpers import gate_of
 
 TZ = ZoneInfo("Europe/Brussels")
 MON, TUE, WED, THU, FRI, SAT, SUN = range(7)
@@ -94,7 +96,7 @@ def no_sun(_event, _day):
 
 def now(programs, entity, moment, *, ok=lambda c: True, profiles=None, vacation=False):
     seg = resolve_entity(entity, programs, lambda p, e, lbl: resolve_action(p, e, lbl, LABELS), moment, TZ, no_sun,
-                         check_gate(ok), active_profiles=profiles, vacation=vacation)
+                         gate_of(ok), active_profiles=profiles, vacation=vacation)
     if seg.action is None:
         return None
     return seg.action["data"] or seg.action["service"]

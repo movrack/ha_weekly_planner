@@ -22,12 +22,11 @@ from typing import Protocol
 from .const import DEFAULT_PRIORITY
 from .resolver import (
     NO_HOLIDAY,
-    ConditionCheck,
     Holiday,
     OccurrenceCache,
     Resolve,
+    SlotGate,
     active_profile,
-    check_gate,
     is_start_stop,
     occurrences_around,
     resolve_entity,
@@ -86,14 +85,18 @@ def expected_state(
     now: datetime,
     tz: tzinfo,
     sun: SunProvider,
-    conditions_ok: ConditionCheck,
+    gate: SlotGate,
     *,
     vacation: bool = False,
     active_profiles: dict[str, str] | None = None,
     cache: OccurrenceCache | None = None,
     holiday: Holiday = NO_HOLIDAY,
 ) -> Decision:
-    """What ``entity_id`` should be doing at ``now`` (UTC), before any history check."""
+    """What ``entity_id`` should be doing at ``now`` (UTC), before any history check.
+
+    ``gate`` is the decision of the day (spec § 5.6): a slot with conditions counts only when its occurrence
+    started; a skipped (or still undecided) one is never replayed. The caller reads the undecided ones first.
+    """
     active_profiles = active_profiles or {}
     cache = cache if cache is not None else OccurrenceCache()
     owners = [p for p in programs if any(e["entity_id"] == entity_id for e in p["entities"])]
@@ -103,7 +106,7 @@ def expected_state(
     if not enabled:
         return Decision(reason="paused" if any(p.get("paused_until") for p in owners) else "off")
 
-    seg = resolve_entity(entity_id, programs, resolve, now, tz, sun, check_gate(conditions_ok),
+    seg = resolve_entity(entity_id, programs, resolve, now, tz, sun, gate,
                          active_profiles=active_profiles, cache=cache, holiday=holiday)
     by_id = {p["id"]: p for p in enabled}
     running = seg.program_id if seg.in_slot else None
@@ -118,28 +121,26 @@ def expected_state(
         pool.append((seg.start, _rank(by_id[seg.program_id]), -1,
                      Expected("slot", seg.program_id, seg.slot_id, seg.label, seg.action, seg.start)))
     for program in enabled:
-        if not conditions_ok(program.get("conditions", [])):
-            continue
         profile = active_profile(program, active_profiles)
         for occ, slot in occurrences_around(profile, now, tz, sun, days=(-2, -1, 0), program_id=program["id"],
                                             cache=cache, entity_id=entity_id, holiday=holiday):
             if not occ.runs or not applies(slot, entity_id):
                 continue
             if occ.end is not None and not is_start_stop(slot):
-                if occ.end <= now and (last_end is None or occ.end > last_end):
+                if occ.end <= now and gate(program, slot, occ) and (last_end is None or occ.end > last_end):
                     last_end = occ.end
                 continue
-            # a one-shot, or the two events of a start / stop slot (issue #93; only the start has conditions)
-            events = [(occ.start, slot.get("label"), True)]
+            if not gate(program, slot, occ):
+                continue  # skipped: neither its start nor its end is sent (spec § 5.6)
+            # a one-shot, or the two events of a start / stop slot (issue #93)
+            events = [(occ.start, slot.get("label"))]
             if occ.end is not None:
-                events.append((occ.end, slot["end_label"], False))
-            for moment, label_id, gated in events:
+                events.append((occ.end, slot["end_label"]))
+            for moment, label_id in events:
                 if moment > now:
                     continue
                 if now - moment >= ONE_SHOT_WINDOW:
                     old_one_shot = True
-                    continue
-                if gated and not conditions_ok(slot.get("conditions", [])):
                     continue
                 action = resolve(program, entity_id, label_id)
                 if action is None:

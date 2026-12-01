@@ -136,3 +136,8 @@ async def tick(hass: HomeAssistant, freezer, delta: timedelta) -> None:
 
 async def go_to(hass, freezer, moment: datetime) -> None:
     await tick(hass, freezer, moment.astimezone(dt_util.UTC) - dt_util.utcnow())
+
+
+def gate_of(check):
+    """A slot gate (resolver.SlotGate) that holds when ``check`` holds for the program's list and the slot's list."""
+    return lambda program, slot, _occ: check(program.get("conditions", [])) and check(slot.get("conditions", []))

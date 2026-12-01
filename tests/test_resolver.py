@@ -12,7 +12,6 @@ from custom_components.weekly_planner.modes import EMPTY_PROFILE, NO_PROFILE
 from custom_components.weekly_planner.resolver import (
     OccurrenceCache,
     active_profile,
-    check_gate,
     device_groups_around,
     next_transition,
     occurrences_around,
@@ -21,7 +20,7 @@ from custom_components.weekly_planner.resolver import (
 )
 from custom_components.weekly_planner.timeline import place_day
 
-from .helpers import AKL, WEDNESDAY, no_sun
+from .helpers import AKL, WEDNESDAY, gate_of, no_sun
 
 TZ = ZoneInfo("Europe/Brussels")
 E = "climate.office"
@@ -62,7 +61,7 @@ def local(h, m=0):  # Wednesday 2026-10-28
 
 
 def resolve(programs, h, m=0, **kw):
-    return resolve_entity(E, programs, resolve_label, local(h, m), TZ, no_sun, check_gate(kw.pop("cond", lambda c: True)), **kw)
+    return resolve_entity(E, programs, resolve_label, local(h, m), TZ, no_sun, gate_of(kw.pop("cond", lambda c: True)), **kw)
 
 
 def test_inside_and_outside_slot():
@@ -398,7 +397,7 @@ def test_next_transition_takes_the_earliest_of_equal_edges_from_several_programs
 
 def _run(prog, entity, moment, cond=lambda c: True, **kw):
     return resolve_entity(entity, [prog] if isinstance(prog, dict) else prog, resolve_label, moment, AKL, _no_sun,
-                          check_gate(cond), **kw)
+                          gate_of(cond), **kw)
 
 
 def test_running_slot_edges_are_start_inclusive_end_exclusive_in_the_zone():
