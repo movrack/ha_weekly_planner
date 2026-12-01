@@ -155,8 +155,8 @@ class Anticipation:
                     continue
                 for occ, slot in occurrences_around(profile, now, ctx.tz, ctx.sun, days=(-1, 0, 1),
                         program_id=program["id"], cache=ctx.occurrences, entity_id=eid, holiday=ctx.holiday):
-                    if not occ.runs or occ.start <= now:
-                        continue
+                    if not occ.runs or occ.start <= now or ctx.gates.skipped(program, slot, occ):
+                        continue  # a skipped occurrence has no anticipation, estimate or IHP call (spec § 5.6)
                     choice = settings(program, slot, self.config)
                     mode = choice["mode"]
                     if mode == "disabled" or (mode == "automatic" and not self.config.get("enabled", False)):
@@ -310,10 +310,11 @@ class Anticipation:
                 continue
             program = ctx.by_id[record["program_id"]]
             profile = active_profile(program, ctx.profiles)
-            found = next((s for _o, s in occurrences_around(profile, at, ctx.tz, ctx.sun,
+            found = next(((o, s) for o, s in occurrences_around(profile, at, ctx.tz, ctx.sun,
                 program_id=program["id"], cache=ctx.occurrences, entity_id=entity_id, holiday=ctx.holiday)
-                if s["id"] == record["slot_id"]), None)
-            if not found or not ctx.would_start(program, found, at):
+                if s["id"] == record["slot_id"] and o.start == at), None)
+            # The decision was read at the anticipated start (spec § 5.6): undecided (waiting) or skipped, no early start.
+            if not found or not ctx.gates.running(program, found[1], found[0]):
                 continue
             if normal.program_id and normal.program_id != program["id"]:
                 owner = ctx.by_id[normal.program_id]

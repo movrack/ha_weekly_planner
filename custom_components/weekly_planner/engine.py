@@ -258,16 +258,6 @@ class _Pass:
             and engine.descriptions is self.descriptions and engine.holiday_view() == self.holiday
         )
 
-    def would_start(self, program: dict, slot: dict, start: datetime) -> bool:
-        """Before its start (anticipation): the decision when there is one, else the lists read now.
-
-        Interim rule until the decision is read at the anticipated start (#62 T9).
-        """
-        outcome = self.gates.book.outcome(self.gates.key(program, slot, start))
-        if outcome is not None:
-            return outcome == "started"
-        return self.check(program.get("conditions", [])) and self.check(slot.get("conditions", []))
-
     def accepts(self, entity_id: str, action: dict) -> bool:
         """Same rule as :meth:`PlannerEngine.accepts`, on the descriptions of this pass."""
         if action.get("kind") != "service":
@@ -779,28 +769,37 @@ class PlannerEngine:
         last = self.store.parse(self.store.runtime.get("last_tick")) if events else None
         since = since or {}
         decided = 0
+        # The anticipated start of an occurrence: the earliest effective start of its devices (spec § 5.6); a start
+        # anticipated the day before also needs tomorrow's occurrences.
+        anticipated: dict[tuple[str, str, datetime], datetime] = {}
+        for record in self.anticipation.records:
+            at, start = dt_util.parse_datetime(record["at"]), dt_util.parse_datetime(record["start"])
+            if at and start:
+                k = (record["program_id"], record["slot_id"], at)
+                anticipated[k] = min(start, anticipated.get(k, start))
+        days = (-1, 0, 1) if anticipated else (-1, 0)
         for program in ctx.programs:
             pid = program["id"]
             if not program.get("enabled", True) or pid in held or next(condition_lists(program), None) is None:
                 continue
             after = min(since.get(pid, last), last) if last is not None and pid not in excluded else None
             profile = active_profile(program, ctx.profiles)
-            for timeline in device_groups_around(program, profile, now, ctx.tz, ctx.sun, (-1, 0),
+            for timeline in device_groups_around(program, profile, now, ctx.tz, ctx.sun, days,
                                                  cache=ctx.occurrences, holiday=ctx.holiday):
                 for occ, slot in timeline:
                     if not occ.runs or not has_conditions(program, slot):
                         continue
+                    start = min(anticipated.get((pid, slot["id"], occ.start), occ.start), occ.start)
                     if occ.end is None or is_start_stop(slot):
-                        due = after is not None and after < occ.start <= now
+                        due = after is not None and after < start <= now
                     else:
-                        due = occ.start <= now < occ.end
+                        due = start <= now < occ.end
                     k = ctx.gates.key(program, slot, occ.start)
                     if not due or book.outcome(k) is not None:
                         continue
                     if (until := self._condition_wait_until(program, slot, now)) is not None:
                         waits.append(until)  # undecided meanwhile: not started, not skipped
                         continue
-                    # Hook for the anticipated start (#62 T9): the earliest effective start of the devices reads.
                     started, why = self._read_conditions(program, slot)
                     if started is None:
                         continue  # a list not compiled yet: read at the next pass

@@ -9,6 +9,10 @@ from custom_components.weekly_planner.validation import ANTICIPATION, ANTICIPATI
 
 from .helpers import CLIMATE, Recorder, go_to, local, program, setup, slot
 
+HOME = 'input_boolean.home'
+AT_HOME = {'condition': 'state', 'entity_id': HOME, 'state': 'on'}
+HALL = 'climate.hall'
+
 
 @pytest.mark.parametrize('minutes',[0,45,120])
 async def test_fixed_lead_applies_requested_setting_early(hass,hass_storage,freezer,minutes):
@@ -101,7 +105,7 @@ async def test_ihp_postponement_restores_normal_setting_then_restarts(hass,hass_
 
 
 async def test_a_condition_change_during_the_anticipation_window_sends_nothing(hass,hass_storage,freezer):
-    """A condition entity change never runs a full pass (spec § 5.6); the read at the anticipated start is #62 T9."""
+    """The condition is read once at the anticipated start (spec § 5.6); a later change sends nothing."""
     rec=Recorder(hass)
     hass.states.async_set('input_boolean.home','off')
     condition={'condition':'state','entity_id':'input_boolean.home','state':'on'}
@@ -324,3 +328,106 @@ async def test_fixed_anticipation_never_adds_a_second_actor_when_ihp_drives_the_
     rec.calls.clear()
     await go_to(hass, freezer, local(26, 8) - timedelta(minutes=45))
     assert not engine.anticipation.records and not [c for c in rec.calls if c[0] == 'climate.set_temperature']
+
+
+def decision(engine, day: str, slot_id: str = 's') -> str | None:
+    found = engine.store.runtime.get('condition_decisions', {}).get(day, {}).get('office', {}).get(slot_id)
+    return found['outcome'] if found else None
+
+
+def conditional_program(start='08:00', end='12:00', minutes=45):
+    p = program(slots=[slot('s', start, end, conditions=[AT_HOME])])
+    p['anticipation'] = {'mode': 'fixed', 'minutes': minutes}
+    return p
+
+
+@pytest.mark.parametrize(('home', 'expected', 'calls'), [('on', 'started', {21}), ('off', 'skipped', set())])
+async def test_the_condition_of_an_anticipated_slot_is_read_at_the_anticipated_start(
+        hass, hass_storage, freezer, home, expected, calls):
+    rec = Recorder(hass)
+    hass.states.async_set(HOME, 'off')
+    engine = await setup(hass, hass_storage, freezer, [conditional_program()], local(26, 7))
+    rec.calls.clear()
+    await go_to(hass, freezer, local(26, 7, 10))
+    hass.states.async_set(HOME, home)  # true only between the anticipated start and the nominal start for 'on'
+    await hass.async_block_till_done()
+    assert decision(engine, '2026-10-26') is None  # not read before the anticipated start (07:15)
+    await go_to(hass, freezer, local(26, 7, 15))
+    assert decision(engine, '2026-10-26') == expected
+    hass.states.async_set(HOME, 'off' if home == 'on' else 'on')
+    await go_to(hass, freezer, local(26, 8))
+    assert {d['temperature'] for n, d in rec.calls if n == 'climate.set_temperature'} == calls
+    assert decision(engine, '2026-10-26') == expected  # the nominal start does not read again
+
+
+async def test_the_earliest_device_reads_for_every_device(hass, hass_storage, freezer, monkeypatch):
+    rec = Recorder(hass)
+    hass.states.async_set(HALL, 'heat', {'temperature': 10})
+    hass.states.async_set(HOME, 'on')
+    p = program(slots=[slot('s', '08:00', '12:00', conditions=[AT_HOME])],
+                entities=[{'entity_id': e, 'default_label': 't15', 'label_overrides': {}} for e in (CLIMATE, HALL)])
+    p['anticipation'] = {'mode': 'automatic'}
+    engine = await setup(hass, hass_storage, freezer, [p], local(26, 6),
+                         config={'anticipation': {'enabled': True, 'max_lead_minutes': 60}})
+    monkeypatch.setattr(engine.anticipation, 'devices', lambda: [
+        {'entity_id': 'sensor.ihp_office', 'thermostat': CLIMATE, 'enabled': True},
+        {'entity_id': 'sensor.ihp_hall', 'thermostat': HALL, 'enabled': True}])
+    lead = {'sensor.ihp_office': 45, 'sensor.ihp_hall': 20}
+
+    async def calculate(call):
+        minutes = lead[call.data['entity_id']]
+        return {'anticipated_start_time': (call.data['target_time'] - timedelta(minutes=minutes)).isoformat(),
+                'confidence_level': 0.9}
+    hass.services.async_register('intelligent_heating_pilot', 'calculate_anticipated_start_time', calculate,
+                                 supports_response=SupportsResponse.ONLY)
+    await engine.async_recompute('modification')
+    rec.calls.clear()
+    await go_to(hass, freezer, local(26, 7, 15))  # the office starts first and reads for both devices
+    assert decision(engine, '2026-10-26') == 'started'
+    warm = lambda: [d for n, d in rec.calls if n == 'climate.set_temperature' and d['temperature'] == 21]
+    assert len(warm()) == 1  # the office only
+    hass.states.async_set(HOME, 'off')
+    await go_to(hass, freezer, local(26, 7, 40))
+    assert len(warm()) == 2  # the hall starts at 07:40 on the office decision, not on the condition now
+
+
+async def test_a_skipped_slot_cancels_its_anticipation_its_estimates_and_its_ihp_calls(
+        hass, hass_storage, freezer, monkeypatch):
+    rec = Recorder(hass)
+    hass.states.async_set(HOME, 'off')
+    p = program(slots=[slot('s', '08:00', '12:00', conditions=[AT_HOME])])
+    p['anticipation'] = {'mode': 'automatic'}
+    engine = await setup(hass, hass_storage, freezer, [p], local(26, 6),
+                         config={'anticipation': {'enabled': True, 'max_lead_minutes': 60}})
+    monkeypatch.setattr(engine.anticipation, 'devices',
+                        lambda: [{'entity_id': 'sensor.ihp', 'thermostat': CLIMATE, 'enabled': True}])
+    requests = []
+
+    async def calculate(call):
+        requests.append(dict(call.data))
+        return {'anticipated_start_time': (call.data['target_time'] - timedelta(minutes=45)).isoformat(),
+                'confidence_level': 0.9}
+    hass.services.async_register('intelligent_heating_pilot', 'calculate_anticipated_start_time', calculate,
+                                 supports_response=SupportsResponse.ONLY)
+    await engine.async_recompute('modification')
+    assert requests  # the estimate asked before the decision
+    rec.calls.clear()
+    await go_to(hass, freezer, local(26, 7, 15))
+    assert decision(engine, '2026-10-26') == 'skipped'
+    asked = len(requests)
+    await go_to(hass, freezer, local(26, 7, 50))
+    assert (rec.calls, engine.anticipation.records, engine.anticipation.projections) == ([], [], [])
+    assert len(requests) == asked
+
+
+async def test_a_start_anticipated_the_day_before_is_keyed_on_the_date_of_the_slot(hass, hass_storage, freezer):
+    rec = Recorder(hass)
+    hass.states.async_set(HOME, 'off')
+    engine = await setup(hass, hass_storage, freezer,
+                         [conditional_program('00:30', '02:00')], local(25, 23, 0))
+    rec.calls.clear()
+    await go_to(hass, freezer, local(25, 23, 45))  # Sunday evening, 00:30 Monday less 45 minutes
+    assert decision(engine, '2026-10-26') == 'skipped'
+    assert decision(engine, '2026-10-25') is None
+    await go_to(hass, freezer, local(26, 1))
+    assert [d for n, d in rec.calls if n == 'climate.set_temperature' and d['temperature'] == 21] == []
