@@ -230,3 +230,36 @@ describe("planner: subscription, names and helpers", () => {
     await expect(ensureHaSelector()).resolves.toBe(false);
   });
 });
+
+describe("ensureHaConditionEditor", () => {
+  const load = async () => { vi.resetModules(); return (await import("../planner")).ensureHaConditionEditor; };
+  const selector = (defined: boolean) => vi.stubGlobal("customElements", { get: () => (defined ? {} : undefined), whenDefined: () => Promise.resolve() });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("loads the config translations once the selector is defined, and remembers the answer", async () => {
+    selector(true);
+    const ensure = await load();
+    const loadFragmentTranslation = vi.fn(async () => {});
+    expect(await ensure({ loadFragmentTranslation })).toBe(true);
+    expect(await ensure({ loadFragmentTranslation })).toBe(true);
+    expect(loadFragmentTranslation).toHaveBeenCalledTimes(1);
+    expect(loadFragmentTranslation).toHaveBeenCalledWith("config");
+  });
+  it("is still usable when Home Assistant has no translation loader or it fails", async () => {
+    selector(true);
+    const ensure = await load();
+    expect(await ensure({})).toBe(true);
+    const again = await load();
+    expect(await again({ loadFragmentTranslation: async () => { throw new Error("offline"); } })).toBe(true);
+  });
+  it("is not available when the selector never gets defined, and tries again next time", async () => {
+    selector(false);
+    vi.stubGlobal("window", {});
+    const ensure = await load();
+    const loadFragmentTranslation = vi.fn(async () => {});
+    expect(await ensure({ loadFragmentTranslation })).toBe(false);
+    expect(loadFragmentTranslation).not.toHaveBeenCalled();
+    selector(true);
+    expect(await ensure({ loadFragmentTranslation })).toBe(true);
+  });
+});

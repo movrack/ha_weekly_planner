@@ -128,10 +128,9 @@ describe("program editor: general and entities tabs", () => {
     expect(flat(e._renderGeneral())).not.toContain("f-prio");  // the order is set by drag and drop, never typed
     by("change", "checkbox").fn({ target: { checked: false } });
     expect(e._p.reapply).toBe(false);
-    find(e._renderGeneral(), "wp-change", "wp-conditions-editor").fn({ stopPropagation() {}, detail: [{ entity_id: "", op: "eq", value: "on" }] });
+    find(e._renderGeneral(), "conditions-change", "wp-conditions-field").fn({ stopPropagation() {}, detail: [{ condition: "state", entity_id: "light.a", state: "on" }] });
     expect(e._p.conditions).toHaveLength(1);
     expect(e._p.name).toBe("New name"); expect(e._p.area).toBeNull();
-    expect(e._problem()).toMatchObject({ field: "form" }); // the incomplete condition
     e._p.conditions = [];
   });
   it("picks the program room among the Home Assistant rooms and the rooms in use, or adds a new one", () => {

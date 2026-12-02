@@ -1,6 +1,8 @@
 // Data shapes exchanged with the integration (see docs/SPEC.md § 8).
 
 export interface HomeAssistant {
+  /** Loads a frontend translation fragment ("config": the labels of the condition editor). */
+  loadFragmentTranslation?: (fragment: string) => Promise<unknown>;
   states: Record<string, HassEntity>;
   language: string;
   locale?: { language: string; time_format?: string };
@@ -133,18 +135,11 @@ export interface ConditionLightsPayload {
   programs: Record<string, { slots: Record<string, ConditionLight> }>;
 }
 
-export interface Condition {
-  entity_id: string;
-  attribute?: string | null;
-  op?: "eq" | "ne" | "lt" | "gt";
-  value: string | number | boolean;
-}
-
 export interface Slot {
   id: string;
   start: TimeSpec;
   end?: TimeSpec | null;
-  conditions?: Condition[];
+  conditions?: HaCondition[];
   color?: string | null;
   /** Id of the label this slot applies. */
   label: string;
@@ -203,7 +198,7 @@ export interface Program {
   enabled: boolean;
   paused_until?: string;
   reapply: boolean;
-  conditions: Condition[];
+  conditions: HaCondition[];
   /** Heating anticipation of the program (absent: the global switch decides). */
   anticipation?: Anticipation;
   entities: ProgramEntity[];

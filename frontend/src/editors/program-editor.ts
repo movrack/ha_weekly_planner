@@ -14,6 +14,8 @@ import { appliedAction, labelOf } from "../labels";
 import { applies } from "../slots";
 import { keyed } from "lit/directives/keyed.js";
 import "../components/dialog";
+import "../components/conditions-field";
+import { conditionError } from "../conditions";
 import "../components/priority-list";
 import "../components/publish-section";
 import "../components/anticipation-section";
@@ -24,7 +26,7 @@ import { displayName, scrollHintCss, trackScrollHints } from "../components/gest
 import { errorText, ordinal, slotDeviceError, t } from "../i18n";
 import { ensureHaSelector, newId } from "../planner";
 import { loadServiceNames, serviceDomains, serviceDescription, serviceLabel, servicesFor } from "../services";
-import type { Condition, HomeAssistant, PlannerData, Program, ProgramEntity, Slot } from "../types";
+import type { HaCondition, HomeAssistant, PlannerData, Program, ProgramEntity, Slot } from "../types";
 import "./shared";
 import { editorStyles, langOf } from "./shared";
 import { callout, collapse } from "../styles";
@@ -62,6 +64,8 @@ export class WpProgramEditor extends LitElement {
   @state() private _isNew = true;
   @state() private _tab: Tab = "general";
   @state() private _error = "";
+  /** What the server refused in the program's conditions (shown under that field, not above the buttons). */
+  @state() private _conditionsError = "";
   /** Field errors sit beside the field they are about; `_error` is the global one, above the action buttons. */
   @state() private _nameError = "";
   @state() private _entitiesError = "";
@@ -307,7 +311,6 @@ export class WpProgramEditor extends LitElement {
 
   private _validateRest(): string {
     const p = this._p;
-    if (p.conditions.some((c) => !c.entity_id)) return this._tr("err_incomplete");
     const names = p.profiles.map((x) => x.name.trim());
     if (new Set(names).size !== names.length) return this._tr("err_profile_name");
     return "";
@@ -366,7 +369,7 @@ export class WpProgramEditor extends LitElement {
       if (problem.field !== "form") this._showField(problem.field);
       return;
     }
-    this._error = "";
+    this._error = ""; this._conditionsError = "";
     this._saving = true;
     try {
       const draft = this._payload();
@@ -407,7 +410,9 @@ export class WpProgramEditor extends LitElement {
       }
       if (!this.embedded) this._close();
     } catch (err) {
-      this._error = this._errorText(err);
+      const refused = conditionError(err);
+      this._conditionsError = refused;
+      this._error = refused ? "" : this._errorText(err);
     } finally {
       this._saving = false;
     }
@@ -514,8 +519,9 @@ export class WpProgramEditor extends LitElement {
         .value=${p.anticipation} @anticipation-change=${(e: CustomEvent<Program["anticipation"] | null>) => { e.stopPropagation(); this._patch({ anticipation: e.detail ?? undefined }); }}></wp-anticipation-choice>` : nothing}
       <h3>${this._tr("pe_conditions")}</h3>
       <p class="hint">${this._tr("pe_conditions_hint")}</p>
-      <wp-conditions-editor .hass=${this.hass} .conditions=${p.conditions as Condition[]}
-        @wp-change=${(e: CustomEvent) => { e.stopPropagation(); this._patch({ conditions: e.detail }); }}></wp-conditions-editor>
+      <wp-conditions-field uid="cf-program" .hass=${this.hass} .conditions=${p.conditions} .error=${this._conditionsError}
+        ?can-edit=${this.data.can_edit_conditions !== false} ?disabled=${!this._canEdit()} .reason=${this._canEdit() ? "" : this._tr("ant_need_manager")}
+        @conditions-change=${(e: CustomEvent<HaCondition[]>) => { e.stopPropagation(); this._conditionsError = ""; this._patch({ conditions: e.detail }); }}></wp-conditions-field>
     `;
   }
 

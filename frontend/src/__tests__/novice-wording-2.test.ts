@@ -29,7 +29,6 @@ describe("novice review 2: plain wording", () => {
     expect(t("en", "pe_shared_save_hint")).not.toContain("Cancelling");
     expect(strings("en")).not.toHaveProperty("pe_create_save_hint");
     for (const lang of ["en", "fr"]) expect(t(lang, "pe_area_hint").length).toBeLessThan(70);
-    expect(t("en", "cond_remove")).toBe("Delete this condition");
   });
 
   it("the program switch says it once; the active mode is not tagged '(Active)'", () => {
