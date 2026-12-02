@@ -264,6 +264,8 @@ ignored by Git; it holds notes and the inter-AI channel shared by all AI tools (
 - `scripts/bench.py` prints best/median per scenario (not run in CI).
 
 ## Deploying to a real instance
+- **Maintainer rule: "deploy" always means merging everything first.** Before a deployment, merge every pending work
+  branch into the branch being deployed, and report any branch or uncommitted work that was left out, with the reason.
 - Deployment tooling belongs to each maintainer and is not part of this repository. A deployment does not need
   a commit: the tested working tree is what gets deployed.
 - Card-only change: call the `weekly_planner.reload` service. Python change: back up Home Assistant, then
