@@ -60,3 +60,13 @@ export function subscribeConditionLights(
     pending.then((unsub) => unsub()).catch(() => undefined);
   };
 }
+
+/**
+ * The message of a save the server refused because of a condition (too many, too deep, trigger, written wrongly,
+ * administrators only), or "" for any other error. The server's text is already in the user's language and every
+ * one of those texts says "condition".
+ */
+export function conditionError(err: unknown): string {
+  const message = (err as { message?: unknown } | null)?.message;
+  return typeof message === "string" && /condition/i.test(message) ? message : "";
+}

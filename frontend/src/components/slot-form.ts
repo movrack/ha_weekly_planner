@@ -4,6 +4,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import "./label-picker";
 import "./anticipation-section";
+import "./conditions-field";
 import { earlyPredictions, hasThermostat, predictionLines, slotPredictions } from "../anticipation";
 import { ALL_DAYS, WEEKDAYS, WEEKEND, shiftSpec, specText } from "../actions";
 import type { SlotGroup } from "../actions";
@@ -14,7 +15,7 @@ import { friendlyName } from "../planner";
 import { compatibleDevices, labelOf } from "../labels";
 import { DAY, clockToMinutes, currentTimeFormat, fmtClock, fmtDayEnd, localDateIso, localMinutes, minutesToClock } from "../time";
 import { editorStyles, foldSection, langOf } from "../editors/shared";
-import type { HomeAssistant, PlannerData, Program, Slot, TimeSpec } from "../types";
+import type { HaCondition, HomeAssistant, PlannerData, Program, Slot, TimeSpec } from "../types";
 
 type Which = "start" | "end";
 const SUNS = ["sunrise", "sunset"] as const;
@@ -102,6 +103,8 @@ export class WpSlotForm extends LitElement {
   @property({ type: Boolean }) disabled = false;
   /** Why the form is read-only ("Reserved for managers"), shown beside the anticipation controls. */
   @property() reason = "";
+  /** What the server refused in the conditions of this schedule (shown under the conditions field). */
+  @property() conditionsError = "";
   /** Device the slot is edited from (always kept in the slot's devices). */
   @property({ attribute: false }) device = "";
   /** Show "Also for: …" (the other devices of the program); off while editing for this device only (D1). */
@@ -407,6 +410,13 @@ export class WpSlotForm extends LitElement {
           .value=${slot.end_label || null} ?disabled=${this.disabled}
           @label-change=${(e: CustomEvent<string | null>) => { e.stopPropagation(); this._set({ end_label: e.detail ?? "" }); }}></wp-label-picker>
       </section>` : nothing}
+      <section>
+        <h4>${t(lang, "cf_slot_title")}</h4>
+        <p class="hint">${t(lang, "cf_slot_hint")}</p>
+        <wp-conditions-field uid="cf-slot" .hass=${this.hass} .conditions=${slot.conditions ?? []} .error=${this.conditionsError}
+          ?can-edit=${this.data?.can_edit_conditions !== false} ?disabled=${this.disabled} .reason=${this.reason}
+          @conditions-change=${(e: CustomEvent<HaCondition[]>) => { e.stopPropagation(); this._set({ conditions: e.detail }); }}></wp-conditions-field>
+      </section>
       ${this._anticipation(slot)}
       ${this._alsoFor()}`;
   }

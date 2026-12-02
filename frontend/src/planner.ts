@@ -161,3 +161,22 @@ export async function ensureHaSelector(): Promise<boolean> {
   }
   return Boolean(customElements.get("ha-selector"));
 }
+
+let editorReady: Promise<boolean> | undefined;
+
+/**
+ * Home Assistant's own condition editor (`ha-selector` with `{ condition: {} }`) is usable: the selector element is
+ * defined and the "config" fragment translations (its labels) are loaded. Memoised once it succeeds; a failure is retried.
+ */
+export function ensureHaConditionEditor(hass: Pick<HomeAssistant, "loadFragmentTranslation">): Promise<boolean> {
+  if (editorReady) return editorReady;
+  const pending = (async () => {
+    if (!(await ensureHaSelector())) return false;
+    try { await hass.loadFragmentTranslation?.("config"); } catch { /* labels fall back to Home Assistant's keys */ }
+    return Boolean(customElements.get("ha-selector"));
+  })();
+  editorReady = pending;
+  const forget = () => { if (editorReady === pending) editorReady = undefined; };
+  pending.then((ok) => { if (!ok) forget(); }, forget);
+  return pending;
+}

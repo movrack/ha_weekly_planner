@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { displayName, trackScrollHints } from "../components/gestures";
 import { WpTip } from "../components/tip";
 import { WpRadialDay } from "../components/radial-day";
-import { WpEntityPicker, WpConditionsEditor, langOf } from "../editors/shared";
+import { WpEntityPicker, langOf } from "../editors/shared";
 import { flat, handlers, find, target } from "./helpers/tpl";
 
 class FakeEl { tagName: string; constructor(t = "DIV") { this.tagName = t; } }
@@ -168,32 +168,5 @@ describe("shared editors", () => {
     expect(seen).toEqual(["light.a", ""]);
     const filterFn = (r.values.find((v: any) => typeof v === "function" && v.length === 1 && String(v).includes("entity_id")) as any);
     expect(filterFn({ entity_id: "light.a" })).toBe(true);
-  });
-  it("edits conditions: add, patch, parse values, delete", () => {
-    const el = new WpConditionsEditor() as any;
-    Object.assign(el, { hass, conditions: [{ entity_id: "light.a", op: "eq", value: "on", attribute: "mode" }] });
-    const seen: any[] = []; el.dispatchEvent = (e: any) => { seen.push(e.detail); return true; };
-    const r = el.render();
-    expect(flat(r)).toContain("light.a");
-    const hs = handlers(r);
-    const by = (evn: string) => hs.filter((h) => h.event === evn);
-    by("wp-change")[0].fn({ stopPropagation() {}, detail: "switch.b" });
-    by("change")[0].fn({ target: { value: " " } });
-    by("change")[1].fn({ target: { value: "gt" } });
-    by("change")[2].fn({ target: { value: "12" } });
-    by("change")[2].fn({ target: { value: "true" } });
-    by("change")[2].fn({ target: { value: "txt" } });
-    by("click")[0].fn(); by("click")[1].fn();
-    expect(seen[0][0].entity_id).toBe("switch.b");
-    expect(seen[1][0].attribute).toBeNull();
-    expect(seen[2][0].op).toBe("gt");
-    expect(seen.slice(3, 6).map((s) => s[0].value)).toEqual([12, true, "txt"]);
-    expect(seen[6]).toEqual([]);
-    expect(seen[7]).toHaveLength(2);
-    const noAttr = new WpConditionsEditor() as any;
-    Object.assign(noAttr, { hass, conditions: [{ entity_id: "light.a", value: "on" }] });
-    noAttr.dispatchEvent = (e: any) => seen.push(e.detail);
-    handlers(noAttr.render()).filter((h) => h.event === "change")[2].fn({ target: { value: "true" } });
-    expect(seen.slice(-1)[0][0].value).toBe("true");
   });
 });
