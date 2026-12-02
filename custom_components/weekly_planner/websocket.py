@@ -13,6 +13,7 @@ from homeassistant.helpers.service import async_get_all_descriptions
 from homeassistant.util import dt as dt_util
 
 from .checks import program_warnings
+from .condition_lights import LightSubscription
 from .const import (
     CONF_ADMIN_ONLY,
     CONF_HOLIDAY_ENTITY,
@@ -89,7 +90,7 @@ def async_register(hass: HomeAssistant) -> None:
     for handler in (ws_get, ws_subscribe, ws_program_save, ws_program_priorities, ws_program_delete, ws_label_save,
                     ws_label_delete, ws_preview, ws_journal, ws_set_enabled, ws_pause, ws_set_mode,
                     ws_resolve_mode, ws_undo_mode_rename, ws_mode_follow, ws_dismiss_mode_rename, ws_holiday,
-                    ws_published_schedules_save, ws_anticipation):
+                    ws_published_schedules_save, ws_anticipation, ws_conditions_subscribe):
         websocket_api.async_register_command(hass, handler)
 
 
@@ -803,3 +804,17 @@ async def ws_anticipation(hass, connection, msg) -> None:
     engine.store.save_config()
     await engine.async_config_changed(reapply=False)
     connection.send_result(msg["id"], engine.anticipation.view())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/conditions/subscribe"})
+@websocket_api.async_response
+async def ws_conditions_subscribe(hass, connection, msg) -> None:
+    """The light of conditional slots (spec § 5.6): pushes ``{date, programs}`` at each change, read only."""
+    engine = _engine(hass)
+    if engine is None:
+        connection.send_error(msg["id"], "not_loaded", "Weekly Planner is not loaded")
+        return
+    sub = LightSubscription(hass, engine, lambda data: connection.send_message(websocket_api.event_message(msg["id"], data)))
+    connection.subscriptions[msg["id"]] = sub.close
+    connection.send_result(msg["id"])
+    await sub.async_start()

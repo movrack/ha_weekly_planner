@@ -25,8 +25,14 @@ from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from custom_components.weekly_planner import (
+    condition_lights,
+    publisher,
+    timeline,
+    validation,
+    websocket,
+)
 from custom_components.weekly_planner import engine as engine_module
-from custom_components.weekly_planner import publisher, timeline, validation, websocket
 from custom_components.weekly_planner.const import DOMAIN
 from custom_components.weekly_planner.resolver import occurrences_around
 from custom_components.weekly_planner.validation import check_program
@@ -379,6 +385,43 @@ async def test_condition_burst_recompute_does_not_block_loop(big):
           f"margin x{margin:g}")
     assert longest <= BUDGET_CALLBACK_S * margin
     assert gap <= BUDGET_CALLBACK_S * margin
+
+
+async def test_a_condition_burst_refreshes_only_the_lights_within_budget(big, monkeypatch):
+    """20 conditioned programs change at once: the lights of the card are refreshed once (the first change), the
+    rest is coalesced; each refresh holds the loop under the budget; nothing is published or recomputed."""
+    holds: list[float] = []
+    original = condition_lights.compute
+
+    def timed(*args):
+        start = time.perf_counter()
+        try:
+            return original(*args)
+        finally:
+            holds.append(time.perf_counter() - start)
+
+    monkeypatch.setattr(condition_lights, "compute", timed)
+    plan_changes: list[int] = []
+    big.on_plan_change = lambda: plan_changes.append(1)
+    recomputes = Counter(monkeypatch, type(big), "async_recompute")
+    pushes: list[dict] = []
+    sub = condition_lights.LightSubscription(big.hass, big, pushes.append)
+    try:
+        await sub.async_start()
+        assert len(pushes[0]["programs"]) == CONDITIONED
+        holds.clear()
+        for value in ("on", "off", "on"):
+            for index in range(CONDITIONED):
+                big.hass.states.async_set(f"binary_sensor.late{index}", value)
+            await big.hass.async_block_till_done()
+    finally:
+        sub.close()
+    margin = coverage_margin()
+    print(f"[perf] condition burst, {len(holds)} light refresh(es), longest {max(holds, default=0) * 1000:.2f} ms, "
+          f"margin x{margin:g}")
+    assert len(holds) <= 1  # 60 changes: one refresh now, the rest waits for the end of the second (and is dropped)
+    assert max(holds, default=0) <= BUDGET_CALLBACK_S * margin
+    assert plan_changes == [] and recomputes.count == 0
 
 
 # ------------------------------------------------------------------ (g) per-device schedules (#34)

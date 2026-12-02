@@ -836,6 +836,14 @@ class PlannerEngine:
         self._wait_timer = None
         self._on_condition_change()
 
+    def condition_pass(self) -> _Pass:
+        """A view of the inputs for the readers outside the engine (the lights of the card, #62)."""
+        return _Pass(self)
+
+    def read_conditions(self, program: dict, slot: dict) -> tuple[bool | None, dict | None]:
+        """``_read_conditions`` for the readers outside the engine: reads, records nothing."""
+        return self._read_conditions(program, slot)
+
     def _read_conditions(self, program: dict, slot: dict) -> tuple[bool | None, dict | None]:
         """The program's list then the slot's (both must hold): (True, None), (False, reason of the first false
         or invalid condition, with ``list`` = ``program`` or ``slot``), or (None, None) when a list is not compiled."""
