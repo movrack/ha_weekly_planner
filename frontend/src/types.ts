@@ -237,6 +237,7 @@ export interface PlannerData {
   read_only: boolean;
   can_edit: boolean;
   is_admin?: boolean;
+  can_edit_conditions?: boolean;
   /** Version (hash) of the card bundle the integration serves now. */
   card_version?: string | null;
   /** Defaults for a new program (absent on older integrations). */

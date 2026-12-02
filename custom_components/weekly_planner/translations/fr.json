@@ -243,6 +243,9 @@
     "trigger_condition": {
       "message": "La condition de déclencheur n'est pas utilisable ici"
     },
+    "conditions_admin_only": {
+      "message": "Seul un administrateur peut ajouter ou modifier des conditions"
+    },
     "invalid_condition": {
       "message": "Une condition est mal écrite"
     },

@@ -28,6 +28,7 @@ from homeassistant.core import HomeAssistant
 
 from .actions import resolve_action
 from .modes import profile_slots
+from .validation import condition_lists
 
 _SERVICE_HELPERS = "homeassistant.helpers.service"
 
@@ -111,3 +112,14 @@ def label_allowed(hass: HomeAssistant, user: Any, label: dict, programs: list[di
 def publication_allowed(user: Any, entity_id: str) -> bool:
     """Publication changes require control of the device, even without a configured action."""
     return user.is_admin or user.permissions.check_entity(entity_id, POLICY_CONTROL)
+
+
+def conditions_changed(existing: dict | None, program: dict) -> bool:
+    """Does ``program`` carry a condition list that the stored program does not already hold (Q8)?
+
+    Conditions are administrator-only: a non-administrator may cut, copy, move or delete a schedule that
+    carries conditions, because each list it saves is one already stored (compared by content, in any place
+    of the stored program). A new or edited list is a change.
+    """
+    stored = [lst for _, lst in condition_lists(existing)] if existing else []
+    return any(lst not in stored for _, lst in condition_lists(program))

@@ -22,11 +22,11 @@ from .const import (
 )
 from .engine import MAX_PAUSE_DAYS, PlannerEngine
 from .frontend import CARD_VERSION_KEY
-from .messages import async_reason, condition_error
+from .messages import async_reason, condition_error, validation_error
 from .modes import apply_default_mode, profile_slots
 from .priorities import apply_order, devices, settle_saved, write_ranks
 from .resolver import NO_HOLIDAY, Holiday, OccurrenceCache, active_profile, occurrences_around
-from .rights import label_allowed, program_allowed, publication_allowed
+from .rights import conditions_changed, label_allowed, program_allowed, publication_allowed
 from .slots import normalise_slot_entities, remove_device_from_slots
 from .store import new_id
 from .timeline import resolve
@@ -166,6 +166,7 @@ async def ws_get(hass, connection, msg) -> None:
     data = _snapshot(engine)
     data["can_edit"] = _may_edit(hass, connection)
     data["is_admin"] = connection.user.is_admin
+    data["can_edit_conditions"] = connection.user.is_admin
     connection.send_result(msg["id"], data)
 
 
@@ -181,6 +182,7 @@ def ws_subscribe(hass, connection, msg) -> None:
     def forward() -> None:
         data = _snapshot(engine)
         data["can_edit"] = _may_edit(hass, connection)
+        data["can_edit_conditions"] = connection.user.is_admin
         connection.send_message(websocket_api.event_message(msg["id"], data))
 
     connection.subscriptions[msg["id"]] = engine.add_listener(forward)
@@ -284,6 +286,10 @@ async def ws_program_save(hass, connection, msg) -> None:
         return
     if not program_allowed(hass, connection.user, program, engine.labels):
         connection.send_error(msg["id"], "unauthorized", RIGHTS_ERROR)
+        return
+    if not connection.user.is_admin and conditions_changed(existing, program):  # Q8: conditions are admin-only
+        connection.send_error(msg["id"], "unauthorized",
+                              await async_reason(hass, validation_error("conditions_admin_only")))
         return
     # Metadata loading may suspend while another editor saves or deletes this program.
     # Re-read and compare immediately before mutation, without another await.
