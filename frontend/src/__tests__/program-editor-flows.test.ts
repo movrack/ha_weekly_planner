@@ -495,14 +495,25 @@ describe("program editor: an element never disappears", () => {
     expect(out).toContain("Nothing to redo.");
     e._undoDraft();
     expect(shown(e)).toContain("Nothing to undo.");
-    expect(t("fr", "pe_nothing_both")).toBe("Rien à défaire ni à rétablir.");
+    expect(t("fr", "pe_nothing_both")).toBe("Rien à annuler ni à rétablir.");
     expect(t("fr", "pe_save_first")).toBe("Enregistrez d’abord le programme.");
-    expect(t("fr", "pe_no_changes")).toBe("Aucune modification à abandonner.");
+    expect(t("fr", "pe_no_changes")).toBe("Aucun changement à abandonner.");
   });
   it("in read only, Save and Delete point to the read-only notice", () => {
     const { e } = make(prog(), { embedded: true }); e.data.read_only = true;
     const out = shown(e);
     expect(out).toContain('id="why-readonly"');
     expect(out.match(/aria-describedby=why-readonly/g)!.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("program editor: one wording per action (#128)", () => {
+  it("undo, redo, discard and close each have their own words", () => {
+    expect(t("fr", "pe_undo")).toBe("Annuler");
+    expect(t("fr", "pe_redo")).toBe("Rétablir");
+    expect(t("fr", "pe_discard")).toBe("Abandonner les changements");
+    expect(t("fr", "pe_close_nosave")).toBe("Fermer sans enregistrer");
+    expect(t("en", "pe_discard")).toBe("Discard changes");
+    expect(t("en", "pe_close_nosave")).toBe("Close without saving");
   });
 });

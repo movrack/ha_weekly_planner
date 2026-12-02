@@ -186,8 +186,8 @@ vos appareils : un programme n’a que la pièce que vous lui donnez. Le filtre 
 
 **Attention aux deux enregistrements.** L’éditeur de la carte (Home Assistant) ne change que ce que cette carte
 montre. **Enregistrer** dans le panneau change le programme, sur toutes les cartes qui le montrent ; **Annuler** dans
-l’éditeur de la carte ne revient donc pas sur un programme déjà enregistré. Avant d’enregistrer, **Annuler la
-modification** et **Refaire** parcourent le brouillon ; ils ne reviennent pas sur un enregistrement déjà envoyé.
+l’éditeur de la carte ne revient donc pas sur un programme déjà enregistré. Avant d’enregistrer, **Annuler** et
+**Rétablir** parcourent le brouillon ; ils ne reviennent pas sur un enregistrement déjà envoyé.
 
 ## Renvoyer, vérifier, réessayer
 
