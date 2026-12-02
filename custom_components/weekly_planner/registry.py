@@ -107,6 +107,8 @@ def async_track_registry(hass: HomeAssistant, engine) -> callback:
                 hass.async_create_task(engine.async_config_changed())
         elif data["action"] in ("remove", "create"):
             async_check_missing(hass, engine)  # an entity (re)appearing clears the issue
+            if data["action"] == "remove":
+                hass.async_create_task(engine.async_entity_removed())  # a condition may have become invalid
 
     return hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, on_update)
 

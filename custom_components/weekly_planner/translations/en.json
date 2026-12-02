@@ -185,6 +185,10 @@
     "conditions_migrated": {
       "title": "Weekly Planner: conditions converted",
       "description": "Program and schedule conditions now use Home Assistant's own automation conditions; your old conditions were converted by themselves. What changes: a condition is read once, at the start of the schedule; an unavailable device makes it false, except an “is not” condition, which is then true; the old wait before acting is kept only on “equals” conditions. Programs converted: {converted}. Wait dropped: {debounce_dropped}. Kept as they were because they could not be converted (their schedules are skipped until you fix them): {invalid}. More in the wiki: {wiki}"
+    },
+    "invalid_conditions": {
+      "title": "Weekly Planner: conditions to fix",
+      "description": "Some conditions no longer work, for example because a device or an entity was removed. Their schedules are skipped until you fix them, and nothing else changes. To fix: open the program or the schedule, then change or delete the condition. Concerned: {lists}"
     }
   },
   "exceptions": {

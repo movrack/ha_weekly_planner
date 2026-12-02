@@ -185,6 +185,10 @@
     "conditions_migrated": {
       "title": "Weekly Planner : conditions converties",
       "description": "Les conditions des programmes et des horaires utilisent maintenant les conditions d'automatisation de Home Assistant ; vos anciennes conditions ont été converties toutes seules. Ce qui change : une condition est lue une seule fois, au début de l'horaire ; un appareil indisponible la rend fausse, sauf une condition « n'est pas », qui est alors vraie ; l'ancienne attente avant d'agir n'est gardée que sur les conditions « égal ». Programmes convertis : {converted}. Attente supprimée : {debounce_dropped}. Gardées telles quelles car impossibles à convertir (leurs horaires sont sautés tant que vous ne les corrigez pas) : {invalid}. Plus d'explications dans le wiki : {wiki}"
+    },
+    "invalid_conditions": {
+      "title": "Weekly Planner : conditions à corriger",
+      "description": "Certaines conditions ne fonctionnent plus, par exemple parce qu'un appareil ou une entité a été supprimé. Leurs horaires sont sautés tant que vous ne les corrigez pas, le reste ne change pas. Pour corriger : ouvrez le programme ou l'horaire, puis modifiez ou supprimez la condition. Concernés : {lists}"
     }
   },
   "exceptions": {

@@ -224,14 +224,15 @@ class ConditionRegistry:
         self.hass = hass
         self._lists: dict[Key, CompiledList] = {}
 
-    async def async_sync(self, programs: Iterable[dict]) -> None:
-        """Compile the lists not seen yet and unload those no program holds anymore."""
+    async def async_sync(self, programs: Iterable[dict], *, recompile: bool = False) -> None:
+        """Compile the lists not seen yet and unload those no program holds anymore. ``recompile`` rebuilds every
+        list (an entity or device was removed: a list valid before may be invalid now)."""
         wanted: dict[Key, tuple[str, list]] = {}
         for program in programs:
             for slot_id, raw in condition_lists(program):
                 name = f"{program.get('name') or program['id']}" + (f" / {slot_id}" if slot_id else "")
                 wanted[(program["id"], slot_id, list_hash(raw))] = (name, raw)
-        for key in [key for key in self._lists if key not in wanted]:
+        for key in [key for key in self._lists if key not in wanted or recompile]:
             self._lists.pop(key).async_unload()
         for key, (name, raw) in wanted.items():
             if key not in self._lists:
@@ -240,6 +241,10 @@ class ConditionRegistry:
     def get(self, program_id: str, slot_id: str | None, raw: list) -> CompiledList | None:
         """The compiled list of this content, or None when it is empty or not synced yet."""
         return self._lists.get((program_id, slot_id, list_hash(raw))) if raw else None
+
+    def invalid(self) -> set[tuple[str, str | None]]:
+        """(program id, slot id or None) of every list Home Assistant refuses."""
+        return {(pid, slot_id) for (pid, slot_id, _hash), item in self._lists.items() if not item.valid}
 
     def lists(self) -> list[CompiledList]:
         return list(self._lists.values())

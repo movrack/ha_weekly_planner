@@ -33,6 +33,7 @@ from homeassistant.util import dt as dt_util
 
 from .actions import call_for, resolve_action
 from .anticipation import Anticipation
+from .condition_notice import async_invalid_conditions
 from .const import (
     CONF_HOLIDAY_ENTITY,
     CONF_HOLIDAY_INVERT,
@@ -699,9 +700,11 @@ class PlannerEngine:
         if watched:
             self._unsubs.append(async_track_state_change_event(self.hass, sorted(watched), self._on_state))
 
-    async def _async_sync_conditions(self) -> None:
-        """Compile the condition lists of the programs, unload those gone or edited, follow their changes."""
-        await self.conditions.async_sync(self.store.programs)
+    async def _async_sync_conditions(self, *, recompile: bool = False) -> None:
+        """Compile the condition lists of the programs, unload those gone or edited, follow their changes, and keep
+        the Repairs notice of the invalid ones up to date (load, save, import, removal: spec § 5.6)."""
+        await self.conditions.async_sync(self.store.programs, recompile=recompile)
+        async_invalid_conditions(self.hass, self.store.programs, self.conditions.invalid())
         self._stop_condition_tracking()
         compiled = self.conditions.lists()
         self._condition_unsubs = [await item.async_track_changes(self._on_condition_change) for item in compiled]
@@ -1984,6 +1987,12 @@ class PlannerEngine:
         if found:
             self.store.save_runtime()
         return found
+
+    async def async_entity_removed(self) -> None:
+        """An entity left the registry: the condition lists are built again (one may be invalid now)."""
+        async with self._lock:
+            await self._async_sync_conditions(recompile=True)
+            await self._async_recompute("modification")
 
     async def async_config_changed(self, *, reapply: bool = True, metadata_only: bool = False) -> None:
         async with self._lock:
