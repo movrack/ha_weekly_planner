@@ -26,8 +26,8 @@ const field = (props: Record<string, unknown> = {}) => {
 };
 /** The buttons of the open dialog, in order: [open, Cancel, Apply]. */
 const clicks = (el: any) => handlers(el.render()).filter((h) => h.event === "click");
-/** Is the button that opens the editor disabled? */
-const greyed = (el: any): boolean => bindings(el.render(), "?disabled")[0] as boolean;
+/** Is the button that opens the editor greyed (aria-disabled, never the native attribute that would leave the Tab order)? */
+const greyed = (el: any): boolean => flat(el.render()).includes("aria-disabled=true");
 
 describe("conditions field: summary", () => {
   it("writes one sentence per condition", () => {
@@ -146,7 +146,20 @@ describe("conditions field: never disappears", () => {
     const out = flat(el.render());
     expect(out).toContain('aria-disabled=false');
     expect(greyed(el)).toBe(false);
-    expect(out).not.toContain("role=\"status\"");
+    expect(out).toContain('role="status"></p>');
+  });
+  it("keeps the greyed button focusable: no native disabled, and its click is ignored", async () => {
+    const { el } = field({ canEdit: false });
+    await el._probe();
+    expect(bindings(el.render(), "?disabled")).toEqual([]);
+    expect(String(WpConditionsField.styles.map(String))).toContain('.btn[aria-disabled="true"]');
+    clicks(el)[0].fn();
+    await Promise.resolve();
+    expect(el._open).toBe(false);
+  });
+  it("renders the reason in a live region that is always in the page", () => {
+    expect(flat(field().el.render())).toContain('id=cf-why role="status"');
+    expect(flat(field({ canEdit: false }).el.render())).toContain('id=cf-why role="status">');
   });
   it("says it in French too", () => {
     expect(strings("fr").cf_need_admin).toBe("Réservé aux administrateurs.");

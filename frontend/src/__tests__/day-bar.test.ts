@@ -360,9 +360,9 @@ describe("wp-day-bar: the light of a conditional slot and the skipped slot", () 
   });
   it("the bubble of the light says the state and the reason, in both languages", () => {
     const en = flat(bar([span(L("skipped", reason))]).render());
-    expect(en).toContain("Skipped today · Condition 1 (state, person.a) is false");
+    expect(en).toContain("Skipped today · Rule 1 is not met (person.a)");
     const fr = flat(bar([span(L("skipped", reason))], { lang: "fr" }).render());
-    expect(fr).toContain("Sauté aujourd’hui · La condition 1 (state, person.a) est fausse");
+    expect(fr).toContain("Sauté aujourd’hui · La règle 1 n’est pas remplie (person.a)");
   });
   it("a skipped slot stays on the bar with its own .skipped style, apart from .ignored and .paused", () => {
     const cls = (extra: any) => (flat(bar([span(undefined, extra)]).render()).match(/class="span ([a-z]*)/) ?? [])[1];
@@ -373,9 +373,22 @@ describe("wp-day-bar: the light of a conditional slot and the skipped slot", () 
     expect(cls({})).toBe("");
     expect(String(WpDayBar.styles)).toContain(".span.skipped");
   });
+  it("a skipped slot dims its background only, so its name keeps full contrast, and has a dotted contour", () => {
+    const css = String(WpDayBar.styles);
+    const rule = /\.span\.skipped \{([^}]*)\}/.exec(css)![1];
+    expect(rule).not.toMatch(/grayscale|opacity/);
+    expect(rule).toContain("color-mix");
+    expect(rule).toContain("outline: 2px dotted var(--primary-text-color)");
+  });
+  it("every light has a white and black halo and a 24 px target, and uses system colours in forced-colors mode", () => {
+    const css = String(WpDayBar.styles);
+    expect(css).toMatch(/\.lightic \{[^}]*min-width: 24px; min-height: 24px/);
+    expect(css).toMatch(/\.lightic \{[^}]*drop-shadow\(1px 0 0 #fff\)[^}]*drop-shadow\(1px 0 0 #000\)/);
+    expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*forced-color-adjust: none; border: 2px solid CanvasText; color: CanvasText; background: Canvas/);
+  });
   it("a skipped slot is read as greyed with its reason, differently from a started one and from skip next", () => {
     const skipped = bar([span(L("skipped", reason), { skipped: true })])._name();
-    expect(skipped).toContain("Greyed, skipped by its conditions: Skipped today · Condition 1 (state, person.a) is false");
+    expect(skipped).toContain("Greyed, skipped by its conditions: Skipped today · Rule 1 is not met (person.a)");
     const started = bar([span(L("started"))])._name();
     expect(started).toContain("(Condition status: Started)");
     expect(started).not.toContain("Greyed");

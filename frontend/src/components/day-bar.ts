@@ -396,11 +396,23 @@ export class WpDayBar extends LitElement {
     /* skipped by its conditions: still on the bar, greyed (colour drained, paler) with a dotted inset frame and a struck-through name: not the
        stripes of "ignored" or "paused", and nothing like the text line of "skip next" */
     .span.skipped {
-      filter: grayscale(1); opacity: 0.6;
-      outline: 2px dotted var(--secondary-text-color); outline-offset: -3px;
+      /* only the background is dimmed: the name keeps its full contrast */
+      background: color-mix(in srgb, color-mix(in srgb, var(--c) 40%, gray) 55%, var(--card-background-color, #fff));
+      outline: 2px dotted var(--primary-text-color); outline-offset: -3px;
     }
     .span.skipped .name { text-decoration: line-through; }
     .lightic, .lighttip { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+    /* halo: a white ring then a black ring around the shape (clip-path included), so the light stands out (>= 3:1) from any slot colour */
+    .lightic {
+      min-width: 24px; min-height: 24px; display: inline-flex; align-items: center; justify-content: center;
+      filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)
+        drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000);
+    }
+    @media (forced-colors: active) {
+      .lightic { filter: none; }
+      .light { forced-color-adjust: none; border: 2px solid CanvasText; color: CanvasText; background: Canvas; }
+      .light.cross-warning { border: 0; background: CanvasText; color: Canvas; }
+    }
     .lighttip { width: 24px; height: 28px; }
     /* the light: a round mark whose SHAPE (ring / disc / triangle) says the state; the colour only repeats it */
     .light {

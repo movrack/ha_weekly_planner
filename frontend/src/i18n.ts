@@ -316,10 +316,10 @@ const en = {
   cond_light_false_now: "Condition false right now",
   cond_light_skipped: "Skipped today",
   cond_light_invalid: "Invalid condition",
-  cond_reason_false: "Condition {n} ({type}) is false",
-  cond_reason_false_entity: "Condition {n} ({type}, {entity}) is false",
-  cond_reason_invalid: "Condition {n} ({type}) is invalid",
-  cond_reason_invalid_entity: "Condition {n} ({type}, {entity}) is invalid",
+  cond_reason_false: "Rule {n} is not met",
+  cond_reason_false_entity: "Rule {n} is not met ({entity})",
+  cond_reason_invalid: "Rule {n} needs fixing",
+  cond_reason_invalid_entity: "Rule {n} needs fixing ({entity})",
   bar_cond_light: "Condition status: {text}",
   bar_cond_skipped: "Greyed, skipped by its conditions: {text}",
   cf_edit: "Edit the conditions",
@@ -700,6 +700,8 @@ const en = {
   cond_not: "Opposite of: {x}",
   cond_device: "Device condition",
   cond_advanced: "Custom condition",
+  cond_template: "Custom condition: {x}",
+  cond_incomplete: "Incomplete condition",
 };
 
 const fr: typeof en = {
@@ -1018,10 +1020,10 @@ const fr: typeof en = {
   cond_light_false_now: "Condition fausse maintenant",
   cond_light_skipped: "Sauté aujourd’hui",
   cond_light_invalid: "Condition invalide",
-  cond_reason_false: "La condition {n} ({type}) est fausse",
-  cond_reason_false_entity: "La condition {n} ({type}, {entity}) est fausse",
-  cond_reason_invalid: "La condition {n} ({type}) est invalide",
-  cond_reason_invalid_entity: "La condition {n} ({type}, {entity}) est invalide",
+  cond_reason_false: "La règle {n} n’est pas remplie",
+  cond_reason_false_entity: "La règle {n} n’est pas remplie ({entity})",
+  cond_reason_invalid: "Règle {n} à corriger",
+  cond_reason_invalid_entity: "Règle {n} à corriger ({entity})",
   bar_cond_light: "État de la condition : {text}",
   bar_cond_skipped: "Grisé, sauté par ses conditions : {text}",
   cf_edit: "Modifier les conditions",
@@ -1402,6 +1404,8 @@ const fr: typeof en = {
   cond_not: "Contraire de : {x}",
   cond_device: "Condition d’appareil",
   cond_advanced: "Condition personnalisée",
+  cond_template: "Condition personnalisée : {x}",
+  cond_incomplete: "Condition incomplète",
 };
 
 export type Strings = typeof en;

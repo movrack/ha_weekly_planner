@@ -61,14 +61,21 @@ describe("light sentences", () => {
     expect(sentence(state, "fr")).toBe(fr);
   });
   it.each([
-    ["en", { kind: "false", index: 0, type: "state", entity_id: "person.a" }, "Skipped today · Condition 1 (state, person.a) is false"],
-    ["en", { kind: "false", index: 2, type: "time" }, "Skipped today · Condition 3 (time) is false"],
-    ["en", { kind: "invalid", index: 1, type: "device", entity_id: "light.x" }, "Skipped today · Condition 2 (device, light.x) is invalid"],
-    ["en", { kind: "invalid", index: 0, type: "template" }, "Skipped today · Condition 1 (template) is invalid"],
-    ["fr", { kind: "false", index: 0, type: "state", entity_id: "person.a" }, "Sauté aujourd’hui · La condition 1 (state, person.a) est fausse"],
-    ["fr", { kind: "invalid", index: 1, type: "sun" }, "Sauté aujourd’hui · La condition 2 (sun) est invalide"],
+    ["en", { kind: "false", index: 0, type: "state", entity_id: "person.a" }, "Skipped today · Rule 1 is not met (person.a)"],
+    ["en", { kind: "false", index: 2, type: "time" }, "Skipped today · Rule 3 is not met"],
+    ["en", { kind: "invalid", index: 1, type: "device", entity_id: "light.x" }, "Skipped today · Rule 2 needs fixing (light.x)"],
+    ["en", { kind: "invalid", index: 0, type: "template" }, "Skipped today · Rule 1 needs fixing"],
+    ["fr", { kind: "false", index: 0, type: "state", entity_id: "person.a" }, "Sauté aujourd’hui · La règle 1 n’est pas remplie (person.a)"],
+    ["fr", { kind: "invalid", index: 1, type: "sun" }, "Sauté aujourd’hui · Règle 2 à corriger"],
   ] as const)("adds the reason in %s: %j", (lang, reason, expected) => {
     expect(sentence("skipped", lang, reason as ConditionLight["reason"])).toBe(expected);
+  });
+});
+
+describe("light sentences, wording", () => {
+  it("never shows a raw condition type name such as (state) or (template)", () => {
+    const text = lightSentence("en", { state: "skipped", at: "x", reason: { kind: "false", index: 0, type: "template" } });
+    expect(text).not.toMatch(/template|state/);
   });
 });
 

@@ -90,6 +90,7 @@ function stateLabel(hass: ConditionHass, entity: unknown, value: unknown): strin
 }
 
 function stateText(cond: ConditionInput, hass: ConditionHass, lang: string): string {
+  if (!asList(cond.entity_id).length || !asList(cond.state).length) return t(lang, "cond_incomplete");
   const attr = typeof cond.attribute === "string" && cond.attribute ? cond.attribute : "";
   const states = asList(cond.state).map((v) => (attr ? String(v) : stateLabel(hass, cond.entity_id, v))).join(` ${t(lang, "cond_or_word")} `);
   const name = names(hass, cond.entity_id);
@@ -146,6 +147,13 @@ function groupText(cond: ConditionInput, hass: ConditionHass, lang: string): str
   return kind === "not" ? t(lang, "cond_not", { x: joined }) : joined;
 }
 
+/** A custom template reads as its first ~30 characters, so that several of them can be told apart. */
+function templateText(cond: ConditionInput, lang: string): string {
+  const raw = typeof cond.value_template === "string" ? cond.value_template.replace(/\s+/g, " ").trim() : "";
+  if (!raw) return t(lang, "cond_advanced");
+  return t(lang, "cond_template", { x: raw.length > 30 ? `${raw.slice(0, 30).trimEnd()}…` : raw });
+}
+
 /** One short sentence for a stored condition; unknown kinds read "Custom condition". */
 export function describeCondition(cond: unknown, hass: ConditionHass, lang: string): string {
   if (!cond || typeof cond !== "object" || Array.isArray(cond)) return t(lang, "cond_advanced");
@@ -158,6 +166,7 @@ export function describeCondition(cond: unknown, hass: ConditionHass, lang: stri
     case "zone": return zoneText(c, hass, lang);
     case "and": case "or": case "not": return groupText(c, hass, lang);
     case "device": return t(lang, "cond_device");
+    case "template": return templateText(c, lang);
     default: return t(lang, "cond_advanced");
   }
 }

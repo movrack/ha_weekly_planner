@@ -1,7 +1,7 @@
 // The conditions of a program or a schedule (#62 T18): one sentence per condition and a button that opens Home Assistant's
 // own condition editor (`ha-selector` with `{ condition: {} }`) in our dialog. Apply emits `conditions-change`; Cancel
 // (or Escape, or the close button) leaves the list untouched. Never disappears: when the editor cannot be used (not an
-// administrator, read-only form, editor not available) the button stays, greyed and disabled, with a short reason.
+// administrator, read-only form, editor not available) the button stays, greyed (aria-disabled, still focusable), with a short reason.
 
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -10,7 +10,7 @@ import { describeCondition } from "../condition-text";
 import { editorStyles, langOf } from "../editors/shared";
 import { t } from "../i18n";
 import { ensureHaConditionEditor } from "../planner";
-import { ariaDisabled, describedBy, whyNote, whyStyles } from "../reason";
+import { ariaDisabled, describedBy, whyStyles } from "../reason";
 import { callout } from "../styles";
 import type { HaCondition, HomeAssistant } from "../types";
 
@@ -86,9 +86,9 @@ export class WpConditionsField extends LitElement {
       ${list.length
         ? html`<ul class="cf-list">${list.map((c) => html`<li>${describeCondition(c, this.hass, lang)}</li>`)}</ul>`
         : html`<p class="hint cf-none">${t(lang, "cf_none")}</p>`}
-      <button class="btn" ?disabled=${Boolean(why)} ?inert=${this._open} aria-disabled=${ariaDisabled(Boolean(why))} aria-describedby=${describedBy(Boolean(why), whyId)}
+      <button class="btn" ?inert=${this._open} aria-disabled=${ariaDisabled(Boolean(why))} aria-describedby=${describedBy(Boolean(why), whyId)}
         @click=${() => void this._edit()}><ha-icon icon="mdi:pencil"></ha-icon>${t(lang, "cf_edit")}</button>
-      ${whyNote(whyId, why, Boolean(why))}
+      <p class="why" id=${whyId} role="status">${why}</p>
       ${this.error ? callout("error", "", this.error, { role: "alert" }) : nothing}
       ${this._open ? this._dialog(lang) : nothing}`;
   }
@@ -109,8 +109,9 @@ export class WpConditionsField extends LitElement {
     :host { display: block; }
     .cf-list { margin: 0 0 8px; padding-inline-start: 20px; font-size: 0.875rem; }
     .cf-list li { margin: 2px 0; overflow-wrap: anywhere; }
+    .why:empty { margin: 0; } /* the live region stays in the page so that its text is read when it appears */
     .cf-none { margin: 0 0 8px; }
     .cf-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-    .btn:disabled { opacity: 0.5; cursor: default; }
+    .btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
   `];
 }

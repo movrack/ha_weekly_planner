@@ -43,7 +43,10 @@ describe("describeCondition", () => {
     ["sun without bound", { condition: "sun" }, "Custom condition", "Condition personnalisée"],
     ["zone", { condition: "zone", entity_id: "person.alice", zone: "zone.home" }, "Alice is in Maison", "Alice est dans Maison"],
     ["device", { condition: "device", device_id: "abc", domain: "light", type: "is_on" }, "Device condition", "Condition d’appareil"],
-    ["template", { condition: "template", value_template: "{{ true }}" }, "Custom condition", "Condition personnalisée"],
+    ["template", { condition: "template", value_template: "{{ true }}" }, "Custom condition: {{ true }}", "Condition personnalisée : {{ true }}"],
+    ["template, long text is cut", { condition: "template", value_template: "{{ states('sensor.a') | float > 12.5 and is_state('x','y') }}" }, "Custom condition: {{ states('sensor.a') | float…", "Condition personnalisée : {{ states('sensor.a') | float…"],
+    ["template without text", { condition: "template" }, "Custom condition", "Condition personnalisée"],
+    ["state without entity or state", { condition: "state" }, "Incomplete condition", "Condition incomplète"],
     ["unknown kind", { condition: "trigger", id: "x" }, "Custom condition", "Condition personnalisée"],
     ["text shorthand", "{{ true }}", "Custom condition", "Condition personnalisée"],
     ["null", null, "Custom condition", "Condition personnalisée"],
@@ -64,14 +67,14 @@ describe("describeCondition", () => {
   it("puts each part of a group in parentheses, nested or not, and keeps a lone part bare", () => {
     const inner = { condition: "or", conditions: [salonOn, { condition: "template", value_template: "x" }] };
     expect(describeCondition({ condition: "and", conditions: [inner, { condition: "device" }] }, hass, "en"))
-      .toBe("((Salon is on) or (Custom condition)) and (Device condition)");
-    expect(describeCondition({ condition: "not", conditions: [inner] }, hass, "fr")).toBe("Contraire de : (Salon est on) ou (Condition personnalisée)");
+      .toBe("((Salon is on) or (Custom condition: x)) and (Device condition)");
+    expect(describeCondition({ condition: "not", conditions: [inner] }, hass, "fr")).toBe("Contraire de : (Salon est on) ou (Condition personnalisée : x)");
   });
 
   it("falls back to the entity id when the entity is unknown or has no name", () => {
     expect(describeCondition({ condition: "state", entity_id: "light.gone", state: "on" }, hass, "en")).toBe("light.gone is on");
     expect(describeCondition({ condition: "state", entity_id: "light.x", state: "on" }, { states: { "light.x": { attributes: {} } } }, "fr")).toBe("light.x est on");
-    expect(describeCondition({ condition: "state", state: "on" }, hass, "en")).toBe(" is on");
+    expect(describeCondition({ condition: "state", state: "on" }, hass, "en")).toBe("Incomplete condition");
   });
 
   it("ignores unreadable durations and unknown weekdays", () => {
