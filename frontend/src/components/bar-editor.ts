@@ -25,6 +25,7 @@ import { callout } from "../styles";
 import { devicesOf, isShared, isolateForDevice, remergeIdentical, undoSlots } from "../device-edits";
 import { HOLD_HINT_MS, LONG_PRESS_MS, MOVE_PX } from "../hold-hint";
 import { slotDeviceError, strings, t } from "../i18n";
+import { lightSpeech } from "../conditions";
 import { appliedAction, labelName, labelOf, labelsFor, startStopSpan } from "../labels";
 import { onServiceNames } from "../services";
 import { activeProfile, newId } from "../planner";
@@ -939,6 +940,12 @@ export class WpBarEditor extends LitElement {
     return [...this.spans.filter((s) => s.spill), ...this._spansOf(this._draft)];
   }
 
+  /** Light of a slot, as the card drew it (the draft keeps what the server said about today). */
+  private _lightOf(slotId: string): Partial<BarSpan> {
+    const own = this.spans.find((s) => s.slotId === slotId && !s.spill && s.light);
+    return own ? { light: own.light, ...(own.skipped ? { skipped: true } : {}) } : {};
+  }
+
   /** Bar spans of the slots of a day (the labels that do nothing for this device are left out). */
   private _spansOf(slots: Slot[]): BarSpan[] {
     const out: BarSpan[] = [];
@@ -951,6 +958,7 @@ export class WpBarEditor extends LitElement {
         marker: e.end === null, startSun: sunDir(slot.start), endSun: slot.end ? sunDir(slot.end) : null,
         startSpec: slot.start, endSpec: slot.end ?? null, ...startStopSpan(this.hass, this.data, slot, label),
         ...(this.program.enabled ? {} : { paused: true }),
+        ...this._lightOf(slot.id),
       });
     }
     return out;
@@ -978,7 +986,7 @@ export class WpBarEditor extends LitElement {
     const end = span.marker || (slot && !slot.end) ? null
       : endSpec && "time" in endSpec ? clockToMinutes(endSpec.time)
       : resolved?.end ? localMinutes(resolved.end, this.tz) : slot?.end ? this._at(slot.end) : span.end;
-    return `${span.label} · ${selectedTimeText(this.lang, start, end, slot?.start ?? span.startSpec ?? undefined, slot?.end ?? span.endSpec)}`;
+    return `${span.label} · ${selectedTimeText(this.lang, start, end, slot?.start ?? span.startSpec ?? undefined, slot?.end ?? span.endSpec)}${span.light ? ` (${lightSpeech(this.lang, span.light)})` : ""}`;
   }
 
   /** The time bubble, unless the hover tip already says the same words (two stacked bubbles hid the next change). */

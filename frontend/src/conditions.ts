@@ -47,6 +47,11 @@ export function lightSentence(lang: string, light: ConditionLight): string {
   return `${state} · ${t(lang, key, { n: String(why.index + 1), type: why.type, entity: entity ?? "" })}`;
 }
 
+/** What a screen reader says of the light of a bar slot; a skipped slot says it is greyed (never read like "skip next"). */
+export function lightSpeech(lang: string, light: ConditionLight): string {
+  return t(lang, light.state === "skipped" ? "bar_cond_skipped" : "bar_cond_light", { text: lightSentence(lang, light) });
+}
+
 /** Subscribes to the lights (read only; the server pushes when one changes). Returns the unsubscribe function. */
 export function subscribeConditionLights(
   hass: HomeAssistant, listener: (payload: ConditionLightsPayload) => void,

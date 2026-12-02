@@ -353,3 +353,32 @@ describe("start / stop slots on the card bars (issue #93)", () => {
     expect(other.c._spans("climate.a", [other.program])).toEqual([]);
   });
 });
+
+describe("the light and the skipped state on the bars of today", () => {
+  const cond = [{ condition: "state", entity_id: "person.a", state: "home" }];
+  const light = (state: string, reason?: any) => ({ state, at: "x", ...(reason ? { reason } : {}) });
+  const setup = (lights: any, extra: any = {}, offset = 0) => {
+    const p = program("p1", "Volet", ["cover.a"], { conditions: cond, ...extra });
+    const c = card([p]);
+    c._lights = lights;
+    return { c, p, spans: () => c._spans("cover.a", [p], offset) };
+  };
+  const today = (state: string, reason?: any) => ({ date: "2026-11-04", programs: { p1: { slots: { d: light(state, reason) } } } });
+
+  it.each(["will_start", "started", "false_now", "skipped", "invalid"])("a conditional slot carries its %s light", (state) => {
+    const [span] = setup(today(state)).spans();
+    expect(span.light?.state).toBe(state);
+    expect(Boolean(span.skipped)).toBe(state === "skipped");
+  });
+  it.each([
+    ["the lights are not here yet", undefined, 0],
+    ["the lights are of another day", { ...today("started"), date: "2026-11-03" }, 0],
+    ["the bar is of another day than today", today("started"), 1],
+  ])("a slot has no light when %s", (_n, lights, offset) => {
+    expect(setup(lights, {}, offset as number).spans()[0].light).toBeUndefined();
+  });
+  it("a slot without conditions is unchanged: no light, not skipped", () => {
+    const [span] = setup(today("skipped"), { conditions: [] }).spans();
+    expect(span.light).toBeUndefined(); expect(span.skipped).toBeUndefined();
+  });
+});

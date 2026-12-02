@@ -6,7 +6,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import "./tip";
 import { strings, t } from "../i18n";
 import { DAY, fmtClock, fmtDayEnd } from "../time";
-import type { TimeSpec } from "../types";
+import type { ConditionLight, TimeSpec } from "../types";
+import { lightMark, lightSentence, lightSpeech } from "../conditions";
 import { selectedTimeText } from "../selected-time";
 import { noLeadText, zoneText } from "../anticipation";
 import { anySeen, axisTicks, clampWindow, labelFits, minutePct, spanSeen, zoomAnnouncement, type BarWindow } from "../bar-zoom";
@@ -48,6 +49,10 @@ export interface BarSpan {
   noLead?: boolean;
   /** The "no lead" answer is an estimate: the tick is hollow with a dashed outline. */
   noLeadEstimate?: boolean;
+  /** Light of a conditional slot of today (spec § 5.6): drawn as a round ✓/✗ whose shape carries the state. */
+  light?: ConditionLight;
+  /** Skipped today by its conditions: stays on the bar, greyed (distinct from `ignored`, `paused` and "skip next"), reason in the bubble. */
+  skipped?: boolean;
   /** A one-shot (no end): drawn as a small marker. */
   marker?: boolean;
   /** Real instants (ms) of the resolved start / end, when the span comes from a resolved preview (absent from the fallbacks). */
@@ -114,6 +119,9 @@ export function sunTip(lang: string, spec: TimeSpec | null | undefined, minutes:
 
 /** Text of the "now" icon: "Now · 2:05 pm". */
 export const nowTip = (lang: string, minutes: number): string => `${t(lang, "now")} · ${fmtClock(lang, minutes)}`;
+
+/** Width (px) a light takes at the start of its span. */
+const LIGHT_ROOM = 24;
 
 @customElement("wp-day-bar")
 export class WpDayBar extends LitElement {
@@ -188,7 +196,8 @@ export class WpDayBar extends LitElement {
     if (w && !this._seen(s)) return null;
     const vs = w ? Math.max(s.start, w.from) : s.start; // visible part of the span
     const ve = w ? Math.min(s.end, w.to) : s.end;
-    let from = vs;
+    // the light sits at the start of the span: the name starts after it
+    let from = s.light && this._width > 0 && !this._lightNarrow(s) ? Math.min(ve, vs + (LIGHT_ROOM / this._width) * (w ? w.to - w.from : DAY)) : vs;
     let to = ve;
     const now = this.now;
     if (now !== null && now > s.start - 20 && now < s.end + 20) {
@@ -206,6 +215,37 @@ export class WpDayBar extends LitElement {
     if (text === null) return null;
     const span = Math.max(ve - vs, 1);
     return { left: ((from - vs) / span) * 100, width: ((to - from) / span) * 100, text };
+  }
+
+  /** Pixels a light needs at the start of its span (18 px disc and a little air). */
+  private _lightNarrow(s: BarSpan): boolean {
+    if (this.thin) return true;
+    if (this._width <= 0) return false; // not measured yet: draw it
+    const w = clampWindow(this.window);
+    const vs = w ? Math.max(s.start, w.from) : s.start;
+    const ve = w ? Math.min(s.end, w.to) : s.end;
+    return ((Math.max(ve - vs, 5)) / (w ? w.to - w.from : DAY)) * this._width < LIGHT_ROOM + 8;
+  }
+
+  /** What the bubble of a span says: the name, then its light and the reason (the fallback of a span too narrow for the light). */
+  private _bubbleText(s: BarSpan): string {
+    return s.light ? `${s.label}\n${lightSentence(this.lang, s.light)}` : s.label;
+  }
+
+  /** The round lights of the conditional slots; a span too narrow keeps only an invisible target with the same bubble (Q11). */
+  private _lights() {
+    return this.spans.filter((s) => s.light && !s.ignored && this._seen(s)).map((s) => {
+      const w = clampWindow(this.window);
+      const vs = w ? Math.max(s.start, w.from) : s.start;
+      const at = `left:calc(${this._at(vs) ?? 0}% + ${LIGHT_ROOM / 2}px)`;
+      if (this._lightNarrow(s)) {
+        return this.thin ? nothing : html`<wp-tip class="lighttip" through ?passive=${this.tall} ?no-tab=${this.noTab} text=${s.marker ? `${this._bubbleText(s)} · ${fmtClock(this.lang, s.start)}` : this._bubbleText(s)}
+          style=${`left:clamp(12px, ${this._at(vs) ?? 0}%, calc(100% - 12px))`}></wp-tip>`;
+      }
+      const m = lightMark(s.light!.state);
+      return html`<wp-tip class="lightic" ?passive=${this.tall} ?no-tab=${this.noTab} text=${this._bubbleText(s)} label=${lightSpeech(this.lang, s.light!)} style=${at}>
+        <span class="light ${m.shape}" data-shape=${m.shape} style="--lc:var(${m.color})" aria-hidden="true">${m.mark}</span></wp-tip>`;
+    });
   }
 
   /** Sun icons at the start / end of the spans that follow the sun (visible even when the label does not fit). */
@@ -228,7 +268,7 @@ export class WpDayBar extends LitElement {
 
   /** A one-shot is a thin line: a wider invisible target over it shows its label and time. */
   private _markerTips() {
-    return this.spans.filter((s) => s.marker && !s.startSun && !this.thin && this._at(s.start) !== null).map((s) => html`<wp-tip class="mktip" through
+    return this.spans.filter((s) => s.marker && !s.light && !s.startSun && !this.thin && this._at(s.start) !== null).map((s) => html`<wp-tip class="mktip" through
       ?passive=${this.tall} ?no-tab=${this.noTab} text=${`${s.label} · ${fmtClock(this.lang, s.start)}`}
       style="left:clamp(12px, ${this._at(s.start)}%, calc(100% - 12px))"></wp-tip>`);
   }
@@ -249,7 +289,8 @@ export class WpDayBar extends LitElement {
 
   /** What a screen reader says of the bar: every span with its times (WCAG 1.1.1, as the name of the bar button does). */
   private _name(): string {
-    const text = this.spans.map((s) => `${s.label} · ${selectedTimeText(this.lang, s.start, s.marker ? null : s.end, s.startSpec ?? undefined, s.endSpec)}${s.lead !== undefined && s.lead < s.start ? ` (${zoneText(this.lang, s.lead, s.start, Boolean(s.leadActive), Boolean(s.leadEstimate))})` : ""}${s.noLead && !s.ignored ? ` · ${noLeadText(this.lang, s.start, Boolean(s.noLeadEstimate))}` : ""}`).join(", ");
+    const lit = (s: BarSpan) => (s.light ? ` (${lightSpeech(this.lang, s.light)})` : "");
+    const text = this.spans.map((s) => `${s.label} · ${selectedTimeText(this.lang, s.start, s.marker ? null : s.end, s.startSpec ?? undefined, s.endSpec)}${s.lead !== undefined && s.lead < s.start ? ` (${zoneText(this.lang, s.lead, s.start, Boolean(s.leadActive), Boolean(s.leadEstimate))})` : ""}${s.noLead && !s.ignored ? ` · ${noLeadText(this.lang, s.start, Boolean(s.noLeadEstimate))}` : ""}${lit(s)}`).join(", ");
     const named = text && this.spans.some((s) => s.paused) ? `${text} (${t(this.lang, "compare_paused")})` : text;
     return clampWindow(this.window) ? `${zoomAnnouncement(this.lang, this.window)}. ${named}` : named;
   }
@@ -275,9 +316,9 @@ export class WpDayBar extends LitElement {
             const ve = w ? Math.min(s.end, w.to) : s.end;
             const cut = w && s.end > w.to ? " cut" : "";
             return html`<div
-              class="span ${s.ignored ? "ignored" : s.paused ? "paused" : ""}${s.endColor ? " pair" : ""}${cut}"
+              class="span ${s.ignored ? "ignored" : s.skipped ? "skipped" : s.paused ? "paused" : ""}${s.endColor ? " pair" : ""}${cut}"
               style="left:${pct(vs)};width:${w ? `min(${wpct(Math.max(ve - vs, 5))}, ${100 - x(vs)}%)` : wpct(Math.max(ve - vs, 5))};--c:${s.color};--c2:${s.endColor ?? s.color};--fg:${readableOn(s.color).fg};--sh:${readableOn(s.color).shadow}"
-              title=${s.label}
+              title=${this._bubbleText(s)}
             >${box ? html`<span class="name" style="left:${box.left}%;width:${box.width}%">${box.text}</span>` : nothing}</div>`;
           })}
           ${this.spans.filter((s) => s.lead !== undefined && s.lead < s.start && !s.ignored && (!w || (s.start > w.from && s.lead! < w.to))).map((s) => {
@@ -290,7 +331,7 @@ export class WpDayBar extends LitElement {
             style="left:${pct(s.start)};--c:${s.color}"></i>`)}
           ${scheduleBoundaries(this.spans).filter((b) => inside(b.minute)).map((b) => html`<i class="schedule-boundary" aria-hidden="true" style="left:${pct(b.minute)};--c:${b.color}"></i>`)}
         </div>
-        <div class="icons">${this._markerTips()}${this._sunIcons()}</div>
+        <div class="icons">${this._markerTips()}${this._lights()}${this._sunIcons()}</div>
         <slot></slot>
         ${now !== null ? html`<div class="nowline" style="left:${pct(now)}">
           ${this.noClock ? nothing : html`<wp-tip class="nowic" no-tab text=${nowTip(this.lang, now)} label=${this.deviceName ? `${nowTip(this.lang, now)}, ${this.deviceName}` : nowTip(this.lang, now)}><ha-icon icon="mdi:clock-outline"></ha-icon></wp-tip>`}</div>` : nothing}
@@ -352,6 +393,25 @@ export class WpDayBar extends LitElement {
       position: absolute; top: 4px; bottom: 4px; width: 2px; margin-left: -1px;
       background: var(--c); pointer-events: none;
     }
+    /* skipped by its conditions: still on the bar, greyed (colour drained, paler) with a dotted inset frame and a struck-through name: not the
+       stripes of "ignored" or "paused", and nothing like the text line of "skip next" */
+    .span.skipped {
+      filter: grayscale(1); opacity: 0.6;
+      outline: 2px dotted var(--secondary-text-color); outline-offset: -3px;
+    }
+    .span.skipped .name { text-decoration: line-through; }
+    .lightic, .lighttip { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+    .lighttip { width: 24px; height: 28px; }
+    /* the light: a round mark whose SHAPE (ring / disc / triangle) says the state; the colour only repeats it */
+    .light {
+      box-sizing: border-box; width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem; font-weight: 700; line-height: 1; color: var(--lc); background: var(--card-background-color, #fff);
+      border: 2px solid var(--lc);
+    }
+    .light.check-solid, .light.cross-solid { background: var(--lc); color: var(--card-background-color, #fff); }
+    .light.cross-outline { border-style: dashed; }
+    .light.cross-warning { border: 0; border-radius: 2px; background: var(--lc); color: var(--card-background-color, #fff);
+      clip-path: polygon(50% 0, 100% 100%, 0 100%); align-items: flex-end; padding-bottom: 1px; }
     .span.ignored {
       background: repeating-linear-gradient(135deg, var(--c) 0 4px, transparent 4px 8px);
       opacity: 0.5;

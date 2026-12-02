@@ -34,6 +34,7 @@ import { HoldPress } from "./hold-hint";
 import { configDefaults, normalizeConfig } from "./config";
 import { roomKey, roomLabel } from "./program-areas";
 import { activeFollow, activeProfile, entityDomain, filterPrograms, friendlyName, subscribePlanner } from "./planner";
+import { lightOf, lightSpeech, subscribeConditionLights } from "./conditions";
 import { groupItems, sortMode } from "./list-order";
 import { allSlots, dayInText, holidayApplies, holidayChoice, holidayDayToday, holidayLine, holidayOwnSlots, holidayReplaces } from "./holiday";
 import { passesMidnight } from "./components/holiday-section";
@@ -41,7 +42,7 @@ import { specMinutes } from "./slots";
 import type { DomainLocalize } from "./domains";
 import { dayBounds, addDaysIso } from "./components/chart";
 import { currentTimeFormat, fmtClock, fmtDayEnd, formatPauseEnd, formatWhen, setTimeFormat, localDateIso, localMinutes, localWeekday, nominal, pauseEnd, spillover, DAY } from "./time";
-import type { CardConfig, HomeAssistant, PlannerData, PreviewResponse, Program, Slot } from "./types";
+import type { CardConfig, ConditionLightsPayload, HomeAssistant, PlannerData, PreviewResponse, Program, Slot } from "./types";
 
 /** How long a confirmation message stays (ms), counted from the end of any hover or focus on it. */
 const INFO_MS = 8000;
@@ -287,6 +288,8 @@ export class WeeklyPlannerCard extends LitElement {
     document.removeEventListener("visibilitychange", this._visible);
     this._unsub?.();
     this._unsub = undefined;
+    this._unsubLights?.();
+    this._unsubLights = undefined;
     window.clearInterval(this._clock);
     this._hold.dispose();
   }
@@ -307,7 +310,14 @@ export class WeeklyPlannerCard extends LitElement {
         void this._loadPreviews();
       });
     }
+    if (this.isConnected && this.hass && !this._unsubLights) {
+      this._unsubLights = subscribeConditionLights(this.hass, (payload) => { this._lights = payload; });
+    }
   }
+
+  /** Lights of today's conditional slots (spec § 5.6); the server pushes when one changes. */
+  @state() private _lights?: ConditionLightsPayload;
+  private _unsubLights?: () => void;
 
   private get _lang(): string {
     return this.hass?.locale?.language ?? this.hass?.language ?? "en";
@@ -388,7 +398,7 @@ export class WeeklyPlannerCard extends LitElement {
       <span class="cn">${shortOf(name(r))}</span>${this._notRunning(r.program) ? html`<span class="cp">${paused}</span>` : nothing}</span>`;
     // what a bar shows, for a screen reader: each stretch with its action and times
     const spoken = (spans: BarSpan[]) => spans.filter((s) => !s.ignored).map((s) =>
-      s.marker ? `${s.label} ${fmtClock(lang, s.start)}` : `${s.label} ${fmtClock(lang, s.start)}–${s.end >= DAY ? fmtDayEnd(lang) : fmtClock(lang, s.end)}`).join(", ");
+      `${s.marker ? `${s.label} ${fmtClock(lang, s.start)}` : `${s.label} ${fmtClock(lang, s.start)}–${s.end >= DAY ? fmtDayEnd(lang) : fmtClock(lang, s.end)}`}${s.light ? ` (${lightSpeech(lang, s.light)})` : ""}`).join(", ");
     const said = (r: { program: Program; entityId: string }, what: string) =>
       `${name(r)}${this._notRunning(r.program) ? ` ${paused}` : ""}, ${what}`;
     const head = (r: { head: string }) => (r.head ? html`<h3 class="chead">${r.head}</h3>` : nothing);
@@ -512,7 +522,8 @@ export class WeeklyPlannerCard extends LitElement {
           endSun: slot.end ? sunDir(slot.end) : null, startSpec: slot.start, endSpec: slot.end ?? null, marker: !slot.end,
           startBase: slot.start.random_minutes ? specMinutes(this.hass, { ...slot.start, random_minutes: 0 }) : null,
           endBase: slot.end?.random_minutes ? specMinutes(this.hass, { ...slot.end, random_minutes: 0 }) : null,
-          ...startStopSpan(this.hass, data, slot, label), ...(program.enabled ? {} : { paused: true }), ...extra };
+          ...startStopSpan(this.hass, data, slot, label), ...(program.enabled ? {} : { paused: true }),
+          ...(extra.spill ? {} : this._lightExtra(program, slot, offset)), ...extra };
       };
       const date = localDateIso(at, this._tz);
       const { today: resolved, previous } = this._deviceDays(program.id, date, entityId);
@@ -551,6 +562,13 @@ export class WeeklyPlannerCard extends LitElement {
       if (offset === 0) spans.push(...this._committedEnds(program, entityId, bounds, spans));
     }
     return spans;
+  }
+
+  /** Light (and skipped state) of a slot of today; lights only describe the day the server computed them for. */
+  private _lightExtra(program: Program, slot: Slot, offset: number): Partial<BarSpan> {
+    if (offset !== 0 || this._lights?.date !== localDateIso(this._now, this._tz)) return {};
+    const light = lightOf(program, slot, this._lights);
+    return light ? { light, ...(light.state === "skipped" ? { skipped: true } : {}) } : {};
   }
 
   /** Legend under the bars: one line per kind of dots drawn (firm, estimated). */
