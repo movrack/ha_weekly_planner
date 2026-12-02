@@ -47,8 +47,8 @@ _REFUSED = [{"condition": "numeric_state", "entity_id": "sensor.t"}]  # neither 
 @pytest.mark.parametrize(("where", "language", "text"), [
     ("program", "en", "Home Assistant refuses a rule of this program. Check condition 1 of the program: "),
     ("slot", "en", "Home Assistant refuses a rule of a schedule. Check condition 1 of this schedule: "),
-    ("program", "fr", "Home Assistant refuse une règle de ce programme. Vérifiez la condition 1 du programme : "),
-    ("slot", "fr", "Home Assistant refuse une règle d'un horaire. Vérifiez la condition 1 de cet horaire : "),
+    ("program", "fr", "Home Assistant refuse une condition de ce programme. Vérifiez la condition 1 du programme : "),
+    ("slot", "fr", "Home Assistant refuse une condition d'un horaire. Vérifiez la condition 1 de cet horaire : "),
 ])
 async def test_a_program_with_a_condition_refused_by_home_assistant_is_not_saved(
         hass, hass_storage, freezer, hass_ws_client, where, language, text):

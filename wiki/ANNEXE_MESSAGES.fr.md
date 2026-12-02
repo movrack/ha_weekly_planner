@@ -47,7 +47,7 @@ Affichés à l’enregistrement d’un programme ou d’un horaire (carte, panne
 | La condition de déclencheur n'est pas utilisable ici | Retirer la condition de type déclencheur. |
 | Seul un administrateur peut ajouter ou modifier des conditions | Demander à un administrateur. |
 | Une condition est mal écrite | Corriger ou supprimer la condition. |
-| Home Assistant refuse une règle de ce programme. Vérifiez la condition {number} du programme : {error} (ou « …une règle d'un horaire. Vérifiez la condition {number} de cet horaire : {error} ») | Lire l’explication de Home Assistant, puis corriger la condition citée. |
+| Home Assistant refuse une condition de ce programme. Vérifiez la condition {number} du programme : {error} (ou « …une règle d'un horaire. Vérifiez la condition {number} de cet horaire : {error} ») | Lire l’explication de Home Assistant, puis corriger la condition citée. |
 
 ## Notifications
 

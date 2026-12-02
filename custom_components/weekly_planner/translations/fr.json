@@ -250,10 +250,10 @@
       "message": "Une condition est mal écrite"
     },
     "invalid_program_condition": {
-      "message": "Home Assistant refuse une règle de ce programme. Vérifiez la condition {number} du programme : {error}"
+      "message": "Home Assistant refuse une condition de ce programme. Vérifiez la condition {number} du programme : {error}"
     },
     "invalid_slot_condition": {
-      "message": "Home Assistant refuse une règle d'un horaire. Vérifiez la condition {number} de cet horaire : {error}"
+      "message": "Home Assistant refuse une condition d'un horaire. Vérifiez la condition {number} de cet horaire : {error}"
     }
   }
 }

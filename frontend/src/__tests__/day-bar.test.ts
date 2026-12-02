@@ -362,7 +362,7 @@ describe("wp-day-bar: the light of a conditional slot and the skipped slot", () 
     const en = flat(bar([span(L("skipped", reason))]).render());
     expect(en).toContain("Skipped today · Rule 1 is not met (person.a)");
     const fr = flat(bar([span(L("skipped", reason))], { lang: "fr" }).render());
-    expect(fr).toContain("Sauté aujourd’hui · La règle 1 n’est pas remplie (person.a)");
+    expect(fr).toContain("Sauté aujourd’hui · La condition 1 n’est pas remplie (person.a)");
   });
   it("a skipped slot stays on the bar with its own .skipped style, apart from .ignored and .paused", () => {
     const cls = (extra: any) => (flat(bar([span(undefined, extra)]).render()).match(/class="span ([a-z]*)/) ?? [])[1];

@@ -65,8 +65,8 @@ describe("light sentences", () => {
     ["en", { kind: "false", index: 2, type: "time" }, "Skipped today · Rule 3 is not met"],
     ["en", { kind: "invalid", index: 1, type: "device", entity_id: "light.x" }, "Skipped today · Rule 2 needs fixing (light.x)"],
     ["en", { kind: "invalid", index: 0, type: "template" }, "Skipped today · Rule 1 needs fixing"],
-    ["fr", { kind: "false", index: 0, type: "state", entity_id: "person.a" }, "Sauté aujourd’hui · La règle 1 n’est pas remplie (person.a)"],
-    ["fr", { kind: "invalid", index: 1, type: "sun" }, "Sauté aujourd’hui · Règle 2 à corriger"],
+    ["fr", { kind: "false", index: 0, type: "state", entity_id: "person.a" }, "Sauté aujourd’hui · La condition 1 n’est pas remplie (person.a)"],
+    ["fr", { kind: "invalid", index: 1, type: "sun" }, "Sauté aujourd’hui · Condition 2 à corriger"],
   ] as const)("adds the reason in %s: %j", (lang, reason, expected) => {
     expect(sentence("skipped", lang, reason as ConditionLight["reason"])).toBe(expected);
   });
