@@ -27,10 +27,10 @@ a plu.
    06:00, **Durée** **Jusqu’à une heure**, **Fin** 06:20, **Réglage** **Arrosage**, **Enregistrer**.
 4. Toucher la ligne **Le reste du temps**, choisir **Arrêt**, puis **Enregistrer**.
 5. Dans la **Liste des programmes** du panneau, ouvrir « Arrosage du jardin », onglet **Général**. Sous **Conditions
-   du programme**, toucher **Ajouter une condition** : l’entité `sensor.pluviometre_24h`, la comparaison **est
-   inférieur à**, la valeur `2`. Toucher **Enregistrer**.
+   du programme**, toucher **Modifier les conditions**, ajouter une condition de type **État numérique** : l’entité
+   `sensor.pluviometre_24h`, **Au-dessous de** `2`. Toucher **Appliquer**, puis **Enregistrer**.
 
-<!-- CAPTURE: recette-arrosage-condition | La Fiche du programme, onglet Général, avec la condition « sensor.pluviometre_24h est inférieur à 2 » sous Conditions du programme | 360 ; démo : programme « Arrosage du jardin », une électrovanne, un capteur de pluie -->
+<!-- CAPTURE: recette-arrosage-condition | La Fiche du programme, onglet Général, avec la phrase de la condition « sensor.pluviometre_24h est inférieur à 2 » et le bouton Modifier les conditions sous Conditions du programme | 360 ; démo : programme « Arrosage du jardin », une électrovanne, un capteur de pluie -->
 
 ## Résultat
 
@@ -39,10 +39,10 @@ tombés ces dernières 24 heures. Sinon, la vanne reste fermée. Les autres jour
 
 ## À savoir
 
-- Si la pluie commence pendant l’arrosage, la condition devient fausse, et la vanne reçoit **Arrêt** après le
-  délai **Attendre avant d’appliquer un changement de condition** des
-  [réglages de l’intégration](CONFIGURATION.fr.md#réglages-de-lintégration) (2 minutes au départ).
-- Si le capteur de pluie est indisponible, Weekly Planner garde la dernière valeur connue ([Lexique](LEXIQUE.fr.md#conditions)).
+- La condition est lue **une seule fois**, à 6 h. Si la pluie commence pendant l’arrosage, il continue jusqu’à
+  6 h 20, où la vanne reçoit **Arrêt**. Si elle était trop forte à 6 h, l’arrosage est sauté pour ce jour-là, même
+  si le capteur redescend ensuite ([Les conditions](GUIDE_CONDITIONS.fr.md)).
+- Si le capteur de pluie est indisponible à 6 h, la condition est fausse : l’arrosage est sauté ce jour-là.
 - Pour ne pas arroser un jour précis (des invités au jardin), mettre le programme en pause pour 1 jour :
   [Pause, saut et suspension](GUIDE_PAUSE_SAUT.fr.md#mettre-un-programme-en-pause). Une vanne ouverte à ce moment-là
   reçoit **Arrêt**.

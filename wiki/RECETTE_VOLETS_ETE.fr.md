@@ -30,13 +30,13 @@ horaires se règlent donc dans deux programmes séparés, qui ne marchent que l�
    **Début** 12:00, **À cette heure seulement**, **Réglage** **Mi-fermé**. Cocher l’autre volet sous
    **Aussi pour :**, puis **Enregistrer**.
 3. Dans la **Liste des programmes** du panneau, ouvrir « Volets d’été : fermer », onglet **Général**. Sous
-   **Conditions du programme**, toucher **Ajouter une condition** deux fois :
-   - `sensor.season`, la comparaison **est**, la valeur `summer` ;
-   - `sensor.temperature_exterieure`, la comparaison **est supérieur à**, la valeur `24`.
+   **Conditions du programme**, toucher **Modifier les conditions** et ajouter deux conditions :
+   - de type **État** : `sensor.season`, l’état `summer` ;
+   - de type **État numérique** : `sensor.temperature_exterieure`, **Au-dessus de** `24`.
 
-   Toucher **Enregistrer**.
+   Toucher **Appliquer**, puis **Enregistrer**. Les deux doivent être vraies.
 4. Créer de même le programme « Volets d’été : rouvrir » avec les mêmes volets : un horaire **Tous les jours** à
-   18:00, **À cette heure seulement**, **Ouvert**. Sa seule condition : `sensor.season` **est** `summer`.
+   18:00, **À cette heure seulement**, **Ouvert**. Sa seule condition : `sensor.season` a l’état `summer` (type **État**).
 
 ## Résultat
 
@@ -50,9 +50,9 @@ soleil.
   condition de température sur le programme qui rouvre, les volets resteraient à 30 % jusqu’au coucher du soleil.
 - Chaque horaire n’est envoyé qu’une fois, à son heure. Un volet que vous bougez à la main reste là où vous l’avez
   mis jusqu’au prochain horaire.
-- Un changement de condition est pris en compte après le délai **Attendre avant d’appliquer un changement de
-  condition** des [réglages de l’intégration](CONFIGURATION.fr.md#réglages-de-lintégration) (2 minutes au départ).
-  La température lue à 12 h compte : elle est vérifiée à l’heure de l’horaire.
+- Les conditions sont lues **une seule fois**, à 12 h : la température de midi décide pour la journée, même si elle
+  retombe ensuite. Si un capteur est indisponible à 12 h, la condition est fausse et les volets ne bougent pas
+  ([Les conditions](GUIDE_CONDITIONS.fr.md)).
 - Gardez **Le reste du temps** sur **Laisser tel quel** dans ces deux programmes : ils n’ont pas d’heure de fin, et
   ils partagent leurs volets avec le programme habituel ([Les priorités](PRIORITES.fr.md#la-règle)).
 

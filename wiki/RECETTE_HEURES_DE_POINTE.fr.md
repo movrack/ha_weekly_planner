@@ -25,13 +25,14 @@ reprendre son programme.
    programme de sa pièce (par exemple **Éco**). Pour changer d’appareil, toucher sa pastille sous **Appareil**.
 4. Placer **Heures de pointe** **en premier** dans l’**Ordre des priorités**
    ([Les priorités](PRIORITES.fr.md#changer-lordre)).
-5. Dans l’onglet **Général** de « Heures de pointe », sous **Conditions du programme**, toucher **Ajouter une
-   condition** : l’entité de pointe **est** `on`.
+5. Dans l’onglet **Général** de « Heures de pointe », sous **Conditions du programme**, toucher **Modifier les
+   conditions**, ajouter une condition de type **État** : l’entité de pointe, l’état `on`. Toucher **Appliquer**,
+   puis **Enregistrer**.
 6. Laisser les programmes de chaque pièce tels quels.
 
 ## Résultat
 
-Un jour normal, rien ne change : la condition est fausse. Un jour de pointe, tous les radiateurs passent à 17 °C à
+Un jour normal, rien ne change : la condition est fausse à 17 h et l’horaire est sauté. Un jour de pointe, tous les radiateurs passent à 17 °C à
 17 h. À 20 h, chacun reprend le réglage de l’horaire de sa pièce s’il y en a un en cours (20 °C au salon, par
 exemple), sinon son **Le reste du temps**.
 
@@ -41,9 +42,9 @@ exemple), sinon son **Le reste du temps**.
   en premier qui s’applique quand aucun horaire n’est en cours, même quand ses conditions sont fausses. Avec
   « Laisser tel quel », les radiateurs ne recevraient plus leur **Le reste du temps** habituel et gardent leur
   dernier réglage. D’où l’étape 3.
-- Un changement de l’entité de pointe est pris en compte après le délai **Attendre avant d’appliquer un changement de
-  condition** des [réglages de l’intégration](CONFIGURATION.fr.md#réglages-de-lintégration) (2 minutes au départ).
-  Si la condition devient fausse au milieu de la pointe, le programme rend la main après ce délai.
+- La condition est lue **une seule fois**, à 17 h. Si l’entité de pointe repasse à `off` avant 20 h, les radiateurs
+  restent à 17 °C jusqu’à 20 h ; si elle ne passe à `on` qu’après 17 h, la pointe de ce jour est sautée
+  ([Les conditions](GUIDE_CONDITIONS.fr.md)). Une entité de pointe indisponible à 17 h compte comme fausse.
 
 ---
 

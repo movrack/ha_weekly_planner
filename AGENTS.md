@@ -258,8 +258,9 @@ ignored by Git; it holds notes and the inter-AI channel shared by all AI tools (
   and a wall-clock ceiling on the BEST of several runs, set to 5-10x the median measured on a laptop. The `BUDGETS` /
   `OPS` dicts at the top of each file carry the measured values in comments. A failure means a real regression (or a
   much slower machine: re-measure with `uv run --group test python scripts/bench.py`, never just raise a budget).
-- No single callback of ours may hold the Home Assistant loop for more than 50 ms. The condition-triggered full
-  recompute still breaks this (`xfail(strict=True)` in `test_performance.py`): remove the marker when it is fixed.
+- No single callback of ours may hold the Home Assistant loop for more than 50 ms. A change of a condition's entity
+  never starts a full recompute (conditions are read once at the start of a slot, spec § 5.6); it only refreshes the
+  card's lights, and `test_a_condition_burst_refreshes_only_the_lights_within_budget` keeps that under the budget.
 - `scripts/bench.py` prints best/median per scenario (not run in CI).
 
 ## Deploying to a real instance

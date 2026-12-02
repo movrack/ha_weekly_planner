@@ -27,9 +27,9 @@ programme de base. Les autres semaines, la chambre reste à 16 °C le jour et 14
    maison ».
 4. Placer **Semaine enfants** **avant** « Base maison » dans l’**Ordre des priorités**
    ([Les priorités](PRIORITES.fr.md#changer-lordre)).
-5. Dans l’onglet **Général** de « Semaine enfants », sous **Conditions du programme**, toucher **Ajouter une
-   condition**. Choisir l’entité `input_boolean.enfants_presents`, la comparaison **est** et la valeur attendue
-   `on`.
+5. Dans l’onglet **Général** de « Semaine enfants », sous **Conditions du programme**, toucher **Modifier les
+   conditions**, ajouter une condition de type **État** : l’entité `input_boolean.enfants_presents`, l’état `on`.
+   Toucher **Appliquer**, puis **Enregistrer**.
 
 ## Résultat
 
@@ -42,8 +42,8 @@ passe à 14 °C pour la nuit.
 - Donnez **le même Le reste du temps** aux deux programmes. Le reste du temps qui s’applique est toujours celui du
   programme placé en premier, **même quand ses conditions sont fausses** : avec « Laisser tel quel » dans « Semaine
   enfants », la chambre resterait à sa dernière température la nuit des semaines sans enfants.
-- Un changement de l’interrupteur est pris en compte après le délai **Attendre avant d’appliquer un changement de
-  condition** des [réglages de l’intégration](CONFIGURATION.fr.md#réglages-de-lintégration) (2 minutes au départ).
+- L’interrupteur est lu **au début de chaque horaire** (6 h 30, puis 16 h) : le basculer en cours d’horaire ne
+  change rien avant le début suivant. Pensez à le régler la veille ([Les conditions](GUIDE_CONDITIONS.fr.md)).
 - Si vous n’utilisez pas encore les modes, deux modes « Avec enfants » et « Sans enfants » font aussi l’affaire avec
   un seul programme. Les priorités sont préférables quand le mode sert déjà à autre chose (présent, absent,
   vacances) : elles évitent de multiplier les modes.

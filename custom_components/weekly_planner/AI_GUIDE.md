@@ -29,7 +29,7 @@ target entity accepts.
    - `pause` (`program_id`, `days`: 1 to 365) — suspend a program, it resumes by itself; `resume` (`program_id`) — resume now;
    - `reload` — reload the integration and re-read the YAML file.
 5. **Why did something (not) happen?** Program switch attributes, Repairs (missing entities, invalid
-   YAML), the logbook and the Home Assistant log (`custom_components.weekly_planner`).
+   YAML, conditions to fix), the logbook and the Home Assistant log (`custom_components.weekly_planner`).
 
 ## 2. Configure by editing the YAML file (recommended for agents)
 1. Copy `example.yml` (this folder) as a starting point; it is validated by the test suite.
@@ -42,6 +42,15 @@ target entity accepts.
    previous state keeps running.
 5. A save made in the card rewrites the file (comments are lost). Back it up before big edits.
 
+**Conditions** (program and slot key `conditions:`): a list of Home Assistant automation conditions, the same YAML as in an
+automation (`condition: state` / `numeric_state` / `template` / `time` / `sun` / `zone` / `device` / `and` / `or` / `not`;
+never `trigger`; at most 10 per list, 3 levels of `and` / `or` / `not`). A slot starts if the conditions of its program
+**and** its own are true. They are read **once**, when the start really applies: true runs the slot to its end, false skips
+that occurrence (neither start nor end) even if the condition turns true later. Unavailable or unknown is false; a removed
+entity makes the list invalid (slot skipped, Repairs issue `invalid_conditions`). A duration is `for:` inside the condition.
+Writing conditions needs an administrator, and a bad list is refused with nothing changed. Example:
+`conditions: [{condition: numeric_state, entity_id: sensor.rain_24h, below: 2}]`.
+
 Rules the validator enforces (same as the card): a slot has `id`, `start`, optional `end` (no `end` =
 one-shot), `label`; times are `{time: "HH:MM"}` (end up to `24:00`) or solar
 `{sun: sunrise|sunset, offset: minutes, earliest: "HH:MM", latest: "HH:MM"}`; slots of a day must not
@@ -51,7 +60,7 @@ service must be accepted by the target entity.
 
 ## 3. Other interfaces
 - **Websocket API** `weekly_planner/*` (the card uses it): `get`, `subscribe`, program and label
-  save/delete with an optimistic `revision`. Prefer the YAML file for agents.
+  save/delete with an optimistic `revision`, and the read-only `conditions/subscribe` (the ✓/✗ light of conditional slots). Prefer the YAML file for agents.
 - **Dashboard**: the Lovelace card `custom:weekly-planner-card`; see "Dashboard configuration" in
   https://github.com/movrack/ha_weekly_planner/blob/main/wiki/REFERENCE.md
 

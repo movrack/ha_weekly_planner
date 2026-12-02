@@ -21,6 +21,9 @@ Ce projet a été réalisé avec l’aide d’agents d’intelligence artificiel
 - **Une semaine par appareil** : des horaires avec un début, une fin facultative et les jours concernés.
 - **Des réglages partagés** : un réglage se nomme une fois (« Confort », « Fermé ») avec son action ou sa
   scène Home Assistant, et sert dans tous les programmes.
+- **Des conditions comme dans Home Assistant** : un programme et chaque horaire peuvent porter les mêmes conditions
+  qu’une automatisation (état, nombre, modèle, heure, soleil…), lues une seule fois au début de l’horaire ; une
+  condition fausse saute cet horaire pour la journée. Seuls les administrateurs les écrivent.
 - **Le reste du temps** : un réglage par défaut facultatif pour chaque appareil, en dehors de ses horaires.
 - **Soleil et délai aléatoire** : début ou fin au lever ou au coucher du soleil, avec un décalage, une
   heure au plus tôt et au plus tard, et un délai aléatoire facultatif.
@@ -305,7 +308,7 @@ repos, quand son fichier a changé.
 - Un changement fait à la main sur un appareil n’est ni détecté ni annulé ; il peut apparaître sur le graphique. Il reste jusqu’à la prochaine frontière d’horaire, où le programme reprend la main. Exemple : 18 °C de 10:00 à 20:00, puis 17 °C de 20:00 à 21:00 ; un réglage à 20 °C à 12:00 reste jusqu’à 20:00, puis 17 °C est envoyé.
 - Un horaire sans fin est envoyé une fois et n’est pas rejoué une fois son heure passée.
 - Le filtre Pièce de la carte vise la pièce donnée au programme, pas les pièces Home Assistant de ses appareils.
-- Le formulaire ne propose pas de conditions par horaire ; les conditions se règlent pour tout le programme.
+- Une condition est lue une seule fois, au début de l’horaire : si elle devient fausse ensuite, l’horaire continue ; si elle était fausse au début, l’horaire est sauté pour la journée. Seuls les administrateurs écrivent des conditions. Les appareils cités dans un modèle ou visés par zone, étiquette ou appareil ne sont pas suivis en direct (le feu est rafraîchi chaque minute).
 - La partie enregistrée du graphique dépend de l’historique de Home Assistant.
 - `/config/www/weekly_planner.yml` est servi **sans authentification** à l’adresse
   `http://<votre-ha>/local/weekly_planner.yml`. Les horaires, jours fériés compris, révèlent quand la

@@ -21,6 +21,9 @@ This project was developed with the assistance of AI agents.
 - **A week for each device**: schedules with a start, an optional end and the days they apply to.
 - **Shared settings**: name a setting once (“Comfort”, “Closed”) with its Home Assistant action or
   scene, and reuse it in every program.
+- **Conditions as in Home Assistant**: a program and each schedule can carry the same conditions as an
+  automation (state, number, template, time, sun…), read once when the schedule starts; a false condition skips
+  that schedule for the day. Only administrators write them.
 - **The rest of the time**: an optional default setting for each device outside its schedules.
 - **Sun and random delay**: start or end at sunrise or sunset, with an offset, earliest and latest
   limits, and an optional random delay.
@@ -298,7 +301,7 @@ restart Home Assistant. An open card reloads by itself once idle when its bundle
 - A manual change on a device is not detected or undone; it may be shown on the chart. It stays until the next schedule boundary, where the planner takes control back. Example: 18 °C from 10:00 to 20:00, then 17 °C from 20:00 to 21:00; a change to 20 °C at 12:00 stays until 20:00, then 17 °C is sent.
 - A schedule that has no end is sent once and is not replayed after its time has passed.
 - The room filter of the card matches the room given to a program, not the Home Assistant rooms of its devices.
-- Schedules cannot have their own conditions in the form; conditions are set for the whole program.
+- A condition is read once, when the schedule starts: if it turns false later the schedule keeps running, and if it was false at the start the schedule is skipped for that day. Writing conditions is reserved to administrators. Devices cited inside a template or targeted by zone, label or device are not watched live (the light refreshes every minute).
 - The recorded part of the chart depends on the Home Assistant history.
 - `/config/www/weekly_planner.yml` is served **without authentication** at
   `http://<your-ha>/local/weekly_planner.yml`. The schedules, day-off times included, reveal when the

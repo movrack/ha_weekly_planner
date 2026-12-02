@@ -184,6 +184,15 @@ Home Assistant pour l’appareil.
 
 <!-- CAPTURE: carte-graphique-zoom | Le graphique zoomé sur la matinée, avec la fenêtre de 6 h à 10 h et le bouton « Revenir au jour sélectionné » | démo : thermostat du salon, historique de la veille -->
 
+### Les conditions sur les barres
+
+Un horaire qui a des conditions (celles de son programme ou les siennes) porte un **feu**, un rond avec un signe :
+✓ pour **Démarrera** ou **Démarré**, ✗ pour **Condition fausse maintenant**, **Sauté aujourd’hui** ou **Condition
+invalide**. La forme dit le sens, pas seulement la couleur. Un horaire sauté reste sur la barre, **grisé**, et sa
+bulle (lue aussi à voix haute) donne la raison, par exemple « La condition 1 (état, sensor.pluviometre_24h) est
+fausse ». Pour un horaire à venir, la bulle précise que le feu est « selon l’état actuel ; les conditions d’heure et de
+soleil sont lues au début ». Poser et comprendre les conditions : [Les conditions](GUIDE_CONDITIONS.fr.md).
+
 ### Zoomer sur les barres et les cadrans
 
 Les barres de la journée (Aujourd’hui, Semaine, Comparateur) et les cadrans se zooment pour lire une plage précise,

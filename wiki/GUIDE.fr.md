@@ -18,6 +18,7 @@ Choisissez ce que vous voulez faire. Chaque page se lit seule, en quelques étap
 | Fermer le volet au coucher du soleil | [Suivre le soleil](GUIDE_SOLEIL.fr.md) |
 | Des horaires différents selon Maison, Absent, Vacances… | [Des horaires selon le mode](GUIDE_MODES.fr.md) |
 | D’autres horaires les jours fériés | [Les jours fériés](GUIDE_JOUR_FERIE.fr.md) |
+| Ne faire partir un horaire que si une règle est vraie (pluie, froid, télétravail) | [Les conditions](GUIDE_CONDITIONS.fr.md) |
 | Mettre en pause, sauter un changement, tout suspendre | [Pause, saut et suspension](GUIDE_PAUSE_SAUT.fr.md) |
 | Changer ce que montre la carte, l’ordre de la liste, l’heure | [Changer la présentation](GUIDE_PRESENTATION.fr.md) |
 | Comprendre ce qui s’est passé | [Comprendre ce qui s’est passé](GUIDE_COMPRENDRE.fr.md) |

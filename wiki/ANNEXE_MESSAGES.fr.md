@@ -6,7 +6,7 @@ Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la public
 
 Les messages que Weekly Planner montre dans Home Assistant, tels qu’ils s’écrivent, avec ce qu’il faut faire. Les messages de la carte et du panneau sont expliqués dans les pages où ils apparaissent ([Les réglages et leurs actions](REGLAGES.fr.md), [Entités, services et automatisations](ENTITES_SERVICES.fr.md)). Cette page est générée à partir des fichiers de traduction de l’intégration.
 
-Sur cette page : [Réglages de l’intégration](#réglages-de-lintégration) · [Réparations](#réparations) · [Notifications](#notifications) · [Messages des actions et des valeurs lues](#messages-des-actions-et-des-valeurs-lues).
+Sur cette page : [Réglages de l’intégration](#réglages-de-lintégration) · [Réparations](#réparations) · [Conditions refusées](#conditions-refusées) · [Notifications](#notifications) · [Messages des actions et des valeurs lues](#messages-des-actions-et-des-valeurs-lues).
 
 ## Réglages de l’intégration
 
@@ -33,6 +33,21 @@ Affichées dans **Paramètres → Système → Réparations**. `{…}` est rempl
 | **Weekly Planner : fichier YAML ignoré** : Le fichier weekly_planner.yml de /config/www n'a pas été importé et rien n'a été modifié : {error}. Corrigez le fichier ; il est relu dans les 30 secondes. | Corriger le fichier `weekly_planner.yml` : il est relu dans les 30 secondes ([Le fichier de configuration YAML](CONFIGURATION.fr.md#le-fichier-de-configuration-yaml)). |
 | **Weekly Planner : un mode ne correspond à aucune option** : Ces modes ont des horaires mais ne sont plus une option du sélecteur de mode : {modes}. Ils sont conservés, inactifs, et rien n'a été effacé. Options qu'aucun programme n'utilise encore : {options}. Ouvrez l'écran des horaires pour rattacher chaque mode à une option, ou le supprimer. | Dans l’écran des horaires, rattacher le mode à une option du sélecteur, ou supprimer ses horaires ([Modes, lecture seule et limites](REGLAGES.fr.md#modes-lecture-seule-et-limites)). |
 | **Weekly Planner : entité de jour férié absente** : L'entité de jour férié {entity} n'existe pas. Les réglages Jour férié sont gardés, mais chaque jour est un jour normal. Choisissez une autre entité dans les réglages de Weekly Planner, ou rétablissez-la. | Choisir une autre entité dans **Configurer → Réglages**, ou remettre celle-ci dans Home Assistant ([Les jours fériés](GUIDE_JOUR_FERIE.fr.md)). |
+| **Weekly Planner : conditions converties** : Les conditions des programmes et des horaires utilisent maintenant les conditions d'automatisation de Home Assistant ; … une condition est lue une seule fois, au début de l'horaire ; un appareil indisponible la rend fausse, sauf une condition « n'est pas », qui est alors vraie ; … Programmes convertis : {converted}. Attente supprimée : {debounce_dropped}. Gardées telles quelles car impossibles à convertir (leurs horaires sont sautés tant que vous ne les corrigez pas) : {invalid}. | Lire [Les conditions](GUIDE_CONDITIONS.fr.md#conditions-converties-automatiquement), vérifier les programmes cités, corriger les conditions gardées telles quelles. L’avis ne s’affiche qu’une fois ; le fermer dans Réparations. |
+| **Weekly Planner : conditions à corriger** : Certaines conditions ne fonctionnent plus, par exemple parce qu'un appareil ou une entité a été supprimé. Leurs horaires sont sautés tant que vous ne les corrigez pas, le reste ne change pas. Pour corriger : ouvrez le programme ou l'horaire, puis modifiez ou supprimez la condition. Concernés : {lists} | Ouvrir le programme ou l’horaire cité, **Modifier les conditions**, changer ou supprimer la condition. L’avis disparaît tout seul une fois tout corrigé. |
+
+## Conditions refusées
+
+Affichés à l’enregistrement d’un programme ou d’un horaire (carte, panneau, fichier YAML) ; rien n’est enregistré.
+
+| Message | Que faire |
+|---|---|
+| Une liste contient au plus 10 conditions | Regrouper ou supprimer des conditions. |
+| Les conditions s'imbriquent sur 3 niveaux au plus (et, ou, non) | Simplifier les groupes **Et** / **Ou** / **Non**. |
+| La condition de déclencheur n'est pas utilisable ici | Retirer la condition de type déclencheur. |
+| Seul un administrateur peut ajouter ou modifier des conditions | Demander à un administrateur. |
+| Une condition est mal écrite | Corriger ou supprimer la condition. |
+| Home Assistant refuse une règle de ce programme. Vérifiez la condition {number} du programme : {error} (ou « …une règle d'un horaire. Vérifiez la condition {number} de cet horaire : {error} ») | Lire l’explication de Home Assistant, puis corriger la condition citée. |
 
 ## Notifications
 

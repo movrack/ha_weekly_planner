@@ -149,8 +149,8 @@ Un changement extérieur (utilisateur, autre automatisation) reste donc en place
   (resynchronisation, § 5.8), le dernier ponctuel de moins de 24 h.
 
 ### 5.6 Conditions et Vacances (D9, revu par #62)
-Spécification approuvée le 2026-12-01 (#62, entretien puis revue nemesis et essai de faisabilité), à implémenter ; elle
-remplace les règles précédentes (entité/opérateur/valeur, dernière valeur connue, anti-rebond global, condition qui
+Spécification approuvée le 2026-12-01 (#62, entretien puis revue nemesis et essai de faisabilité), implémentée et
+déployée (liste d'avancement : § 41) ; elle remplace les règles précédentes (entité/opérateur/valeur, dernière valeur connue, anti-rebond global, condition qui
 termine un horaire en cours). Principe : **comme Home Assistant**.
 
 **Format, validation, stockage**
@@ -172,8 +172,10 @@ termine un horaire en cours). Principe : **comme Home Assistant**.
 - Vérificateur de HA (`async_conditions_from_config`), un par liste, créé au chargement ou à l'enregistrement, fermé
   (`async_unload`) à la modification, la suppression ou le déchargement. Chaque condition est évaluée une par une pour
   donner la **raison** (trace de HA, première condition fausse).
-- **Indisponible / inconnu / entité supprimée** : règles de HA (faux). Un avertissement au journal au plus une fois par
-  condition et par jour.
+- **Entité supprimée** : une entité (ou un appareil, une intégration) qui n'existe plus rend la liste **invalide** à la
+  compilation (HA refuse la liste, Q5) : la liste est gardée, l'horaire est sauté avec la raison « condition invalide »,
+  feu ✗ et avis Réparations. **Indisponible / inconnu** à l'exécution : règles de HA (faux ; `not` + `state` est vrai).
+  Un avertissement au journal au plus une fois par condition et par jour.
 - **Durée** : seulement `for:` sur la condition, comme HA (accepté par `state` sans attribut ; `numeric_state` et les
   attributs n'ont pas de `for:`, comme dans HA). Pas d'anti-rebond propre, aucune valeur de condition conservée.
 - **Démarrage** : HA ne relit pas l'historique pour `state` (`last_changed` repart au démarrage). La première lecture d'un
@@ -203,10 +205,12 @@ termine un horaire en cours). Principe : **comme Home Assistant**.
 - « Sauté par condition » se distingue du saut manuel (`skip_next`) : raison, feu et lecture vocale différents.
 
 **Carte**
-- Formulaire du programme (onglet Général) et formulaire d'un horaire : un résumé, une phrase par condition (reprendre
-  les phrases de l'éditeur de HA si possible ; sinon nos phrases pour les types courants et « Condition avancée »), et un
-  bouton « Modifier les conditions » qui ouvre l'éditeur de conditions de HA (`ha-selector` `condition`, traductions
-  chargées par `hass.loadFragmentTranslation('config')`) dans une fenêtre.
+- Formulaire du programme (onglet Général) et formulaire d'un horaire : un résumé, une phrase par condition (les phrases
+  de l'éditeur de HA (`describeCondition`) ne sont pas accessibles à une carte : phrases propres pour `state`,
+  `numeric_state`, `time`, `sun`, `zone`, `and` / `or` / `not`, « Condition d'appareil » pour `device`, « Condition
+  personnalisée » sinon), et un bouton « Modifier les conditions » qui ouvre l'éditeur de conditions de HA (`ha-selector` `condition`, traductions
+  chargées par `hass.loadFragmentTranslation('config')`) dans notre fenêtre `wp-dialog` (Appliquer / Annuler dans la
+  fenêtre). Non-administrateur ou éditeur de HA absent : le bouton reste, grisé, avec sa raison.
 - Un horaire sauté reste sur la barre, grisé, avec sa raison dans la bulle et la lecture vocale.
 - Tout horaire à condition porte un **feu** : ✓ dans un rond (vrai : « démarrera » ou « parti ») ou ✗ dans un rond
   (faux : « condition fausse maintenant », « sauté aujourd'hui » ou « condition invalide ») ; la forme porte
@@ -526,7 +530,14 @@ Planner » (`integration_type: service`) ; un `select` par programme nommé « M
   entities{entité: segment, target, suppressed, pending}, read_only, can_edit, card_version, defaults{reapply, priority}}`
   (`defaults` : champ additif, valeurs par défaut du serveur — option `reapply_default`, `DEFAULT_PRIORITY` = 10 — dont la carte
   initialise les nouveaux programmes, avec repli vrai / 10) ; `get` ajoute `is_admin` ;
-  `subscribe` renvoie l'instantané à chaque changement ; `can_edit` est calculé par connexion.
+  `subscribe` renvoie l'instantané à chaque changement ; `can_edit` est calculé par connexion, comme
+  `can_edit_conditions` (champ additif, vrai pour un administrateur : écrire des conditions leur est réservé, § 5.6).
+- `conditions/subscribe` (#62, lecture seule, ouvert à tous) : abonnement au **feu** des horaires à condition ; pousse
+  `{date, programs: {programme: {slots: {horaire: {state, reason?, at}}}}}` quand il change, `state` ∈ `will_start |
+  started | false_now | skipped | invalid`, `reason` = `{kind: "false" | "invalid", index, type, entity_id?, detail?}`.
+  Au plus une poussée par seconde ; ne relance ni le calcul du plan ni la publication des plannings natifs. Rafraîchi
+  quand une entité citée change, à chaque nouvelle décision et chaque minute seulement tant qu'une liste en a besoin
+  (modèles, `time`, `sun`, échéances de `for:`).
   Champs additifs (#54) : `holiday_entity` (null = fonction masquée), `holiday_invert`, `holiday_today` (aujourd'hui est
   férié, après anti-rebond ou attente de minuit) ; `status{programme}.holiday` présent seulement quand le férié change la
   journée du programme : `{copy: 0..6}` ou `{own: true}`.
@@ -1216,3 +1227,18 @@ Marque « pas d’avance nécessaire » : quand IHP répond « démarrer à l’
 Un seul acteur par thermostat : si un appareil IHP commande lui-même le thermostat (planificateur autre qu’un planning natif `schedule.*`, source de réveil, ou « Drive Native Schedules » activé), Weekly Planner n’anticipe pas ce thermostat, ni en Automatique ni en Fixe. Un planning natif seul, sans pilotage direct, laisse IHP calculer sans rien commander : Weekly Planner garde la main. La commande d’enregistrement de l’anticipation est refusée en lecture seule.
 
 L’anticipation est une exception explicite au §5.3 : un changement extérieur pendant l’intervalle d’anticipation supprime les écritures anticipées suivantes jusqu’au début normal de l’horaire. Elle n’ajoute pas de dérogation générale aux horaires ordinaires. Dans un même programme, une anticipation active survit aux frontières normales intermédiaires ; les autres programmes suivent toujours le §5.4 bis.
+
+## 41. Conditions au format Home Assistant (#62)
+
+Contrat : § 5.6. Plan de travail : `docs/PLAN_HA_CONDITIONS.md` tant que le travail est en cours ; décisions durables dans DECISIONS (2026-12-01 et suite).
+
+- [x] Convertisseur de l'ancien format, sauvegarde, version mineure 5 du stockage, import du miroir YAML, avis Réparations unique, option `debounce_min` retirée.
+- [x] Livre des décisions du jour (clé programme, horaire, date locale), purge après 2 jours, héritage des morceaux d'un horaire coupé ou découpé.
+- [x] Adaptateur des conditions de Home Assistant (une liste = un vérificateur, première condition fausse comme raison) et validation (10 conditions, 3 niveaux, pas de `trigger`).
+- [x] Lecture une seule fois au début réel de l'horaire (stabilisation, férié, départ anticipé), horaire sauté sans début ni fin, attente au démarrage (10 min au plus).
+- [x] Reprise, resynchronisation et `apply_now` gardent la décision ; planning natif publié comme si l'horaire allait partir, retiré s'il est sauté.
+- [x] Listes devenues invalides gardées, horaire sauté, avis Réparations ; droits : conditions réservées aux administrateurs (`can_edit_conditions`).
+- [x] Canal du feu `conditions/subscribe` (lecture seule, sans recalcul ni publication).
+- [x] Carte : phrases par condition, champ de conditions avec l'éditeur de HA dans une fenêtre, feu ✓ / ✗ et horaire sauté grisé sur les barres, traductions.
+- [x] Documentation : SPEC, DECISIONS, CHANGELOG, README EN et FR, wiki, guide pour agents, exemple YAML.
+- [ ] Revues (parker, mamy, ally, c3po, nemesis), corrections, déploiement et resynchronisation du wiki GitHub.

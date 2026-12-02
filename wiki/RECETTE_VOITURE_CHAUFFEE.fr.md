@@ -29,8 +29,8 @@ avec les enfants, seulement s’il fait moins de 10 °C dehors, et l’arrêter 
 3. Ouvrir **Horaires**, **Ajouter un horaire** : sous **Jours**, toucher samedi. **Début** 10:30, **Durée** **À cette
    heure seulement**, **Réglage** **Appuyer**, **Enregistrer**.
 4. Dans la **Liste des programmes**, ouvrir « Voiture : lancer », onglet **Général**. Sous **Conditions du
-   programme**, toucher **Ajouter une condition** : `sensor.temperature_exterieure`, la comparaison **est inférieur
-   à**, la valeur `10`. Toucher **Enregistrer**.
+   programme**, toucher **Modifier les conditions**, ajouter une condition de type **État numérique** :
+   `sensor.temperature_exterieure`, **Au-dessous de** `10`. Toucher **Appliquer**, puis **Enregistrer**.
 5. Recommencer les étapes 1 à 3 pour « Voiture : arrêter », avec le bouton d’arrêt, à 11:00, **sans condition** :
    l’arrêt est envoyé même s’il fait plus de 10 °C.
 
@@ -42,10 +42,10 @@ jour, il ne se passe rien.
 
 ## À savoir
 
-- La condition est regardée à 10 h 30 seulement : une fois le préchauffage lancé, un changement de température ne
+- La condition est lue **une seule fois**, à 10 h 30 : une fois le préchauffage lancé, un changement de température ne
   l’arrête pas. C’est l’arrêt de 11 h qui le fait.
-- Si le capteur de température est indisponible, Weekly Planner garde la dernière valeur connue
-  ([Lexique](LEXIQUE.fr.md#conditions)).
+- Si le capteur de température est indisponible à 10 h 30, la condition est fausse : le préchauffage est sauté ce
+  samedi-là ([Les conditions](GUIDE_CONDITIONS.fr.md)).
 - Un samedi sans club : mettre les deux programmes en pause pour 1 jour
   ([Pause, saut et suspension](GUIDE_PAUSE_SAUT.fr.md#mettre-un-programme-en-pause)).
 - Pour partir à une autre heure, changer le **Début** des deux horaires.

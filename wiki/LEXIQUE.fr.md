@@ -74,28 +74,19 @@ Détail : [Les jours fériés](GUIDE_JOUR_FERIE.fr.md).
 
 ## Conditions
 
-Une **condition** est une règle qui doit être vraie pour qu’un programme agisse. Exemple : « le capteur de présence
-de la maison est `on` », ou « la température extérieure est inférieure à 5 ». Elles se règlent dans la **Fiche du
-programme**, onglet **Général**, sous **Conditions du programme** ; **toutes** doivent être vraies.
+Une **condition** est une règle qui doit être vraie pour qu’un horaire parte. Exemple : « le capteur de présence de
+la maison est `on` », ou « la température extérieure est inférieure à 5 ». C’est la même condition que dans une
+automatisation de Home Assistant. Elles se règlent sur le **programme** (**Fiche du programme**, onglet **Général**,
+sous **Conditions du programme**) et/ou sur un **horaire** (**Conditions de cet horaire**), avec le bouton **Modifier
+les conditions** ; **toutes** celles du programme et de l’horaire doivent être vraies. Seuls les administrateurs les
+écrivent.
 
-Chaque condition a :
+La condition est lue **une seule fois**, au début de l’horaire. Vraie : l’horaire va jusqu’au bout. Fausse : il est
+**sauté pour ce jour-là**, grisé sur la barre, avec un ✗. Un appareil indisponible rend la condition fausse ; un
+appareil supprimé la rend invalide (avis dans **Réparations**). Une condition fausse ne fait rien perdre : un autre
+programme ou **Le reste du temps** peut s’appliquer ([Les priorités](PRIORITES.fr.md)).
 
-- un **Appareil** (une entité de Home Assistant : capteur, interrupteur, entrée…) ;
-- **Ce qu’on vérifie (facultatif)** : un attribut, par exemple `temperature` ; sans lui, c’est l’état de l’appareil ;
-- une **Comparaison** : **est**, **n’est pas**, **est inférieur à**, **est supérieur à** ;
-- une **Valeur attendue** : par exemple `20`, `on` (allumé) ou `off` (éteint).
-
-**Ajouter une condition** en ajoute une ; **Supprimer cette condition** la retire. Une condition fausse ne fait
-rien perdre : le programme ne commande pas, et un autre programme ou **Le reste du temps** peut s’appliquer
-([Les priorités](PRIORITES.fr.md)). Les conditions se règlent par programme, pas par horaire.
-
-Deux précisions :
-
-- Si l’appareil de la condition devient `unavailable` ou `unknown`, la condition **garde sa dernière valeur
-  connue**.
-- Un changement n’est pris en compte qu’après une attente, pour ignorer les oscillations brèves : 2 minutes au
-  départ, réglable dans les réglages de l’intégration (**Attendre avant d’appliquer un changement de condition**,
-  de 0 à 60 minutes).
+Détail, feu ✓ / ✗ et exemples : [Les conditions](GUIDE_CONDITIONS.fr.md).
 
 ## Pause, saut, suspension
 

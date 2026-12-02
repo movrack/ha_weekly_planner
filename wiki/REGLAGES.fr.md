@@ -173,7 +173,7 @@ avec deux onglets, **Général** et **Appareils** (les flèches du clavier passe
 | **Général** : **Priorité** | Qui commande quand deux programmes visent le même appareil : [Priorités](PRIORITES.fr.md). |
 | **Général** : **Autres paramètres** | **Renvoyer le réglage en cours après un redémarrage ou un changement** ([la suite](#renvoyer-vérifier-réessayer)). |
 | **Général** : **Anticipation du chauffage** | Seulement pour un thermostat : [anticipation du chauffage](#anticipation-du-chauffage). |
-| **Général** : **Conditions du programme** | Le programme ne marche que si toutes les conditions sont vraies ([Lexique](LEXIQUE.fr.md#conditions)). |
+| **Général** : **Conditions du programme** | Les horaires du programme ne partent que si toutes les conditions sont vraies à leur début ([Les conditions](GUIDE_CONDITIONS.fr.md)). |
 | **Appareils** | Les appareils du programme et leurs **Actions proposées** ([plus haut](#choisir-les-actions-proposées)). |
 | **Supprimer ce programme** | Supprime le programme et tous ses horaires, après confirmation. |
 
@@ -273,7 +273,8 @@ boutons de modification restent affichés, grisés, avec une phrase qui dit pour
 | Modes par programme | 20 |
 | Horaires par jour | 50 |
 | Appareils par programme | 100 |
-| Conditions d’un horaire (fichier YAML seulement : le formulaire n’en propose pas) | 10 |
+| Conditions d’une liste (un programme, un horaire) | 10 |
+| Niveaux de **Et** / **Ou** / **Non** dans une condition | 3 |
 | Décalage du soleil | de −240 à +240 minutes |
 | Délai aléatoire | de 1 à 240 minutes |
 | Sources du graphique | nom affiché de 60 caractères au plus, 100 états mis en évidence |

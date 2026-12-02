@@ -16,6 +16,7 @@
 - [Suivre le soleil](GUIDE_SOLEIL.fr.md)
 - [Des horaires selon le mode](GUIDE_MODES.fr.md)
 - [Les jours fériés](GUIDE_JOUR_FERIE.fr.md)
+- [Les conditions](GUIDE_CONDITIONS.fr.md)
 - [Pause, saut et suspension](GUIDE_PAUSE_SAUT.fr.md)
 - [Changer la présentation](GUIDE_PRESENTATION.fr.md)
 - [Comprendre ce qui s’est passé](GUIDE_COMPRENDRE.fr.md)

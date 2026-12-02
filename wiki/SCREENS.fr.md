@@ -300,7 +300,7 @@ Les boutons Défaire et Rétablir parcourent le brouillon local. Les avertisseme
 
 ## S29 — Conditions du programme
 
-Une condition compare l’état ou un attribut d’une entité. Toutes les conditions du programme doivent être satisfaites pour ses horaires.
+Les conditions sont celles de Home Assistant : une phrase par condition et le bouton **Modifier les conditions**, qui ouvre l’éditeur de Home Assistant dans une fenêtre ([Les conditions](GUIDE_CONDITIONS.fr.md)). Toutes les conditions du programme doivent être vraies au début d’un horaire pour qu’il parte ; un horaire a aussi ses **Conditions de cet horaire**. Seuls les administrateurs les modifient.
 
 <a href="images/guide/s29-program-conditions.png"><img src="images/guide/s29-program-conditions.png" width="320" alt="S29 — Conditions du programme" /></a>
 
@@ -348,7 +348,7 @@ Les opérations concernées demandent confirmation, avec les boutons **Oui, supp
 
 ## S35 — Options de l’intégration
 
-Ces options Home Assistant concernent l’intégration entière : droits d’édition, sélecteur de mode (puis mode par défaut), réapplication par défaut, notifications et délai des conditions.
+Ces options Home Assistant concernent l’intégration entière : droits d’édition, sélecteur de mode (puis mode par défaut), réapplication par défaut et notifications.
 
 <a href="images/guide/s35-integration-options.png"><img src="images/guide/s35-integration-options.png" width="320" alt="S35 — Options de l’intégration" /></a>
 
