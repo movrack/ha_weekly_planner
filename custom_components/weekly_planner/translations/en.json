@@ -239,6 +239,9 @@
     "trigger_condition": {
       "message": "The trigger condition cannot be used here"
     },
+    "conditions_admin_only": {
+      "message": "Only an administrator can add or change conditions"
+    },
     "invalid_condition": {
       "message": "A condition is not written correctly"
     },
