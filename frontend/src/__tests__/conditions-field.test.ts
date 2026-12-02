@@ -91,6 +91,24 @@ describe("conditions field: the editor dialog", () => {
   });
 });
 
+describe("conditions field: focus stays in the dialog", () => {
+  const inert = (el: any): boolean => bindings(el.render(), "?inert")[0] as boolean;
+  it("takes the button behind the dialog out of the Tab order while it is open, and puts it back after", async () => {
+    const { el } = field();
+    expect(inert(el)).toBe(false);
+    await el._edit();
+    expect(inert(el)).toBe(true);
+    clicks(el)[1].fn();  // Cancel
+    expect(inert(el)).toBe(false);
+  });
+  it("puts the button back after Apply too", async () => {
+    const { el } = field();
+    await el._edit();
+    clicks(el)[2].fn();
+    expect(inert(el)).toBe(false);
+  });
+});
+
 describe("conditions field: never disappears", () => {
   it("is greyed with the administrator reason when the user may not edit conditions", async () => {
     const { el } = field({ canEdit: false });
@@ -156,6 +174,25 @@ describe("conditions field: server refusal", () => {
   it("conditionError ignores errors without a text", () => {
     expect(conditionError(null)).toBe("");
     expect(conditionError({ message: 3 })).toBe("");
+  });
+});
+
+describe("the editors pass the right to edit conditions as a property", () => {
+  /** What the parent binds to `canEdit`, applied to a real field the way Lit does for a `.canEdit=` binding. */
+  const fed = (tpl: any) => {
+    expect(bindings(tpl, "?can-edit")).toEqual([]);  // an attribute binding never sets the property back to false
+    const [value] = bindings(tpl, ".canEdit");
+    expect(typeof value).toBe("boolean");
+    const { el } = field({ canEdit: value });
+    return el;
+  };
+  it("slot form: a user who may not edit conditions gets a greyed button with the administrator reason", async () => {
+    const { el: f } = form({ conditions: [salonOn] }, undefined, { data: { labels: [], programs: [], can_edit_conditions: false } });
+    const el = fed(f.render());
+    expect(el.canEdit).toBe(false);
+    await el._probe();
+    expect(greyed(el)).toBe(true);
+    expect(flat(el.render())).toContain(strings("en").cf_need_admin);
   });
 });
 

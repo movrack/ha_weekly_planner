@@ -520,7 +520,7 @@ export class WpProgramEditor extends LitElement {
       <h3>${this._tr("pe_conditions")}</h3>
       <p class="hint">${this._tr("pe_conditions_hint")}</p>
       <wp-conditions-field uid="cf-program" .hass=${this.hass} .conditions=${p.conditions} .error=${this._conditionsError}
-        ?can-edit=${this.data.can_edit_conditions !== false} ?disabled=${!this._canEdit()} .reason=${this._canEdit() ? "" : this._tr("ant_need_manager")}
+        .canEdit=${this.data.can_edit_conditions !== false} ?disabled=${!this._canEdit()} .reason=${this._canEdit() ? "" : this._tr("ant_need_manager")}
         @conditions-change=${(e: CustomEvent<HaCondition[]>) => { e.stopPropagation(); this._conditionsError = ""; this._patch({ conditions: e.detail }); }}></wp-conditions-field>
     `;
   }

@@ -320,7 +320,7 @@ const en = {
   cond_reason_false_entity: "Condition {n} ({type}, {entity}) is false",
   cond_reason_invalid: "Condition {n} ({type}) is invalid",
   cond_reason_invalid_entity: "Condition {n} ({type}, {entity}) is invalid",
-  bar_cond_light: "Condition light: {text}",
+  bar_cond_light: "Condition status: {text}",
   bar_cond_skipped: "Greyed, skipped by its conditions: {text}",
   cf_edit: "Edit the conditions",
   cf_dialog_title: "Conditions",
@@ -697,9 +697,9 @@ const en = {
   cond_sunrise: "sunrise",
   cond_sunset: "sunset",
   cond_zone: "{name} is in {zone}",
-  cond_not: "Not: {x}",
+  cond_not: "Opposite of: {x}",
   cond_device: "Device condition",
-  cond_advanced: "Advanced condition",
+  cond_advanced: "Custom condition",
 };
 
 const fr: typeof en = {
@@ -1014,7 +1014,7 @@ const fr: typeof en = {
   ok: "OK",
   copy: "Copier",
   cond_light_will_start: "Démarrera (selon l’état actuel ; les conditions d’heure et de soleil sont lues au début)",
-  cond_light_started: "Parti",
+  cond_light_started: "Démarré",
   cond_light_false_now: "Condition fausse maintenant",
   cond_light_skipped: "Sauté aujourd’hui",
   cond_light_invalid: "Condition invalide",
@@ -1022,7 +1022,7 @@ const fr: typeof en = {
   cond_reason_false_entity: "La condition {n} ({type}, {entity}) est fausse",
   cond_reason_invalid: "La condition {n} ({type}) est invalide",
   cond_reason_invalid_entity: "La condition {n} ({type}, {entity}) est invalide",
-  bar_cond_light: "Voyant de condition : {text}",
+  bar_cond_light: "État de la condition : {text}",
   bar_cond_skipped: "Grisé, sauté par ses conditions : {text}",
   cf_edit: "Modifier les conditions",
   cf_dialog_title: "Conditions",
@@ -1386,8 +1386,8 @@ const fr: typeof en = {
   cond_and_word: "et",
   cond_or_word: "ou",
   cond_for: "{text} depuis au moins {d}",
-  cond_above: "{name} est supérieur à {v}",
-  cond_below: "{name} est inférieur à {v}",
+  cond_above: "{name} est au-dessus de {v}",
+  cond_below: "{name} est en dessous de {v}",
   cond_between: "{name} est entre {a} et {b}",
   cond_time_after: "Après {t}",
   cond_time_before: "Avant {t}",
@@ -1399,9 +1399,9 @@ const fr: typeof en = {
   cond_sunrise: "le lever du soleil",
   cond_sunset: "le coucher du soleil",
   cond_zone: "{name} est dans {zone}",
-  cond_not: "Pas : {x}",
+  cond_not: "Contraire de : {x}",
   cond_device: "Condition d’appareil",
-  cond_advanced: "Condition avancée",
+  cond_advanced: "Condition personnalisée",
 };
 
 export type Strings = typeof en;

@@ -28,7 +28,7 @@ describe("compare: what a screen reader hears from a bar", () => {
     const reason = { kind: "false", index: 0, type: "state", entity_id: "person.a" };
     const span = (light: any) => [{ start: 480, end: 540, label: "Open", color: "#0", light, skipped: light.state === "skipped" }];
     c._spans = () => span({ state: "started", at: "x" });
-    expect(labelsOf(flat(weekOf(c, [c._data.programs], false)))[0]).toBe("Volet, Monday: Open 8 am–9 am (Condition light: Started)");
+    expect(labelsOf(flat(weekOf(c, [c._data.programs], false)))[0]).toBe("Volet, Monday: Open 8 am–9 am (Condition status: Started)");
     c._spans = () => span({ state: "skipped", at: "x", reason });
     const skipped = labelsOf(flat(weekOf(c, [c._data.programs], false)))[0];
     expect(skipped).toBe("Volet, Monday: Open 8 am–9 am (Greyed, skipped by its conditions: Skipped today · Condition 1 (state, person.a) is false)");

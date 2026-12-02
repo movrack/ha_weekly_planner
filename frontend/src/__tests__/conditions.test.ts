@@ -52,7 +52,7 @@ describe("light sentences", () => {
     lightSentence(lang, { state, reason, at: "x" });
   it.each([
     ["will_start", "Will start (from the current state; time and sun conditions are read at the start)", "Démarrera (selon l’état actuel ; les conditions d’heure et de soleil sont lues au début)"],
-    ["started", "Started", "Parti"],
+    ["started", "Started", "Démarré"],
     ["false_now", "Condition false right now", "Condition fausse maintenant"],
     ["skipped", "Skipped today", "Sauté aujourd’hui"],
     ["invalid", "Invalid condition", "Condition invalide"],

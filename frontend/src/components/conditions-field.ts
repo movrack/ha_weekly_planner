@@ -86,13 +86,14 @@ export class WpConditionsField extends LitElement {
       ${list.length
         ? html`<ul class="cf-list">${list.map((c) => html`<li>${describeCondition(c, this.hass, lang)}</li>`)}</ul>`
         : html`<p class="hint cf-none">${t(lang, "cf_none")}</p>`}
-      <button class="btn" ?disabled=${Boolean(why)} aria-disabled=${ariaDisabled(Boolean(why))} aria-describedby=${describedBy(Boolean(why), whyId)}
+      <button class="btn" ?disabled=${Boolean(why)} ?inert=${this._open} aria-disabled=${ariaDisabled(Boolean(why))} aria-describedby=${describedBy(Boolean(why), whyId)}
         @click=${() => void this._edit()}><ha-icon icon="mdi:pencil"></ha-icon>${t(lang, "cf_edit")}</button>
       ${whyNote(whyId, why, Boolean(why))}
       ${this.error ? callout("error", "", this.error, { role: "alert" }) : nothing}
       ${this._open ? this._dialog(lang) : nothing}`;
   }
 
+  /** While the dialog is open the button behind it is out of the Tab order, whatever happens to the dialog's own inert marks. */
   private _dialog(lang: string) {
     return html`<wp-dialog open wide heading=${t(lang, "cf_dialog_title")} @closed=${(e: Event) => { e.stopPropagation(); this._cancel(); }}>
       <ha-selector .hass=${this.hass} .selector=${{ condition: {} }} .value=${this._draft} .label=${""} .required=${false}

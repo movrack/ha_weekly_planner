@@ -11,6 +11,8 @@ export interface ConditionInput {
 /** Minimal Home Assistant object: entity names come from `states`. */
 export interface ConditionHass {
   states: Record<string, { attributes: Record<string, unknown> }>;
+  /** Home Assistant's own state translation ("on" -> "Activé" by device class); absent in old versions and in tests. */
+  formatEntityState?: (stateObj: any, state?: string) => string;
 }
 
 type Key = Parameters<typeof t>[1];
@@ -76,10 +78,21 @@ function withFor(lang: string, text: string, cond: ConditionInput): string {
   return secs ? t(lang, "cond_for", { text, d: duration(secs) }) : text;
 }
 
+/** A state value as the user reads it in Home Assistant (device class aware); the raw value when it cannot be translated. */
+function stateLabel(hass: ConditionHass, entity: unknown, value: unknown): string {
+  const raw = String(value);
+  const stateObj = hass.states?.[String(asList(entity)[0])];
+  if (!stateObj || typeof hass.formatEntityState !== "function") return raw;
+  try {
+    const out = hass.formatEntityState(stateObj, raw);
+    return typeof out === "string" && out ? out : raw;
+  } catch { return raw; }
+}
+
 function stateText(cond: ConditionInput, hass: ConditionHass, lang: string): string {
-  const states = asList(cond.state).map(String).join(` ${t(lang, "cond_or_word")} `);
-  const name = names(hass, cond.entity_id);
   const attr = typeof cond.attribute === "string" && cond.attribute ? cond.attribute : "";
+  const states = asList(cond.state).map((v) => (attr ? String(v) : stateLabel(hass, cond.entity_id, v))).join(` ${t(lang, "cond_or_word")} `);
+  const name = names(hass, cond.entity_id);
   const text = attr ? t(lang, "cond_state_attr", { attr, name, state: states }) : t(lang, "cond_state", { name, state: states });
   return withFor(lang, text, cond);
 }
@@ -133,7 +146,7 @@ function groupText(cond: ConditionInput, hass: ConditionHass, lang: string): str
   return kind === "not" ? t(lang, "cond_not", { x: joined }) : joined;
 }
 
-/** One short sentence for a stored condition; unknown kinds read "Advanced condition". */
+/** One short sentence for a stored condition; unknown kinds read "Custom condition". */
 export function describeCondition(cond: unknown, hass: ConditionHass, lang: string): string {
   if (!cond || typeof cond !== "object" || Array.isArray(cond)) return t(lang, "cond_advanced");
   const c = cond as ConditionInput;

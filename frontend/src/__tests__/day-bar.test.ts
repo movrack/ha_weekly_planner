@@ -377,7 +377,7 @@ describe("wp-day-bar: the light of a conditional slot and the skipped slot", () 
     const skipped = bar([span(L("skipped", reason), { skipped: true })])._name();
     expect(skipped).toContain("Greyed, skipped by its conditions: Skipped today · Condition 1 (state, person.a) is false");
     const started = bar([span(L("started"))])._name();
-    expect(started).toContain("(Condition light: Started)");
+    expect(started).toContain("(Condition status: Started)");
     expect(started).not.toContain("Greyed");
     expect(skipped).not.toContain(t("en", "skip_named", { what: "Open", when: "" }).slice(0, 8));
     expect(bar([span()])._name()).not.toContain("(");
@@ -398,7 +398,7 @@ describe("wp-day-bar: the light of a conditional slot and the skipped slot", () 
   it("a thin bar keeps no disc either: the name and the bubble say it", () => {
     const html = flat(bar([span(L("started"))], { thin: true }, 300).render());
     expect(html).not.toContain("class=\"light ");
-    expect(bar([span(L("started"))], { thin: true })._name()).toContain("Condition light: Started");
+    expect(bar([span(L("started"))], { thin: true })._name()).toContain("Condition status: Started");
   });
   it("a wide slot draws the disc and its name starts after it", () => {
     const el = bar([span(L("started"))], {}, 1440);

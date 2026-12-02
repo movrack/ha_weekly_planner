@@ -414,7 +414,7 @@ export class WpSlotForm extends LitElement {
         <h4>${t(lang, "cf_slot_title")}</h4>
         <p class="hint">${t(lang, "cf_slot_hint")}</p>
         <wp-conditions-field uid="cf-slot" .hass=${this.hass} .conditions=${slot.conditions ?? []} .error=${this.conditionsError}
-          ?can-edit=${this.data?.can_edit_conditions !== false} ?disabled=${this.disabled} .reason=${this.reason}
+          .canEdit=${this.data?.can_edit_conditions !== false} ?disabled=${this.disabled} .reason=${this.reason}
           @conditions-change=${(e: CustomEvent<HaCondition[]>) => { e.stopPropagation(); this._set({ conditions: e.detail }); }}></wp-conditions-field>
       </section>
       ${this._anticipation(slot)}

@@ -58,7 +58,7 @@ Le réglage appliqué à un appareil quand aucun horaire ne s'applique ou qu'un 
 _Avoid_: réglage par défaut, état de repos
 
 **Condition**:
-Une règle qui doit être vraie pour qu'un programme agisse (par exemple « quelqu'un est présent »).
+Une règle qui doit être vraie pour qu’un programme ou un horaire agisse (par exemple « quelqu'un est présent »).
 _Avoid_: garde, filtre
 
 **Priorité**:

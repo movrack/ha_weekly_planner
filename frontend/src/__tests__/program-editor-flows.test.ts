@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WpProgramEditor } from "../editors/program-editor";
 import { confirmAction } from "../components/confirm";
-import { flat, handlers, find } from "./helpers/tpl";
+import { flat, handlers, find, bindings } from "./helpers/tpl";
+import { WpConditionsField } from "../components/conditions-field";
 import { t } from "../i18n";
 import type { Program } from "../types";
 
@@ -503,5 +504,27 @@ describe("program editor: an element never disappears", () => {
     const out = shown(e);
     expect(out).toContain('id="why-readonly"');
     expect(out.match(/aria-describedby=why-readonly/g)!.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("program editor: the right to edit conditions reaches the conditions field", () => {
+  const bound = (can: boolean | undefined) => {
+    const { e } = make();
+    e.data = { ...e.data, can_edit_conditions: can };
+    const tpl = e._renderGeneral();
+    expect(bindings(tpl, "?can-edit")).toEqual([]);  // an attribute binding never sets the property back to false
+    const [value] = bindings(tpl, ".canEdit");
+    const field = new WpConditionsField() as any;
+    Object.assign(field, { hass: e.hass, conditions: [], canEdit: value });
+    return field;
+  };
+  it("greys the button with the administrator reason when the user may not edit conditions", () => {
+    const field = bound(false);
+    expect(field.canEdit).toBe(false);
+    expect(flat(field.render())).toContain(`role="status">${t("en", "cf_need_admin")}`);
+    expect(flat(field.render())).toContain("aria-disabled=true");
+  });
+  it.each([[true], [undefined]])("keeps the button usable when the snapshot says %s", (can) => {
+    expect(bound(can).canEdit).toBe(true);
   });
 });
