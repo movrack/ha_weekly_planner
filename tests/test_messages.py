@@ -60,8 +60,10 @@ def test_resync_texts_use_the_names_of_the_screen_not_one_shot_jargon():
     ("too_many_conditions @ data['conditions']", "too_many_conditions", None),
     ("invalid_condition @ data['conditions']", "invalid_condition", None),
     ("trigger_condition at 'conditions'", "trigger_condition", None),
-    ("invalid_condition:program:expected float: a: b", "invalid_program_condition", {"error": "expected float: a: b"}),
-    ("invalid_condition:s1:expected float: a: b", "invalid_slot_condition", {"error": "expected float: a: b"}),
+    ("invalid_condition:program:2:expected float: a: b", "invalid_program_condition",
+     {"number": "2", "error": "expected float: a: b"}),
+    ("invalid_condition:s1:1:expected float: a: b", "invalid_slot_condition", {"number": "1", "error": "expected float: a: b"}),
+    ("invalid_condition:s1:expected float", "invalid_slot_condition", {"number": "?", "error": "expected float"}),
 ])
 def test_a_condition_code_becomes_a_translated_error(code, key, placeholders):
     err = condition_error(code)
@@ -81,4 +83,5 @@ def test_other_codes_are_not_condition_errors():
 def test_a_refused_condition_names_the_program_or_the_slot_in_the_user_language(language, key, word):
     texts = json.loads((TRANSLATIONS / f"{language}.json").read_text(encoding="utf-8"))["exceptions"]
     text = texts[key]["message"]
-    assert word in text and "{where}" not in text and "{error}" in text
+    assert word in text and "{where}" not in text and "{error}" in text and "{number}" in text
+    assert text.startswith("Home Assistant ") and "condition" in text  # a plain sentence first; the card reads "condition"

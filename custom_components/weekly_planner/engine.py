@@ -23,6 +23,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import (
+    async_call_later,
     async_track_point_in_utc_time,
     async_track_state_change_event,
     async_track_time_interval,
@@ -95,7 +96,11 @@ RESYNC_CALL_TIMEOUT_S = 30.0  # longest wait for one command before moving on
 CONDITION_POLL = timedelta(minutes=1)  # re-read of the conditions HA cannot follow (time, sun, template, ``for:``)
 RETRY_STEPS = (1, 2, 5, 10, 15)  # minutes after a failed service call, then give up
 UNAVAILABLE = ("unavailable", "unknown")
+CONDITION_GAP = timedelta(seconds=1)  # condition changes are read at most this often (a chatty sensor, spec § 21)
 CONDITION_WAIT_MAX = timedelta(minutes=10)  # longest startup wait of a first condition read (spec § 5.6)
+FOR_MARGIN = timedelta(seconds=1)
+# When Home Assistant started, as this process saw it: the startup wait follows HA's start, never a reload (Q4).
+HA_STARTED_AT = f"{DOMAIN}_ha_started_at"
 
 # Reasons that only re-apply when the program asks for it (spec § 5.5). "modification" is narrowed (D2,
 # #34): a save re-sends only to devices whose effective segment or target changed, see _process_entity.
@@ -294,6 +299,15 @@ class PlannerEngine:
         # Startup wait of the first read (spec § 5.6): when the engine started, and the wake-up of the nearest wait.
         self._started_at: datetime = dt_util.utcnow()
         self._wait_timer: CALLBACK_TYPE | None = None
+        self._condition_read_at: datetime | None = None  # last read of a condition change, and the read waiting
+        self._condition_later: CALLBACK_TYPE | None = None
+        # What the startup wait keeps undecided: per program, the tick its due events wait from; the events decided
+        # after their time (sent by the next one-shot pass); the programs whose running occurrence waits (their
+        # devices get nothing meanwhile) and the reason of a recompute they missed (a startup re-applies).
+        self._awaited: dict[str, datetime] = {}
+        self._late: set[DecisionKey] = set()
+        self._undecided: set[str] = set()
+        self._missed_reasons: dict[str, str] = {}
         self._unsubs: list[CALLBACK_TYPE] = []  # state listeners, rebuilt on config changes
         self._static_unsubs: list[CALLBACK_TYPE] = []  # lifecycle listeners
         self._timer: CALLBACK_TYPE | None = None
@@ -301,6 +315,7 @@ class PlannerEngine:
         self._action_generations: dict[str, int] = {}
         self._ready = False
         self._listeners: list[Callable[[], None]] = []
+        self._stop_listeners: list[Callable[[], None]] = []  # called once when the engine stops (entry unload)
         self._mode: str | None = None  # active global mode (selector option name); None: no selector or none known
         self._orphan_key: tuple | None = None  # last orphan set given to the repair issue (no spam)
         self._mode_lost = False  # the selector is unusable now (logged once per loss)
@@ -337,7 +352,7 @@ class PlannerEngine:
     # ------------------------------------------------------------------ lifecycle
 
     async def async_start(self) -> None:
-        self._started_at = dt_util.utcnow()
+        self._started_at = self.hass.data.setdefault(HA_STARTED_AT, dt_util.utcnow())
         for owner, rt in self.store.runtime["entities"].items():
             verify = rt.get("verify")
             if verify and not verify["checked"]:  # a restart cut the settle check short
@@ -387,11 +402,17 @@ class PlannerEngine:
 
     async def async_stop(self) -> None:
         self._stopped = True  # a recompute paused between entities stops there
+        for listener in list(self._stop_listeners):
+            listener()
+        self._stop_listeners.clear()
         for unsub in self._unsubs + self._static_unsubs:
             unsub()
         self._unsubs.clear()
         self._static_unsubs.clear()
         self._stop_condition_tracking()
+        if self._condition_later is not None:
+            self._condition_later()
+            self._condition_later = None
         self.conditions.async_unload()
         self._arm_condition_wait([])
         if self._timer:
@@ -412,6 +433,16 @@ class PlannerEngine:
     def add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
         self._listeners.append(listener)
         return lambda: self._listeners.remove(listener)
+
+    def add_stop_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """``listener`` is called when the engine stops (a reload of the entry); returns its removal."""
+        self._stop_listeners.append(listener)
+
+        def remove() -> None:
+            if listener in self._stop_listeners:
+                self._stop_listeners.remove(listener)
+
+        return remove
 
     def _notify_listeners(self, occurrences: OccurrenceCache | None = None,
                           statuses: dict[str, dict] | None = None) -> None:
@@ -730,8 +761,21 @@ class PlannerEngine:
 
     @callback
     def _on_condition_change(self) -> None:
-        if self._ready and not self._stopped:
-            self.hass.async_create_task(self._async_locked(self._async_condition_changed))
+        """Read now, or once the second since the last read is over: a burst of changes is one read."""
+        if not self._ready or self._stopped or self._condition_later is not None:
+            return
+        now = dt_util.utcnow()
+        wait = self._condition_read_at + CONDITION_GAP - now if self._condition_read_at is not None else timedelta(0)
+        if wait > timedelta(0):
+            self._condition_later = async_call_later(self.hass, wait.total_seconds(), self._on_condition_later)
+            return
+        self._condition_read_at = now
+        self.hass.async_create_task(self._async_locked(self._async_condition_changed))
+
+    @callback
+    def _on_condition_later(self, _now: datetime) -> None:
+        self._condition_later = None
+        self._on_condition_change()
 
     @callback
     def _on_condition_poll(self, _now: datetime) -> None:
@@ -749,7 +793,7 @@ class PlannerEngine:
 
     def _decide(self, ctx: _Pass, now: datetime, *, held: set[str] | frozenset[str] = frozenset(),
                 since: dict[str, datetime] | None = None, excluded: set[str] | frozenset[str] = frozenset(),
-                events: bool = True) -> int:
+                events: bool = True, remember: bool = True) -> int:
         """Decision phase (spec § 5.6): read once the conditions of every occurrence whose start applies now and
         record ``started`` or ``skipped``; returns how many decisions were taken.
 
@@ -759,13 +803,20 @@ class PlannerEngine:
         one-shots and start / stop starts are due when their start time came since the last tick (``since``: the
         programs released from a wait, from their own tick), not for the programs in ``excluded`` (a mode change
         does not replay their one-shots), and not at all when ``events`` is false.
+
+        An occurrence the startup wait keeps undecided stays pending (``remember``; a resynchronisation, which looks
+        24 h back, does not): an event is read once its wait is over, from the tick it first waited from, and goes
+        out late; a running occurrence holds the devices of its program until decided (nothing, then its setting).
         """
         book = ctx.gates.book
         book.purge(now.astimezone(ctx.tz).date())  # keep today and the 2 days before (a slot may cross midnight)
         waits: list[datetime] = []  # wake-ups of the reads that wait for the startup (spec § 5.6)
         if ctx.vacation:
             self._arm_condition_wait(waits)
+            if remember:
+                self._undecided = set()
             return 0
+        undecided: set[str] = set()
         last = self.store.parse(self.store.runtime.get("last_tick")) if events else None
         since = since or {}
         decided = 0
@@ -780,9 +831,17 @@ class PlannerEngine:
         days = (-1, 0, 1) if anticipated else (-1, 0)
         for program in ctx.programs:
             pid = program["id"]
-            if not program.get("enabled", True) or pid in held or next(condition_lists(program), None) is None:
+            if pid in held:
+                continue  # its pending events keep waiting with it
+            if not program.get("enabled", True) or next(condition_lists(program), None) is None:
+                if remember:
+                    self._awaited.pop(pid, None)
                 continue
             after = min(since.get(pid, last), last) if last is not None and pid not in excluded else None
+            awaited = self._awaited.pop(pid, None) if remember else None
+            if awaited is not None:
+                after = awaited if after is None else min(after, awaited)
+            pending = False
             profile = active_profile(program, ctx.profiles)
             for timeline in device_groups_around(program, profile, now, ctx.tz, ctx.sun, days,
                                                  cache=ctx.occurrences, holiday=ctx.holiday):
@@ -790,21 +849,32 @@ class PlannerEngine:
                     if not occ.runs or not has_conditions(program, slot):
                         continue
                     start = min(anticipated.get((pid, slot["id"], occ.start), occ.start), occ.start)
-                    if occ.end is None or is_start_stop(slot):
+                    event = occ.end is None or is_start_stop(slot)
+                    if event:
                         due = after is not None and after < start <= now
                     else:
                         due = start <= now < occ.end
                     k = ctx.gates.key(program, slot, occ.start)
                     if not due or book.outcome(k) is not None:
                         continue
-                    if (until := self._condition_wait_until(program, slot, now)) is not None:
-                        waits.append(until)  # undecided meanwhile: not started, not skipped
+                    until = self._condition_wait_until(program, slot, now)
+                    started, why = self._read_conditions(program, slot) if until is None else (None, None)
+                    if started is None:  # waiting (not started, not skipped) or a list not compiled yet
+                        if until is not None:
+                            waits.append(until)
+                        if event:
+                            pending = True
+                        else:
+                            undecided.add(pid)
                         continue
-                    started, why = self._read_conditions(program, slot)
-                    if started is None:
-                        continue  # a list not compiled yet: read at the next pass
                     book.record(k, "started" if started else "skipped", now, why)
                     decided += 1
+                    if event and awaited is not None and remember:
+                        self._late.add(k)
+            if pending and remember and after is not None:
+                self._awaited[pid] = after
+        if remember:
+            self._undecided = undecided
         self._arm_condition_wait(waits)
         return decided
 
@@ -823,7 +893,9 @@ class PlannerEngine:
                 state = self.hass.states.get(entity_id)
                 if state is None or state.state in UNAVAILABLE:
                     return limit  # an entity change resumes the decision sooner
-        ready = self._started_at + max((item.max_for for item in lists), default=timedelta(0))
+        longest = max((item.max_for for item in lists), default=timedelta(0))
+        # HA's ``for:`` holds only strictly after its duration: an entity on since the start reads true a second later.
+        ready = self._started_at + longest + (FOR_MARGIN if longest else timedelta(0))
         return min(ready, limit) if now < ready else None
 
     def _arm_condition_wait(self, waits: list[datetime]) -> None:
@@ -972,6 +1044,8 @@ class PlannerEngine:
         # Decision of the day (spec § 5.6), before the segments and the one-shots that depend on it.
         self._decide(ctx, now, held=held, since=released, excluded=excluded)
         held_entities = {e["entity_id"] for p in ctx.programs if p["id"] in held for e in p["entities"]}
+        # A running occurrence waiting for its first read (spec § 5.6): its devices get nothing until it is decided.
+        undecided = {e["entity_id"] for p in ctx.programs if p["id"] in self._undecided for e in p["entities"]}
         entities = sorted(ctx.owners)  # every managed entity
         segments: dict[str, Segment] = {}
         for entity_id in entities:
@@ -989,10 +1063,15 @@ class PlannerEngine:
         for entity_id in entities:
             if entity_id in held_entities:
                 continue  # decided again when the wait ends
+            if entity_id in undecided:
+                if reason in REAPPLY_REASONS:
+                    self._missed_reasons.setdefault(entity_id, reason)
+                continue
             if entity_id in completed_anticipations:
                 self._enter_segment(entity_id, segments[entity_id], list(segments[entity_id].key), now)
                 continue  # normal one-shot just applied; do not undo it with the rest-of-time setting
-            await self._process_entity(entity_id, reason, now, affected, segments[entity_id], ctx.by_id)
+            await self._process_entity(entity_id, self._missed_reasons.pop(entity_id, reason), now, affected,
+                                       segments[entity_id], ctx.by_id)
             if not await self._pause():
                 return
         self.store.runtime["last_tick"] = now.isoformat()
@@ -1105,6 +1184,7 @@ class PlannerEngine:
         """
         last = self.store.parse(self.store.runtime.get("last_tick"))
         ctx = ctx or _Pass(self)
+        late, self._late = self._late, set()  # decided after their time by the startup wait: due now
         if last is None:
             return
         excluded = excluded or set()
@@ -1141,7 +1221,9 @@ class PlannerEngine:
             if not occ.runs or ctx.gates.skipped(program, slot, occ):
                 return []
             found = []
-            if (starts and (occ.end is None or is_start_stop(slot)) and after < occ.start <= now
+            overdue = (late and occ.start <= now and (occ.end is None or occ.end > now)
+                       and ctx.gates.key(program, slot, occ.start) in late)
+            if (starts and (occ.end is None or is_start_stop(slot)) and (after < occ.start <= now or overdue)
                     and ctx.gates.running(program, slot, occ)):
                 found.append((occ.start, "start"))
             if is_start_stop(slot) and after < occ.end <= now:
@@ -1530,7 +1612,8 @@ class PlannerEngine:
         cache = OccurrenceCache()
         # An undecided running slot (or a one-shot of the last 24 h) is read once now and recorded; a decided one
         # keeps its decision, so a skipped slot is never replayed (spec § 5.6).
-        if self._decide(_Pass(self), now, held=set(self._held), since={p["id"]: now - ONE_SHOT_WINDOW for p in programs}):
+        if self._decide(_Pass(self), now, held=set(self._held), since={p["id"]: now - ONE_SHOT_WINDOW for p in programs},
+                        remember=False):
             self.store.save_runtime()
         gate = Gates(self.store.runtime, self.tz).running
         items: list[dict[str, Any]] = []

@@ -189,14 +189,18 @@ _HOME = {"condition": "state", "entity_id": "input_boolean.home", "state": "on"}
 @pytest.mark.parametrize(("conditions", "expected"), [
     ([_HOME], 21),
     ([{"condition": "not", "conditions": [_HOME]}], 15),
-    ([{"entity_id": "input_boolean.home", "op": "eq", "value": "on"}], 15),  # old format, not converted: invalid
+    # old format: converted at load with ``for: 2 min`` (the old default debounce), read after the startup wait
+    ([{"entity_id": "input_boolean.home", "op": "eq", "value": "on"}], 21),
+    ([{"condition": "no_such_condition"}], 15),  # Home Assistant refuses it: invalid, counted as false
 ])
 async def test_a_slot_runs_while_its_conditions_hold_and_an_invalid_list_counts_as_false(
         hass, hass_storage, freezer, conditions, expected):
     rec = Recorder(hass)
+    freezer.move_to(local(26, 9, 0))  # on since the start: a ``for:`` counts from here
     hass.states.async_set("input_boolean.home", "on")
     await setup(hass, hass_storage, freezer, [program(slots=[slot("s1", "08:00", "12:00", "t21", conditions)])],
                 local(26, 9, 0))
+    await tick(hass, freezer, timedelta(minutes=3))  # the startup wait of a ``for:`` (sends nothing meanwhile)
     assert rec.calls[-1][1] == {"temperature": expected}
 
 

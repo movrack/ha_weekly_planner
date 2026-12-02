@@ -2,8 +2,8 @@
 
 A list of automation conditions is validated on a deep copy (the raw YAML stays what is stored), then turned
 into one HA checker per condition, so the first false condition gives the reason. Unavailable or unknown
-entities follow HA's rules (false); a condition HA cannot evaluate (removed entity, state that is not a number…)
-counts as false with the reason kind ``invalid``. A warning is logged at most once per list, condition and local
+entities follow HA's rules (false); a condition HA cannot evaluate (removed entity, state that is not a number,
+a checker that fails…) counts as false with the reason kind ``invalid``. A warning is logged at most once per list, condition and local
 day. Duration is only HA's ``for:``. Nothing is remembered between two evaluations.
 """
 
@@ -137,8 +137,10 @@ class CompiledList:
             with trace.trace_path(["condition", str(index)]):
                 try:
                     result = checker.async_check()
-                    error = None
+                    error: Exception | None = None
                 except ConditionError as err:
+                    result, error = False, err
+                except Exception as err:  # noqa: BLE001 - any checker (custom integration): false, never stops the engine
                     result, error = False, err
             if result is not False and error is None:
                 continue
@@ -150,7 +152,7 @@ class CompiledList:
             return False, reason
         return True, None
 
-    def _reason(self, index: int, error: ConditionError | None) -> Reason:
+    def _reason(self, index: int, error: Exception | None) -> Reason:
         """The first false condition as plain data, with what HA's trace says it compared."""
         config = self._configs[index]
         reason: Reason = {"kind": "invalid" if error is not None else "false", "index": index,

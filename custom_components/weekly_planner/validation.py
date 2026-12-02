@@ -172,6 +172,11 @@ class InvalidCondition(Exception):
         self.index, self.kind, self.message = index, kind, message
 
 
+def _at_index(text: str, index: int) -> str:
+    """HA's message names the path inside the one-condition list it was given (``[0]``): the real position."""
+    return text.replace("'[0]", f"'[{index}]").replace("data[0]", f"data[{index}]")
+
+
 async def async_validate_conditions(hass: Any, conditions: list) -> list:
     """Home Assistant's validation of a list of conditions, on a deep copy (it rewrites its input and
     returns objects that are not JSON): ``cv.CONDITIONS_SCHEMA`` then ``async_validate_conditions_config``,
@@ -182,7 +187,7 @@ async def async_validate_conditions(hass: Any, conditions: list) -> list:
         try:
             checked = await ha_condition.async_validate_conditions_config(hass, cv.CONDITIONS_SCHEMA([item]))
         except (vol.Invalid, probatio.Invalid, HomeAssistantError) as err:
-            raise InvalidCondition(index, kind, str(err)) from err
+            raise InvalidCondition(index, kind, _at_index(str(err), index)) from err
         validated.extend(checked)
     return validated
 
@@ -201,8 +206,8 @@ def condition_lists(program: dict) -> Iterator[tuple[str | None, list]]:
 async def async_check_conditions(hass: Any, program: dict) -> None:
     """Every condition list of a program passes the shape rules and Home Assistant's validation.
 
-    Raises ``ProgramError`` with the shape code, or ``invalid_condition:<where>:<HA message>`` where
-    ``<where>`` is ``program`` or the slot id. The program and its raw lists are left unchanged.
+    Raises ``ProgramError`` with the shape code, or ``invalid_condition:<where>:<number>:<HA message>`` where
+    ``<where>`` is ``program`` or the slot id and ``<number>`` the position of the condition (from 1). The program and its raw lists are left unchanged.
     """
     for slot_id, conditions in condition_lists(program):
         where = "program" if slot_id is None else slot_id
@@ -213,7 +218,7 @@ async def async_check_conditions(hass: Any, program: dict) -> None:
         try:
             await async_validate_conditions(hass, conditions)
         except InvalidCondition as err:
-            raise ProgramError(f"invalid_condition:{where}:{err.message}") from err
+            raise ProgramError(f"invalid_condition:{where}:{err.index + 1}:{err.message}") from err
 
 
 def _lead_minutes(value: Any) -> int:

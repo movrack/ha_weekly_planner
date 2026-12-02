@@ -162,7 +162,9 @@ def build_device_plan(
                     stops.append((occ.start, occ.end, program, slot, occ))
 
     def planned(program: dict, slot: dict, occ: Occurrence) -> bool:
-        return DecisionKey(program["id"], slot["id"], occ.start.astimezone(tz).date()) not in skipped
+        # As the engine's gate: a slot with no conditions left (removed after a skip) is planned again.
+        conditional = bool(program.get("conditions")) or bool(slot.get("conditions"))
+        return not conditional or DecisionKey(program["id"], slot["id"], occ.start.astimezone(tz).date()) not in skipped
 
     def programs_at(moment: datetime) -> list[dict]:
         return [{**p, "enabled": True} if p["id"] in pauses and moment >= pauses[p["id"]] else p

@@ -79,8 +79,9 @@ CONDITION_CODES = ("too_many_conditions", "conditions_too_deep", "trigger_condit
 def condition_error(code: str) -> ServiceValidationError | None:
     """The translated error of a condition code raised by validation, or None for any other code.
 
-    ``invalid_condition:<where>:<HA message>`` names the program's own list (``program``) or a slot's list (its
-    id): the text says "the program" or "a slot" in the user's language and keeps HA's own message. A code read
+    ``invalid_condition:<where>:<number>:<HA message>`` names the program's own list (``program``) or a slot's list
+    (its id) and the position of the condition (from 1): a plain sentence in the user's language says which rule to
+    check, then HA's own message. A code read
     from a schema error (``too_many_conditions @ data['conditions']``) is recognised too.
     """
     key, _, rest = code.partition(":")
@@ -89,9 +90,11 @@ def condition_error(code: str) -> ServiceValidationError | None:
         return None
     if key == "invalid_condition" and rest:
         where, _, error = rest.partition(":")
-        if where == "program":
-            return validation_error("invalid_program_condition", error=error)
-        return validation_error("invalid_slot_condition", error=error)
+        number, _, detail = error.partition(":")
+        if not number.isdigit():  # no position given
+            number, detail = "?", error
+        key = "invalid_program_condition" if where == "program" else "invalid_slot_condition"
+        return validation_error(key, number=number, error=detail)
     return validation_error(key)
 
 

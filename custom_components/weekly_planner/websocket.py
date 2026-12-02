@@ -717,11 +717,16 @@ async def ws_holiday(hass, connection, msg) -> None:
         program = check_program(_clean_slot_entities(existing, program), engine.labels, hass, descriptions,
                                 engine.reapply_default)
         _check_loop(engine, program=program)
+        await async_check_conditions(hass, program)  # an own day may carry conditions (spec § 5.6)
     except vol.Invalid as err:
-        connection.send_error(msg["id"], "invalid", str(err))
+        connection.send_error(msg["id"], "invalid", await _invalid_text(hass, err))
         return
     if not program_allowed(hass, connection.user, program, engine.labels):
         connection.send_error(msg["id"], "unauthorized", RIGHTS_ERROR)
+        return
+    if not connection.user.is_admin and conditions_changed(existing, program):  # Q8, as program/save
+        connection.send_error(msg["id"], "unauthorized",
+                              await async_reason(hass, validation_error("conditions_admin_only")))
         return
     current = engine.store.program(program["id"])  # re-read after the await, as program/save does
     if current is None:

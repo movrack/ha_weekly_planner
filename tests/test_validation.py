@@ -994,6 +994,15 @@ async def test_a_condition_home_assistant_refuses_is_refused_with_a_simple_messa
         assert len(message) > len(code)  # Home Assistant's own explanation follows
 
 
+async def test_a_refused_condition_names_its_own_number_in_a_list_of_several(hass):
+    """HA validates one condition at a time: its path said ``[0]`` whatever the position (nemesis review of #62)."""
+    broken = {"condition": "template", "value_template": "{{ states('sensor.t' }}"}
+    prog = _conditional_program([_state(), _state(state="on"), broken])
+    message = await _async_error(v.async_check_conditions, hass, prog)
+    assert message.startswith("invalid_condition:s1:3:")
+    assert "[2]" in message and "[0]" not in message
+
+
 async def _async_error(func, *args) -> str:
     with pytest.raises(v.ProgramError) as exc:
         await func(*args)

@@ -85,6 +85,13 @@ def test_a_slot_skipped_by_its_decision_is_removed_and_the_owner_default_stays(i
     )
 
 
+def test_a_skipped_decision_no_longer_counts_once_the_conditions_are_removed(inputs):
+    """An administrator removes every condition after a ``skipped``: the engine runs the slot (no conditions, no gate),
+    so the published schedule shows it too (nemesis review of #62)."""
+    plan = build_device_plan(**inputs, skipped=skipped("morning"))
+    assert [item.setting_id for item in plan.intervals] == ["t21"]
+
+
 def test_a_decision_of_another_day_or_slot_removes_nothing(inputs):
     inputs["programs"][0]["conditions"] = PRESENT
     other = skipped("morning", day=date(2026, 11, 20)) | skipped("evening")

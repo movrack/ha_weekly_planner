@@ -633,7 +633,7 @@ async def test_a_refused_file_says_why_in_the_log_and_in_the_repair_issue(hass, 
 
 @pytest.mark.parametrize(("conditions", "error"), [
     ([{"condition": "numeric_state", "entity_id": "sensor.t"}],
-     "A condition of the program was refused by Home Assistant: "),
+     "Home Assistant refuses a rule of this program. Check condition 1 of the program: "),
     ([{"condition": "trigger", "id": "x"}], "The trigger condition cannot be used here"),
 ])
 async def test_a_file_with_a_refused_condition_changes_nothing_and_says_why(hass, hass_storage, freezer, yaml_in_tmp,
@@ -852,4 +852,4 @@ async def test_an_old_condition_that_cannot_be_converted_refuses_the_file(hass, 
     _edit(yaml_in_tmp, lambda d: d["programs"][0].update(conditions=[{"entity_id": "sensor.t", "op": "lt", "value": "x"}]))
     await _later(hass, freezer, 31)
     assert json.dumps(engine.store.config) == before
-    assert _error(hass).startswith("A condition of the program was refused by Home Assistant: ")
+    assert _error(hass).startswith("Home Assistant refuses a rule of this program. Check condition 1 of the program: ")

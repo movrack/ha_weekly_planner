@@ -337,6 +337,7 @@ async def test_a_condition_change_reads_only_undecided_occurrences_and_never_rec
     assert reasons == [] and outcome(engine) == "skipped"
     del engine.store.runtime["condition_decisions"][MONDAY.isoformat()]  # an occurrence left undecided
     await home(hass, "off")
+    await tick(hass, freezer, timedelta(seconds=1))  # condition changes are read at most once a second
     assert reasons == ["decision"] and outcome(engine) == "skipped"
 
 
@@ -361,14 +362,14 @@ async def test_a_first_read_waits_for_its_entities_and_resumes_when_one_answers(
     rec = Recorder(hass)
     hass.states.async_set(HOME, "unavailable")
     engine = await setup(hass, hass_storage, freezer, [conditional("slot")], local(26, 8, 0))
-    assert outcome(engine) is None and temps(rec) == [15]  # undecided: neither started nor skipped, not sent yet
+    assert outcome(engine) is None and temps(rec) == []  # undecided: neither started nor skipped, nothing sent yet
     await go_to(hass, freezer, local(26, 8, 5))
     assert outcome(engine) is None
     await home(hass, "on")
-    assert outcome(engine) == "started" and temps(rec) == [15, 21]
+    assert outcome(engine) == "started" and temps(rec) == [21]
 
 
-@pytest.mark.parametrize(("held", "decided_at"), [(5, 5), (30, 10)])
+@pytest.mark.parametrize(("held", "decided_at"), [(5, timedelta(minutes=5, seconds=1)), (30, timedelta(minutes=10))])
 async def test_a_first_read_waits_for_the_longest_for_since_startup_and_never_over_ten_minutes(
         hass, hass_storage, freezer, held, decided_at):
     Recorder(hass)
@@ -376,9 +377,9 @@ async def test_a_first_read_waits_for_the_longest_for_since_startup_and_never_ov
     engine = await setup(hass, hass_storage, freezer, [conditional("slot", [{**AT_HOME, "for": {"minutes": held}}])],
                          local(26, 8, 0))
     assert outcome(engine) is None
-    await go_to(hass, freezer, local(26, 8, decided_at) - timedelta(seconds=1))
+    await go_to(hass, freezer, local(26, 8) + decided_at - timedelta(seconds=1))
     assert outcome(engine) is None
-    await go_to(hass, freezer, local(26, 8, decided_at))  # the timer alone resumes the decision
+    await go_to(hass, freezer, local(26, 8) + decided_at)  # the timer alone resumes the decision
     assert outcome(engine) is not None
 
 
@@ -402,3 +403,78 @@ async def test_a_decided_slot_is_not_waited_on_nor_read_again_after_a_restart(ha
     engine = await restart(hass, freezer, engine)
     assert outcome(engine) == "started" and engine.segment(CLIMATE).in_slot
     assert 15 not in temps(rec)[1:]  # the running slot is not interrupted
+
+
+# -- the startup wait keeps what it waits for (nemesis review of #62) -------------------------------------------------
+
+
+HELD_5 = [{**AT_HOME, "for": {"minutes": 5}}]
+
+
+@pytest.mark.parametrize("kind", ["one_shot", "start_stop"])
+async def test_an_event_due_during_the_startup_wait_goes_out_once_its_read_is_allowed(
+        hass, hass_storage, freezer, kind):
+    """HA started at 06:58, the shutters at 07:00 with ``for: 5 min``: read at 07:03, sent then, sent once."""
+    rec = Recorder(hass)
+    freezer.move_to(local(26, 6, 58))
+    hass.states.async_set(HOME, "on")
+    if kind == "one_shot":
+        prog = program(slots=[slot("ev", "07:00", None, "boost", HELD_5)])
+    else:
+        prog = program(slots=[slot("ev", "07:00", "07:30", "t21", HELD_5, end_label="t19")], default=None)
+    engine = await setup(hass, hass_storage, freezer, [prog], local(26, 6, 58))
+    await go_to(hass, freezer, local(26, 7, 0))
+    assert outcome(engine, "ev") is None
+    assert "climate.set_preset_mode" not in rec.services and 21 not in temps(rec)  # not sent while it waits
+    await go_to(hass, freezer, local(26, 7, 3) + timedelta(seconds=1))  # HA's ``for:`` holds strictly after 5 min
+    assert outcome(engine, "ev") == "started"
+    await go_to(hass, freezer, local(26, 7, 31))
+    if kind == "one_shot":
+        assert rec.services.count("climate.set_preset_mode") == 1
+    else:
+        assert temps(rec) == [21, 19]
+
+
+async def test_an_undecided_slot_sends_nothing_to_its_devices_until_it_is_decided(hass, hass_storage, freezer):
+    """No 15 then 21 after a restart (a shutter closing then opening again): only the decided setting goes out."""
+    rec = Recorder(hass)
+    hass.states.async_set(HOME, "unavailable")
+    engine = await setup(hass, hass_storage, freezer, [conditional("slot")], local(26, 8, 0))
+    assert outcome(engine) is None and temps(rec) == []
+    await go_to(hass, freezer, local(26, 8, 10))
+    assert outcome(engine) == "skipped" and temps(rec) == [15]
+
+
+async def test_a_reload_of_the_entry_does_not_restart_the_startup_wait(hass, hass_storage, freezer):
+    """Decision Q4: the wait follows Home Assistant's start only, never a reload of the integration."""
+    Recorder(hass)
+    freezer.move_to(local(26, 7, 0))
+    hass.states.async_set(HOME, "on")
+    engine = await setup(hass, hass_storage, freezer, [conditional("slot", HELD_5)], local(26, 7, 0))
+    await go_to(hass, freezer, local(26, 7, 58))
+    engine = await restart(hass, freezer, engine)
+    await go_to(hass, freezer, local(26, 8, 0))
+    assert outcome(engine) == "started"
+
+
+async def test_a_burst_of_condition_changes_is_read_at_most_once_a_second(hass, hass_storage, freezer, monkeypatch):
+    """A sensor updating all the time must not queue one locked read per change (nemesis review of #62)."""
+    Recorder(hass)
+    hass.states.async_set(HOME, "off")
+    engine = await setup(hass, hass_storage, freezer, [conditional("slot")], local(26, 7, 0))
+    reads: list[str] = []
+    read = engine._async_condition_changed
+
+    async def counted():
+        reads.append(hass.states.get(HOME).state)
+        await read()
+
+    monkeypatch.setattr(engine, "_async_condition_changed", counted)
+    await tick(hass, freezer, timedelta(seconds=2))
+    for index in range(20):
+        hass.states.async_set(HOME, "on" if index % 2 else "off")
+    hass.states.async_set(HOME, "on")
+    await hass.async_block_till_done()
+    assert len(reads) == 1  # the first change at once, the rest of the burst waits for the end of the second
+    await tick(hass, freezer, timedelta(seconds=1, milliseconds=100))
+    assert len(reads) == 2 and engine._condition_later is None  # one more read for the rest of the burst

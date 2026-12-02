@@ -287,3 +287,31 @@ async def test_the_snapshot_tells_each_user_whether_they_edit_conditions(hass, h
     plain = await hass_ws_client(hass, await _token(hass, await _plain_user(hass)))
     assert (await _stored(admin))["can_edit_conditions"] is True
     assert (await _stored(plain))["can_edit_conditions"] is False
+
+
+async def _set_day_off(ws, conditions: list) -> dict:
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/program/holiday", "program_id": "office", "profile_id": "base",
+                                "holiday": {"day": [slot("h", "08:00", "10:00", "t21", conditions=conditions)]}})
+    return await ws.receive_json()
+
+
+async def test_non_admin_cannot_write_a_condition_through_the_day_off(hass, hass_storage, freezer, hass_ws_client):
+    """Same rule as program/save (Q8): ``program/holiday`` is no back door for a template."""
+    Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    ws = await hass_ws_client(hass, await _token(hass, await _plain_user(hass)))
+    template = [{"condition": "template", "value_template": "{{ states('sensor.secret') == 'x' }}"}]
+    res = await _set_day_off(ws, template)
+    assert not res["success"] and res["error"] == {"code": "unauthorized", "message": CONDITION_ERROR}
+    assert "holiday" not in engine.store.program("office")["profiles"][0]
+    assert (await _set_day_off(ws, []))["success"]  # a day off without conditions stays open to them
+
+
+async def test_a_day_off_condition_passes_home_assistant_validation(hass, hass_storage, freezer, hass_ws_client):
+    Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    ws = await hass_ws_client(hass)
+    res = await _set_day_off(ws, [{"condition": "template", "value_template": "{{ states('sensor.t' }}"}])
+    assert res["error"]["code"] == "invalid" and "Home Assistant" in res["error"]["message"]
+    assert "holiday" not in engine.store.program("office")["profiles"][0]
+    assert (await _set_day_off(ws, COND))["success"]

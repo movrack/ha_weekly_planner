@@ -93,6 +93,7 @@ class LightSubscription:
         self._retracking = False
         self._closed = False
         self._listener = engine.add_listener(self.refresh)
+        self._stop = engine.add_stop_listener(self.close)  # a reload of the entry ends it with its engine
 
     async def async_start(self) -> None:
         await self._async_track()
@@ -168,6 +169,7 @@ class LightSubscription:
             return
         self._closed = True
         self._listener()
+        self._stop()
         self._untrack()
         if self._later is not None:
             self._later()

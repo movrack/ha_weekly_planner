@@ -6,6 +6,7 @@ pin that behaviour and must be checked again on each Home Assistant bump.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from copy import deepcopy
 from datetime import datetime, timedelta
@@ -248,3 +249,30 @@ async def test_a_stored_list_whose_checker_cannot_be_built_is_invalid(house):
     ok, reason = compiled.evaluate()
     assert (ok, reason["kind"], reason["index"]) == (False, "invalid", None)
     assert "enabled" in reason["detail"]["error"]
+
+
+async def test_any_error_of_a_checker_counts_as_invalid_warned_once_and_never_escapes(house, caplog):
+    """A custom integration's checker may raise anything: the list is false (``invalid``), the engine goes on."""
+    compiled = await async_compile(house, [door("off")], "office")
+
+    def broken():
+        raise RuntimeError("device condition exploded")
+
+    compiled._checkers[0].async_check = broken
+    for _ in range(3):
+        ok, reason = compiled.evaluate()
+        assert ok is False
+    assert (reason["kind"], reason["index"]) == ("invalid", 0)
+    assert "device condition exploded" in reason["detail"]["error"]
+    assert len(_warnings(caplog)) == 1
+
+
+async def test_a_cancellation_inside_a_checker_is_not_swallowed(house):
+    compiled = await async_compile(house, [door("off")], "office")
+
+    def cancelled():
+        raise asyncio.CancelledError
+
+    compiled._checkers[0].async_check = cancelled
+    with pytest.raises(asyncio.CancelledError):
+        compiled.evaluate()

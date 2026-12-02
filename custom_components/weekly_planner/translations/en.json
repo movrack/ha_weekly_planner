@@ -250,10 +250,10 @@
       "message": "A condition is not written correctly"
     },
     "invalid_program_condition": {
-      "message": "A condition of the program was refused by Home Assistant: {error}"
+      "message": "Home Assistant refuses a rule of this program. Check condition {number} of the program: {error}"
     },
     "invalid_slot_condition": {
-      "message": "A condition of a schedule was refused by Home Assistant: {error}"
+      "message": "Home Assistant refuses a rule of a schedule. Check condition {number} of this schedule: {error}"
     }
   }
 }

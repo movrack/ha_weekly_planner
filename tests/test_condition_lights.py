@@ -182,3 +182,18 @@ async def test_the_websocket_command_pushes_the_lights_and_stops_on_unsubscribe(
     await ws.send_json({"id": first["id"] + 1, "type": "unsubscribe_events", "subscription": first["id"]})
     assert (await ws.receive_json())["success"]
     assert len(engine._listeners) == listeners
+
+
+async def test_a_reload_of_the_entry_closes_the_subscriptions_of_the_old_engine(hass, hass_storage, freezer, pushes):
+    """The old engine is gone: its subscriptions stop following entities and timers (nemesis review of #62)."""
+    Recorder(hass)
+    hass.states.async_set(HOME, "on")
+    engine = await setup(hass, hass_storage, freezer, [conditional([TEMPLATE])], local(26, 7, 0))
+    await pushes.subscribe(hass, engine)
+    sub = pushes.subs[0]
+    assert sub._unsubs and sub._poll is not None
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert sub._closed and sub._unsubs == [] and sub._poll is None
+    assert engine._listeners == []
