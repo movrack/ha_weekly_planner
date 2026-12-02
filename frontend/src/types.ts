@@ -107,6 +107,32 @@ export interface AnticipationView {
   predictions: AnticipationPrediction[];
 }
 
+/** A raw Home Assistant condition (automation format, any type but `trigger`); the card never interprets it beyond its text. */
+export type HaCondition = { condition: string } & Record<string, unknown>;
+
+export type ConditionLightState = "will_start" | "started" | "false_now" | "skipped" | "invalid";
+
+/** First false or invalid condition of a list (server `decisions.reason`). */
+export interface ConditionReason {
+  kind: "false" | "invalid";
+  index: number;
+  type: string;
+  entity_id?: string;
+  detail?: string;
+}
+
+export interface ConditionLight {
+  state: ConditionLightState;
+  reason?: ConditionReason;
+  at: string;
+}
+
+/** Payload of `weekly_planner/conditions/subscribe`. */
+export interface ConditionLightsPayload {
+  date: string;
+  programs: Record<string, { slots: Record<string, ConditionLight> }>;
+}
+
 export interface Condition {
   entity_id: string;
   attribute?: string | null;
