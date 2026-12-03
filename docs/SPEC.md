@@ -1242,3 +1242,42 @@ Contrat : § 5.6. Plan de travail : `docs/PLAN_HA_CONDITIONS.md` tant que le tra
 - [x] Carte : phrases par condition, champ de conditions avec l'éditeur de HA dans une fenêtre, feu ✓ / ✗ et horaire sauté grisé sur les barres, traductions.
 - [x] Documentation : SPEC, DECISIONS, CHANGELOG, README EN et FR, wiki, guide pour agents, exemple YAML.
 - [ ] Revues (parker, mamy, ally, c3po, nemesis), corrections, déploiement et resynchronisation du wiki GitHub.
+
+## 42. Modifier en YAML (#132)
+
+Plan et décisions : `docs/PLAN_YAML_EDIT.md`, `docs/DECISIONS.md` (2026-12-03).
+
+- **Où** : un menu ⋮ sur la fiche d'un réglage, sur le titre d'un horaire (et d'un horaire du jour férié), à côté de
+  « Horaires » (mode) et du nom d'un jour (jour), et en haut de la fiche d'un programme. L'entrée reprend les mots de
+  Home Assistant (« Modifier en YAML » / « Modifier dans l'éditeur visuel ») ; une seconde ligne nomme ce dont il
+  s'agit. L'éditeur est `ha-yaml-editor`, dans un groupe nommé (« YAML : … ») ; l'aide « Échap puis Tab » est au-dessus,
+  liée au groupe. Ouvrir le texte d'un jour ou d'un mode met le focus sur son titre ; Enregistrer et Annuler restent
+  visibles (barre collante).
+- **Contenu** : objets de `yaml-forms` (réglage, horaire, jour, mode, programme) ; identifiants cachés et conservés ;
+  les listes d'horaires montrent `id:`. Texte inchangé : aucun appel.
+- **Contrôles** : ceux des formulaires, plus les pièges YAML 1.1 ; message traduit avec l'emplacement (« Emplacement :
+  Lundi, horaire de 8 h, label » ; le nom d'un mode n'est jamais traduit). Pendant la frappe : message poli, après une
+  pause ; refus d'enregistrement (serveur, conflit) : alerte.
+- **Vue d'un appareil** : un nouvel horaire sans `entities` est pour l'appareil affiché (jour, mode, jour férié propre),
+  comme au niveau horaire ; un horaire existant montré sans `entities` reste « tous les appareils ». Retirer `holiday:`
+  ou écrire `follows:` est refusé si d'autres appareils perdraient des horaires ; le message renvoie au texte du
+  programme (panneau Programmes, ⋮, « Modifier en YAML »). `copy:` / `off:` gardent leurs horaires en mémoire.
+- **Suppressions** : confirmation avec les nombres (horaires, appareil et ses horaires propres, jour férié).
+- **Droits** : sans droit de gérer, tout texte se lit et se copie (lecture seule, Enregistrer grisé « Réservé aux
+  gestionnaires », « Fermer » au lieu d'« Annuler ») ; le panneau Programmes s'ouvre en lecture, ses actions qui
+  écrivent restent grisées avec la raison ; les horaires du jour férié s'ouvrent pour être lus. Conditions : réservées
+  aux administrateurs, comme sur le serveur.
+- **Ne rien perdre** : un texte modifié n'est jamais abandonné sans la question « Abandonner les changements… » (autre
+  horaire, le reste du temps, ajout, crayon d'un réglage, Annuler, fermeture, changement de mode, Retour du panneau) ;
+  le panneau pose la même question pour un programme modifié dans son formulaire. Changement fait ailleurs : refus,
+  texte gardé ; au formulaire du jour férié, Enregistrer grisé avec la raison, saisie gardée.
+- **Jour férié propre** (`holiday.day`) : traité comme les jours de la semaine pour retirer un appareil, compter ses
+  horaires propres, retirer les commandes devenues impossibles et copier un programme.
+- **Jour férié, vue d'un appareil** (décision 8) : la section ne montre que les horaires de jour férié de l'appareil
+  affiché (partagés compris) ; un nouvel horaire va à cet appareil ; changer ou supprimer un horaire partagé demande
+  « Seulement … » / « Tous les appareils » (D1). L'interrupteur et les choix restent communs au mode et ne suppriment
+  rien. La vue de tous les appareils ne change pas.
+- **Conflit dans un formulaire** (décision 9) : un horaire changé ou supprimé ailleurs ne remplace ni ne ferme le
+  formulaire ; la saisie reste, Enregistrer est grisé avec « Rien n'a été enregistré… » au-dessus des boutons.
+- **Texte long refusé** : la raison exacte est aussi écrite dans la barre collante (bornée, défilante), sans seconde
+  annonce pour un lecteur d'écran.

@@ -315,3 +315,29 @@ async def test_a_day_off_condition_passes_home_assistant_validation(hass, hass_s
     assert res["error"]["code"] == "invalid" and "Home Assistant" in res["error"]["message"]
     assert "holiday" not in engine.store.program("office")["profiles"][0]
     assert (await _set_day_off(ws, COND))["success"]
+
+
+async def test_non_admin_cannot_write_a_condition_in_the_day_off_through_program_save(
+        hass, hass_storage, freezer, hass_ws_client):
+    """The mode and program levels of "Edit in YAML" save the day off with the whole program: same rule (Q8)."""
+    Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [_conditional(COND)], None)
+    ws = await hass_ws_client(hass, await _token(hass, await _plain_user(hass)))
+    prog = (await _stored(ws))["programs"][0]
+    prog["profiles"][0]["holiday"] = {"day": [slot("h", "08:00", "10:00", "t21", conditions=OTHER)]}
+    res = await _save_program(ws, prog)
+    assert not res["success"] and res["error"] == {"code": "unauthorized", "message": CONDITION_ERROR}
+    assert not engine.store.program("office")["profiles"][0].get("holiday")
+    prog["profiles"][0]["holiday"] = {"day": [slot("h", "08:00", "10:00", "t21", conditions=COND)]}  # a stored list
+    assert (await _save_program(ws, prog))["success"]
+
+
+async def test_a_reserved_editor_can_read_but_not_save_a_program(hass, hass_storage, freezer, hass_ws_client):
+    Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [program()], None, admin_only=True)
+    ws = await hass_ws_client(hass, await _token(hass, await _plain_user(hass)))
+    prog = (await _stored(ws))["programs"][0]
+    prog["name"] = "Changed"
+    res = await _save_program(ws, prog)
+    assert res["error"] == {"code": "unauthorized", "message": "Editing is reserved to administrators"}
+    assert engine.store.program("office")["name"] != "Changed"

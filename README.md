@@ -36,6 +36,8 @@ This project was developed with the assistance of AI agents.
 - **Everyday controls**: skip the next change, pause a program for hours or days, suspend all programs,
   resynchronise the devices after an outage.
 - **Text configuration**: a YAML file mirrors the programs and can be edited by hand.
+- **Edit in YAML**: every setting, schedule, day, mode and program has a ⋮ menu with Home Assistant’s YAML editor,
+  as for an automation; users who may not manage read and copy the text.
 
 ## Use cases
 

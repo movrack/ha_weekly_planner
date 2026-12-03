@@ -16,7 +16,12 @@ export function copyProgram(source: Program, name: string): Omit<Program, "id"> 
     ...(copy as Program),
     revision: 0,
     name,
-    profiles: source.profiles.map((profile) => ({ ...structuredClone(profile), id: newId(), days: profile.days.map(cloneSlots) })),
+    profiles: source.profiles.map((profile) => {
+      const out = { ...structuredClone(profile), id: newId(), days: profile.days.map(cloneSlots) };
+      // the own schedules of a day off are schedules too: they get new ids as well
+      if (profile.holiday && "day" in profile.holiday && profile.holiday.day) out.holiday = { ...out.holiday!, day: cloneSlots(profile.holiday.day) };
+      return out;
+    }),
   };
 }
 

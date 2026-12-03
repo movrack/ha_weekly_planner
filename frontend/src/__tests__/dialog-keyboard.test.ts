@@ -139,6 +139,18 @@ describe("wp-dialog focus trap", () => {
     d.disconnectedCallback();
   });
 
+  it("lets the browser go on from a title given the focus (tabindex -1, not a stop) inside the dialog", () => {
+    const { d, a, panel } = trapped();
+    d.updated(new Map([["open", false]]));
+    const title = fake();
+    doc.activeElement = title;
+    const ev = { ...tab(), composedPath: () => [title, panel] };
+    d._onKey(ev);
+    expect(ev.preventDefault).not.toHaveBeenCalled();
+    expect(a.focus).not.toHaveBeenCalled();
+    d.disconnectedCallback();
+  });
+
   it("opens on the control marked data-initial-focus instead of the first one (a destructive first choice)", () => {
     const { d, a } = trapped();
     const safe = fake();

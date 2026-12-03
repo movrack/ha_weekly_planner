@@ -585,6 +585,15 @@ describe("program editor: device confirmations", () => {
     expect(e._p.profiles[0].days[0].map((s: Slot) => s.id)).toEqual(["s2"]);
     expect(e._p.profiles[0].days[1]).toEqual([expect.objectContaining({ id: "s3", entities: [COVER] })]);
   });
+  it("counts and takes off the own schedules of a day off too", () => {
+    const p = program();
+    p.profiles[0].holiday = { day: [{ ...structuredClone(t15), id: "h1" }, { ...structuredClone(both), id: "h3" }] };
+    const e = editor(p);
+    e._setEntity(0, { allowed_services: [], restrict_services: true });
+    expect(flat(e._renderEntity(e._p.entities[0], 0))).toContain("4 schedules of this device use a command");
+    find(e._renderEntity(e._p.entities[0], 0), "click", 'class="notice"').fn();
+    expect(e._p.profiles[0].holiday.day).toEqual([expect.objectContaining({ id: "h3", entities: [COVER] })]);
+  });
   it("never counts slots whose setting the device could not take before the change", () => {
     const p = program();
     const e = editor(p);

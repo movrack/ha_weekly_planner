@@ -36,6 +36,8 @@ Ce projet a été réalisé avec l’aide d’agents d’intelligence artificiel
 - **Commandes de tous les jours** : sauter le prochain changement, mettre un programme en pause pour des
   heures ou des jours, suspendre tous les programmes, resynchroniser les appareils après une panne.
 - **Configuration en texte** : un fichier YAML reflète les programmes et peut être modifié à la main.
+- **Modifier en YAML** : chaque réglage, horaire, jour, mode et programme a un menu ⋮ avec l’éditeur YAML de Home
+  Assistant, comme pour une automatisation ; une personne qui ne peut pas gérer lit et copie le texte.
 
 ## Cas d’usage
 

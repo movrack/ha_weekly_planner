@@ -20,6 +20,16 @@ describe("copyProgram", () => {
     expect(copy.profiles[0].days[0][0].id).not.toBe("s1");
   });
 
+  it("gives the own schedules of a day off new ids too, and keeps a copied weekday as it is", () => {
+    const withDayOff = structuredClone(source) as any;
+    withDayOff.profiles[0].holiday = { day: [{ id: "h1", label: "comfort", start: { time: "09:00" } }] };
+    withDayOff.profiles.push({ id: "away", name: "Away", days: [[], [], [], [], [], [], []], holiday: { copy: 6 } });
+    const copy = copyProgram(withDayOff, "x") as any;
+    expect(copy.profiles[0].holiday.day[0]).toMatchObject({ label: "comfort", start: { time: "09:00" } });
+    expect(copy.profiles[0].holiday.day[0].id).not.toBe("h1");
+    expect(copy.profiles[1].holiday).toEqual({ copy: 6 });
+  });
+
   it("is a deep copy: changing it leaves the source untouched", () => {
     const copy = copyProgram(source, "x") as any;
     copy.entities[0].entity_id = "light.z"; copy.profiles[0].days[0][0].label = "off";

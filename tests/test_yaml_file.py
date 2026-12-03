@@ -853,3 +853,44 @@ async def test_an_old_condition_that_cannot_be_converted_refuses_the_file(hass, 
     await _later(hass, freezer, 31)
     assert json.dumps(engine.store.config) == before
     assert _error(hass).startswith("Home Assistant refuses a rule of this program. Check condition 1 of the program: ")
+
+
+# -- the card's "Edit in YAML" form (frontend/src/yaml-forms.ts) shares these examples -------------
+
+CARD_FORMATS = json.loads((Path(__file__).parent / "fixtures" / "yaml_formats.json").read_text())
+
+
+def _card_view(item: dict) -> dict:
+    """The file form of a program without what the card keeps hidden."""
+    hidden = CARD_FORMATS["hidden"]
+
+    def slot_view(found: dict) -> dict:
+        return {key: value for key, value in found.items()
+                if key not in hidden["slot"] and not (key in hidden["slot_when_empty"] and value is None)}
+
+    def mode_view(mode: dict) -> dict:
+        out = {key: [slot_view(s) for s in value] if key in DAYS else value for key, value in mode.items()}
+        if "day" in out.get("holiday", {}):
+            out["holiday"] = {**out["holiday"], "day": [slot_view(s) for s in out["holiday"]["day"]]}
+        return out
+
+    view = {key: value for key, value in item.items() if key not in hidden["program"]}
+    return {**view, "modes": {name: mode_view(mode) for name, mode in item["modes"].items()}}
+
+
+def test_the_shared_example_is_how_the_file_writes_the_program() -> None:
+    assert program_to_file(CARD_FORMATS["stored"]) == CARD_FORMATS["file"]
+
+
+def test_the_card_form_is_the_file_form_without_the_hidden_fields() -> None:
+    assert _card_view(CARD_FORMATS["file"]) == CARD_FORMATS["card"]
+
+
+def test_the_file_import_reads_the_card_form() -> None:
+    stored = CARD_FORMATS["stored"]
+    hidden = {key: stored[key] for key in CARD_FORMATS["hidden"]["program"]}
+    read = program_from_file({**hidden, **CARD_FORMATS["card"]}, stored)
+    assert [p["id"] for p in read["profiles"]] == ["p-home", "p-away", "p-on"]
+    assert read["profiles"][0]["holiday"]["copy"] == 6
+    assert [s["id"] for s in read["profiles"][0]["days"][0]] == ["a1b2c3d4e5f6", "mon-evening"]
+    assert read["profiles"][2]["follows"] == "Home"

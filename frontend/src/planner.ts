@@ -162,21 +162,45 @@ export async function ensureHaSelector(): Promise<boolean> {
   return Boolean(customElements.get("ha-selector"));
 }
 
-let editorReady: Promise<boolean> | undefined;
+type FragmentLoader = Pick<HomeAssistant, "loadFragmentTranslation">;
+
+/** Remembers a successful load of one of Home Assistant's editors; a failure is retried. The labels of both live in the
+ *  "config" translation fragment (they fall back to a text of ours or to Home Assistant's keys without it). */
+function editorLoader<A extends unknown[]>(define: (hass: FragmentLoader, ...args: A) => Promise<boolean>) {
+  let ready: Promise<boolean> | undefined;
+  return (hass: FragmentLoader, ...args: A): Promise<boolean> => {
+    if (ready) return ready;
+    const pending = (async () => {
+      if (!(await define(hass, ...args))) return false;
+      try { await hass.loadFragmentTranslation?.("config"); } catch { /* labels fall back */ }
+      return true;
+    })();
+    ready = pending;
+    const forget = () => { if (ready === pending) ready = undefined; };
+    pending.then((ok) => { if (!ok) forget(); }, forget);
+    return pending;
+  };
+}
+
+/** Home Assistant's own condition editor (`ha-selector` with `{ condition: {} }`) is usable. */
+export const ensureHaConditionEditor = editorLoader(() => ensureHaSelector());
 
 /**
- * Home Assistant's own condition editor (`ha-selector` with `{ condition: {} }`) is usable: the selector element is
- * defined and the "config" fragment translations (its labels) are loaded. Memoised once it succeeds; a failure is retried.
+ * Home Assistant's YAML editor (`ha-yaml-editor`) is usable. It is defined with the object selector: when it is not
+ * there yet, one is rendered hidden under `host` (a node of the page) for the time it takes to load.
  */
-export function ensureHaConditionEditor(hass: Pick<HomeAssistant, "loadFragmentTranslation">): Promise<boolean> {
-  if (editorReady) return editorReady;
-  const pending = (async () => {
-    if (!(await ensureHaSelector())) return false;
-    try { await hass.loadFragmentTranslation?.("config"); } catch { /* labels fall back to Home Assistant's keys */ }
-    return Boolean(customElements.get("ha-selector"));
-  })();
-  editorReady = pending;
-  const forget = () => { if (editorReady === pending) editorReady = undefined; };
-  pending.then((ok) => { if (!ok) forget(); }, forget);
-  return pending;
-}
+export const ensureHaYamlEditor = editorLoader(async (hass, host: ParentNode) => {
+  const defined = () => Boolean(customElements.get("ha-yaml-editor"));
+  if (defined()) return true;
+  if (!(await ensureHaSelector())) return false;
+  if (!defined()) {
+    const probe = document.createElement("ha-selector") as HTMLElement & { hass?: unknown; selector?: unknown };
+    probe.hass = hass;
+    probe.selector = { object: {} };
+    probe.style.display = "none";
+    host.appendChild(probe);
+    await Promise.race([customElements.whenDefined("ha-yaml-editor"), new Promise((r) => setTimeout(r, 5000))]);
+    probe.remove();
+  }
+  return defined();
+});

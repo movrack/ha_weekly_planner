@@ -63,6 +63,13 @@ quand c’est le cas. Les jours de la veille et du lendemain restent des jours n
 - Un jour férié, la barre d’aujourd’hui ne se modifie pas directement sur la carte si ses horaires sont remplacés :
   l’écran dit « Pour changer ces horaires, touchez Modifier (icône du calendrier), puis « Jour férié ». »
 - Un horaire de jour férié qui passe minuit s’arrête à 24 h ; l’écran le dit.
+- Un programme à plusieurs appareils : la section montre les horaires de jour férié de l’appareil choisi en haut de
+  la fenêtre (ceux qu’il partage avec d’autres compris). Un nouvel horaire est pour cet appareil. Pour changer ou
+  supprimer un horaire partagé, la carte demande **Seulement …** ou **Tous les appareils**, comme pour les autres
+  horaires ([Plusieurs appareils](GUIDE_PLUSIEURS_APPAREILS.fr.md)). L’interrupteur et le choix
+  **Prendre les horaires de** valent pour tous les appareils du mode et ne suppriment aucun horaire.
+- Si l’horaire ouvert a été changé ailleurs entre-temps, **Enregistrer** reste grisé avec « Rien n’a été
+  enregistré… » : ce que vous avez saisi reste à l’écran. Annulez, puis rouvrez-le pour voir la nouvelle version.
 - Un mode qui prend les mêmes horaires qu’un autre mode suit aussi son jour férié : dans ce cas, la section dit
   **Ce mode a les mêmes horaires que …, jour férié compris.**
 - Un jour férié n’est ni un mode, ni le mode **Vacances**, ni la **Suspension de tous les programmes**

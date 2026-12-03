@@ -1,5 +1,6 @@
 // Pure helpers on the times of slots: sun times, overlaps, ordering.
 
+import { stable } from "./actions";
 import { DAY, clockToMinutes, exactClock, localMinutes, nominal } from "./time";
 import type { HomeAssistant, Slot, TimeSpec } from "./types";
 
@@ -36,6 +37,11 @@ export function shiftTimeSpec(hass: HomeAssistant, spec: TimeSpec, delta: number
 /** True when a solar time asks to be no earlier than its own latest limit (the server rejects it too). */
 export function sunBoundsInvalid(spec: TimeSpec | null | undefined): boolean {
   return Boolean(spec && "sun" in spec && spec.earliest && spec.latest && clockToMinutes(spec.earliest) > clockToMinutes(spec.latest));
+}
+
+/** True when a slot ends exactly as it starts (the same times, whatever the order of their keys). */
+export function sameTimes(slot: Pick<Slot, "start" | "end">): boolean {
+  return Boolean(slot.end) && stable(slot.start) === stable(slot.end);
 }
 
 /** Interval occupied by a slot made of fixed times only (null otherwise). */
