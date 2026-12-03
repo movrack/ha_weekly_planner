@@ -14,6 +14,9 @@ avec les enfants, seulement s’il fait moins de 10 °C dehors, et l’arrêter 
 
 ## Ce qu’il faut
 
+> **Note :** dépend du modèle et de la marque de voiture. Les boutons disponibles et leur nom changent de l’une à
+> l’autre.
+
 - Deux boutons de la voiture, des entités `button` : l’un lance le préchauffage (`button.bmw_start_climatization`
   dans l’exemple), l’autre l’arrête (`button.bmw_stop_climatization`), chacun avec son action **Appuyer** cochée
   sous **Actions proposées** ([Premier programme](PREMIER_PROGRAMME.fr.md)). Un programme commande un seul appareil
