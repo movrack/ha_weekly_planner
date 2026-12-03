@@ -430,7 +430,7 @@ export class WpSlotForm extends LitElement {
     const planned = earlyPredictions(slotPredictions(view?.predictions, slot.id, ids));
     const zone = this.hass.config?.time_zone ?? "UTC";
     return html`<section class="ant">
-      <wp-anticipation-choice uid="ant-slot" inherit="program" .hass=${this.hass} .view=${view} .value=${slot.anticipation} ?disabled=${this.disabled} .reason=${this.reason}
+      <wp-anticipation-choice uid="ant-slot" inherit="program" .program=${this.program} .hass=${this.hass} .view=${view} .value=${slot.anticipation} ?disabled=${this.disabled} .reason=${this.reason}
         @anticipation-change=${(e: CustomEvent<Slot["anticipation"] | null>) => {
           e.stopPropagation();
           const { anticipation: _drop, ...rest } = slot;

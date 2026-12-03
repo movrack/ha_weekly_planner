@@ -167,7 +167,7 @@ describe("choice control", () => {
   it("offers the four choices, with a label and a short help", () => {
     const html = flat(make({}).el.render());
     expect(html).toContain("<label for=ant-mode>");
-    for (const text of ["Same as the general setting", "Automatic (IHP)", "Fixed anticipation", "Off"]) expect(html).toContain(text);
+    for (const text of ["Inherited from Weekly Planner", "Automatic (IHP)", "Fixed anticipation", "Off"]) expect(html).toContain(text);
     expect(html).toContain("Start the heating setting before the schedule.");
   });
   it("keeps Automatic on screen, disabled, with the reason, when IHP is not installed", () => {
@@ -184,7 +184,7 @@ describe("choice control", () => {
     expect(html).toContain("aria-describedby=ant-ro");
   });
   it("a slot follows its program by default; the lead field shows for a fixed lead only with its own label", () => {
-    expect(flat(make({ inherit: "program" }).el.render())).toContain("Same as the program");
+    expect(flat(make({ inherit: "program" }).el.render())).toContain("Inherited from the program");
     expect(flat(make({}).el.render())).not.toContain("Anticipation (hours and minutes)");
     const html = flat(make({ value: { mode: "fixed", minutes: 25 } }).el.render());
     expect(html).toContain("Anticipation (hours and minutes)");

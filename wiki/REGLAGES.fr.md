@@ -228,7 +228,7 @@ n’apparaît que si un programme a un thermostat) :
   faux, ou **Aucun** pour ne pas utiliser IHP avec ce thermostat. Revenir à **Trouvé automatiquement** efface le choix.
 
 **Programme et horaire.** Dans **Général** (programme) et dans le formulaire d’un horaire, le champ **Anticipation du
-chauffage** propose **Comme le réglage général** (horaire : **Comme le programme**), **Automatique (IHP)**,
+chauffage** propose **Hérité de Weekly Planner (…)** (horaire : **Hérité du programme (…)**, la valeur héritée est écrite entre parenthèses), **Automatique (IHP)**,
 **Anticipation fixe** et **Désactivée**. Un horaire qui a son propre choix passe avant celui du programme. L’**Anticipation fixe**
 se saisit en heures et minutes (par exemple **0 h 30**, de 0 h 00 à 24 h 00) : le réglage démarre cette durée avant, sans
 comparer les températures ; **0 h 00** est une valeur valable. Une saisie refusée reste affichée avec son message.

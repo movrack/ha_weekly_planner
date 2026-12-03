@@ -4,16 +4,16 @@
 
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { NO_DEVICE, automaticReason, deviceChoice, hasThermostat, leadMinutes, leadText, normalizeChoice, withDevice } from "../anticipation";
+import { NO_DEVICE, automaticReason, deviceChoice, effectiveAnticipation, hasThermostat, leadMinutes, leadText, normalizeChoice, withDevice } from "../anticipation";
 import { errorText, t } from "../i18n";
 import { friendlyName } from "../planner";
 import { collapse } from "../styles";
 import { editorStyles, langOf } from "../editors/shared";
-import type { Anticipation, AnticipationView, HomeAssistant, PlannerData } from "../types";
+import type { Anticipation, AnticipationView, HomeAssistant, PlannerData, Program } from "../types";
 
 type Mode = Anticipation["mode"] | "";
 
-/** Choice of one program or one slot: Same as the parent / Automatic / Fixed anticipation / Off, and the lead when it applies. */
+/** Choice of one program or one slot: Inherited (with the value it gives) / Automatic / Fixed anticipation / Off, and the lead when it applies. */
 @customElement("wp-anticipation-choice")
 export class WpAnticipationChoice extends LitElement {
   @property({ attribute: false }) hass!: HomeAssistant;
@@ -21,6 +21,8 @@ export class WpAnticipationChoice extends LitElement {
   @property({ attribute: false }) value?: Anticipation;
   /** What an absent choice follows: the program (for a slot) or the general setting (for a program). */
   @property() inherit: "program" | "global" = "global";
+  /** The program of a slot, to show the value the slot inherits. */
+  @property({ attribute: false }) program?: Pick<Program, "anticipation">;
   @property({ type: Boolean }) disabled = false;
   /** Why the controls are greyed ("Reserved for managers"), shown beside them. */
   @property() reason = "";
@@ -35,6 +37,15 @@ export class WpAnticipationChoice extends LitElement {
   /** `null`: follow the parent again (a CustomEvent turns undefined into null anyway). */
   private _emit(choice: Anticipation | null): void {
     this.dispatchEvent(new CustomEvent("anticipation-change", { detail: choice, bubbles: true, composed: true }));
+  }
+
+  /** The inherited option names where the value comes from and what it is. */
+  private _inherited(): string {
+    const lang = this._lang;
+    const { choice } = effectiveAnticipation(this.program ?? {}, null, this.view);
+    const value = choice.mode === "fixed" ? t(lang, "ant_value_fixed", { time: leadText(choice.minutes ?? 30) })
+      : t(lang, choice.mode === "automatic" ? "ant_value_automatic" : "ant_value_disabled");
+    return t(lang, this.inherit === "program" ? "ant_inherit_program" : "ant_inherit_global", { value });
   }
 
   private _mode(mode: Mode): void {
@@ -69,7 +80,7 @@ export class WpAnticipationChoice extends LitElement {
       <label for=${`${this.uid}-mode`}>${t(lang, "ant_mode")}</label>
       <select id=${`${this.uid}-mode`} ?disabled=${this.disabled} aria-describedby=${modeDesc || nothing}
         @change=${(e: Event) => this._mode((e.target as HTMLSelectElement).value as Mode)}>
-        ${option("", t(lang, this.inherit === "program" ? "ant_inherit_program" : "ant_inherit_global"))}
+        ${option("", this._inherited())}
         ${option("automatic", reason ? t(lang, reason) : t(lang, "ant_automatic"), Boolean(reason))}
         ${option("fixed", t(lang, "ant_fixed"))}
         ${option("disabled", t(lang, "ant_disabled"))}

@@ -32,7 +32,7 @@ chauffer. Weekly Planner envoie le réglage **plus tôt**, juste le temps qu’i
 <a href="images/guide/recette-anticipation-reglage.png"><img src="images/guide/recette-anticipation-reglage.png" width="320" alt="Le bloc Anticipation du chauffage : la case, l’anticipation maximale et l’appareil IHP de chaque thermostat." /></a>
 
 3. C’est tout pour tous les programmes de thermostat : ils suivent ce réglage général. Pour une pièce en particulier,
-   ouvrir le programme, onglet **Général**, champ **Anticipation du chauffage** : **Comme le réglage général**,
+   ouvrir le programme, onglet **Général**, champ **Anticipation du chauffage** : **Hérité de Weekly Planner (…)**,
    **Automatique (IHP)**, **Anticipation fixe** (par exemple **0 h 30**, sans calcul) ou **Désactivée**. Un horaire peut
    aussi avoir son propre choix.
 
