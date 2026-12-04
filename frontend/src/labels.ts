@@ -263,7 +263,8 @@ export function startStopSpan(hass: HomeAssistant, data: PlannerData, slot: Pick
   { label?: string; endColor?: string; endLabelId?: string } {
   const end = slot.end && slot.end_label ? labelOf(data, slot.end_label) : undefined;
   if (!end) return {};
-  return { label: `${labelName(hass, start)} → ${labelName(hass, end)}`, endColor: end.color, endLabelId: end.id };
+  const [from, to] = [labelName(hass, start), labelName(hass, end)];
+  return { label: from === to ? from : `${from} → ${to}`, endColor: end.color, endLabelId: end.id };
 }
 
 /** Names of the programs using a label (slots of any profile, defaults, values for a device). */

@@ -133,7 +133,7 @@ export class WpActionPicker extends LitElement {
           <select id=${`attribute-${f.key}`} data-value=${source.attribute ?? ""} ?disabled=${this.disabled}
             @change=${(e: Event) => { const attribute = (e.target as HTMLSelectElement).value; this._setSource(f.key, { entity_id: source.entity_id, type: source.type, ...(attribute ? { attribute } : {}) }); }}>
             <option value="">${t(this._lang, "value_state")}</option>
-            ${attributes.map((a) => html`<option value=${a}>${a}</option>`)}
+            ${attributes.map((a) => html`<option value=${a}>${state && this.hass.formatEntityAttributeName?.(state, a) || a}</option>`)}
           </select></div>
         ${source.entity_id ? html`<p class="hint" role="status">${t(this._lang, "value_current", { value: preview })}</p>` : nothing}
         <p class="hint">${t(this._lang, "value_at_execution")}</p>` : nothing}

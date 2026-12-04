@@ -317,11 +317,13 @@ describe("program editor: saving, deleting, undo", () => {
 
 describe("program editor: priority order of competing programs", () => {
   const rival = (extra: Partial<Program> = {}) => prog({ id: "o", name: "Rival", priority: 1, ...extra });
-  const hasBlock = (e: any) => flat(e._renderGeneral()).includes("pe-comp-head");
+  const hasBlock = (e: any) => flat(e._renderGeneral()).includes("pe-comp-body");
 
   it("shows no competition block when no device is shared", () => {
     const { e } = make(prog(), { others: [rival({ entities: [{ entity_id: "light.z" } as any] })] });
     expect(hasBlock(e)).toBe(false);
+    // never disappears: greyed, with the reason
+    expect(flat(e._renderGeneral())).toContain(t("en", "pe_competes_none"));
   });
 
   it("names the number of rivals and the rank of this program, closed when nothing is new", () => {

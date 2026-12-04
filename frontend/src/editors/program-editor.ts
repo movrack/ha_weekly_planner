@@ -293,7 +293,12 @@ export class WpProgramEditor extends LitElement {
 
   private _renderCompetition() {
     const c = this._competition();
-    if (!c) return nothing;
+    if (!c) return html`<div class="label sec" id="pe-prio-label">${this._tr("pe_priority")}</div>
+    <div id="pe-comp" class="comp" role="group" aria-labelledby="pe-prio-label">
+      <button id="pe-comp-head" class="link" disabled aria-disabled="true" aria-describedby="pe-comp-none">
+        <ha-icon icon="mdi:swap-vertical"></ha-icon><span class="ctitle">${this._tr("pe_priority")}</span></button>
+      <p class="hint" id="pe-comp-none">${this._tr("pe_competes_none")}</p>
+    </div>`;
     const open = this._compOpen ?? c.isNew;
     const n = c.group.length - 1;
     const title = this._tr(n === 1 ? "pe_competes_one" : "pe_competes", { n: String(n), rank: ordinal(this._lang, c.rank) });
@@ -919,6 +924,7 @@ export class WpProgramEditor extends LitElement {
       .comp { margin: 8px 0 12px; scroll-margin-bottom: 72px; } /* the height of the sticky Save bar */
       .comp .link { width: 100%; justify-content: flex-start; text-align: left; }
       .comp .ctitle { flex: 1; min-width: 0; }
+      .comp .link:disabled { opacity: .5; cursor: default; }
       .comp .link:focus-visible { outline: 2px solid var(--wp-primary-text); outline-offset: 2px; border-radius: 8px; }
       .comp.warn { padding: 4px 8px; border-radius: 12px; border: 1px solid var(--divider-color); background: var(--secondary-background-color); }
       .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -340,7 +340,7 @@ export class WpDayBar extends LitElement {
         ? html`<div class="hours" aria-hidden="true">${hours.map((m) => {
           const text = m >= DAY ? fmtDayEnd(this.lang) : fmtClock(this.lang, m);
           return w ? html`<span class=${x(m) <= 0 ? "zl" : x(m) >= 100 ? "zr" : "zm"} style="left:${pct(m)}">${text}</span>`
-            : html`<span style="left:${pct(m)}">${text}</span>`;
+            : html`<span class=${m <= 0 ? "zl" : m >= DAY ? "zr" : "zm"} style="left:${pct(m)}">${text}</span>`;
         })}</div>`
         : nothing}
       ${w && !anySeen(this.spans, w) ? html`<p class="empty">${t(this.lang, "bar_zoom_empty")}</p>` : nothing}

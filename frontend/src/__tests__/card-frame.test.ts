@@ -138,7 +138,8 @@ describe("card frame", () => {
     expect(html).toContain("<p>Broken</p>");
     expect(html).toContain(`<p>${t("en", "read_only")}</p>`);
     expect(html).toContain('id="why-readonly"');
-    expect(html.match(/tone-error/g)).toHaveLength(2);
+    expect(html).toContain('class="callout tone-info" role="'); // read only is a state, not an error
+    expect(html.match(/tone-error/g)).toHaveLength(1);
     c._holdInfo = vi.fn();
     const hs = handlers(c.render());
     for (const [ev, v] of [["pointerenter", true], ["pointerleave", false], ["focusin", true], ["focusout", false]] as const) {

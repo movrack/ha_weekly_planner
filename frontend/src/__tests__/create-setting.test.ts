@@ -76,8 +76,15 @@ describe("Create a setting (dialog)", () => {
     expect(flat(dialog(false, false).render())).not.toContain("Create a setting");
     expect(flat(dialog(true, false).render())).toContain("Add a schedule");
   });
-  it("opens the Settings panel on a new setting when created from the card", () => {
+  it("opens a new schedule when created from the card and settings exist", () => {
     const v = dialog(false, true);
+    v._add = vi.fn();
+    v.firstUpdated();
+    expect(v._add).toHaveBeenCalledOnce();
+    expect(v._panel).not.toBe("settings");
+  });
+  it("opens the Settings panel on a new setting when there is no setting yet", () => {
+    const v = dialog(false, true, { labels: [] });
     v.firstUpdated();
     expect(v._open).toBeNull();
     expect(v._panel).toBe("settings");
