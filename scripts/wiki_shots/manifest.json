@@ -1,0 +1,22 @@
+[
+  {"name": "accueil-carte-ensemble"},
+  {"name": "guide-carte-ligne"},
+  {"name": "carte-indice-appui-long"},
+  {"name": "carte-cadran-24h"},
+  {"name": "carte-double-cadran"},
+  {"name": "carte-horaires-du-jour"},
+  {"name": "carte-liste-compacte"},
+  {"name": "carte-comparateur"},
+  {"name": "carte-fenetre-accordeon"},
+  {"name": "guide-reglages"},
+  {"name": "guide-mode-panneau"},
+  {"name": "guide-pause"},
+  {"name": "guide-soleil-debut", "height": 1000},
+  {"name": "guide-barre-edition"},
+  {"name": "guide-copier-jours"},
+  {"name": "guide-appareils-onglets"},
+  {"name": "recette-chauffage-semaine", "height": 1150},
+  {"name": "recette-arrosage-condition", "height": 1000},
+  {"name": "reglages-fiche-general", "height": 1250},
+  {"name": "config-options-integration", "width": 1440, "height": 1300}
+]
