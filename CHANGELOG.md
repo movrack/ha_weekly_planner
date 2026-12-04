@@ -27,6 +27,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Zoom buttons take one row; the week axis keeps “0 h” and “24 h” inside the bar; the “Now” bubble no longer covers the times of the selected slot.
+- “Add a schedule” opens a schedule when settings already exist; the priority block stays visible, greyed with its reason, when no device is shared.
+- A start / stop schedule whose two settings share a name shows it once; “Read only” is no longer styled as an error; attribute names are shown as in Home Assistant; no warning about a display nobody chose in the card editor; French wording fixes.
 - Development only: security updates of Pillow (forced to 13.0.0), cross-spawn, qs and minimatch; the card mutation tests start again.
 - Setting form: choosing another entity of the same kind keeps the chosen action.
 - Day chart: time labels no longer overlap on a narrow screen.

@@ -17,6 +17,7 @@ export interface HomeAssistant {
   loadBackendTranslation?: (category: string, integration?: string | string[], configFlow?: boolean) =>
     Promise<(key: string, ...args: unknown[]) => string>;
   formatEntityState?: (stateObj: HassEntity, state?: string) => string;
+  formatEntityAttributeName?: (stateObj: HassEntity, attribute: string) => string;
   callWS<T>(msg: Record<string, unknown>): Promise<T>;
   callService(domain: string, service: string, data?: Record<string, unknown>): Promise<unknown>;
   connection: {

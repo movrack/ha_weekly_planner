@@ -1095,7 +1095,7 @@ export class WeeklyPlannerCard extends LitElement {
         ${this._info ? html`<div class="info" @pointerenter=${() => this._holdInfo(true)} @pointerleave=${() => this._holdInfo(false)}
           @focusin=${() => this._holdInfo(true)} @focusout=${() => this._holdInfo(false)}>${callout("success", "", this._info, { role: "status" })}</div>` : nothing}
         ${this._error ? html`${callout("error", "", this._error, { role: "alert" })}` : nothing}
-        ${data?.read_only ? html`${callout("error", "", t(lang, "read_only"), { id: "why-readonly" })}` : nothing}
+        ${data?.read_only ? html`${callout("info", "", t(lang, "read_only"), { id: "why-readonly" })}` : nothing}
         ${!data ? html`<div class="empty">…</div>` : nothing}
         ${data && !programs.length ? html`<div class="empty" role="status">${t(lang, data.programs.length && this._config.program === undefined ? "no_matching_program" : "no_program")}</div>` : nothing}
         ${data && !programs.length ? (data.can_edit && !data.read_only

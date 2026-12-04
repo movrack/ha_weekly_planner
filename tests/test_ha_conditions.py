@@ -276,3 +276,9 @@ async def test_a_cancellation_inside_a_checker_is_not_swallowed(house):
     compiled._checkers[0].async_check = cancelled
     with pytest.raises(asyncio.CancelledError):
         compiled.evaluate()
+
+
+async def test_an_unavailable_numeric_sensor_makes_the_condition_false_and_names_it(house):
+    house.states.async_set(TEMP, "unavailable")
+    ok, reason = (await async_compile(house, [below(20)], "office")).evaluate()
+    assert ok is False and reason["type"] == "numeric_state" and reason["entity_id"] == TEMP

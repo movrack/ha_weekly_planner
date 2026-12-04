@@ -1226,7 +1226,7 @@ export class WpBarEditor extends LitElement {
           .double=${this.view === "radial_12h"} .selectedTime=${this.editing ? this._selectedTime : ""} lang=${this.lang} rest=${this.rest}></wp-radial-day>
           ${this.editing ? this._radialOverlay() : nothing}${this._tipTargets()}</div>` : html`<wp-day-bar notches ?no-tab=${!this.editing} .window=${this._win} ?zoomable=${this.zoomable && !this.editing} lang=${this.lang} device-name=${this.deviceName} @visible-text=${(e: CustomEvent<string>) => { this._barText = e.detail; }} ?tall=${this.editing} .spans=${this._spansNow()} .now=${this.now}
           aria-label=${t(this.lang, "edit_bar")}>${this.editing ? this._overlay_() : nothing}${this._tipTargets()}</wp-day-bar>`}
-        ${this._tipText ? html`<div id="schedule-tooltip" class="hover-tip ${this._radial ? "round" : ""}" role="tooltip"
+        ${this._tipText ? html`<div id="schedule-tooltip" class="hover-tip ${this._radial ? "round" : this.editing ? "below" : ""}" role="tooltip"
           title=${this._tipText} aria-label=${this._tipText}>${this._tipText}</div>` : nothing}
         ${this.lockedReason ? html`<span id="locked-reason" class="sr-only">${this.lockedReason}</span>` : nothing}
         <div class="hold-hint" role="status">${this._hint ? t(this.lang, "hold_hint") : nothing}</div>
@@ -1263,6 +1263,7 @@ export class WpBarEditor extends LitElement {
       box-shadow: 0 2px 8px rgba(0, 0, 0, .3);
     }
     .hover-tip.round { bottom: auto; top: 12px; }
+    .hover-tip.below { bottom: auto; top: calc(100% + 4px); } /* above the bar are the times of the selected slot */
     .zone::before { content: ""; position: absolute; inset: -10px 0; } /* 28 px bar, 48 px tap area, layout unchanged */
     .zone:focus-visible { outline: 2px solid var(--wp-primary-text); outline-offset: 3px; border-radius: 14px; }
     /* above the "now" line of the bar (z-index 5) */

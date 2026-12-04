@@ -320,15 +320,23 @@ export class WpSchedule extends LitElement {
     this._colsRo.observe(cols);
   }
 
+  /** A setting exists for the shown devices. */
+  private get _hasSettings(): boolean {
+    return labelsFor(this.hass, this.data, this._entities, this._programs[0]).length > 0;
+  }
+
   firstUpdated(): void {
     this._loadNames();
     if (this.create && !this.day) {
-      // the empty screen's button leads to the Settings panel, open on the creation of a setting
-      if (!this._rows().length && this._canEdit) this._panel = "settings";
+      // the empty screen's button: straight to a new schedule; without any setting yet, to the creation of one
+      if (!this._rows().length && this._canEdit) {
+        if (this._hasSettings) this._add();
+        else this._panel = "settings";
+      }
       return;
     }
     // no setting yet: the first one has to be created in the Settings panel
-    if (!this.day && this._canEdit && !labelsFor(this.hass, this.data, this._entities, this._programs[0]).length) this._panel = "settings";
+    if (!this.day && this._canEdit && !this._hasSettings) this._panel = "settings";
     if (!this.day) return;
     const { weekday, offset } = this.day;
     if (offset >= -BACK && offset <= AHEAD) this._offset = offset;
@@ -1585,7 +1593,7 @@ export class WpSchedule extends LitElement {
       ${this._panelHeader("settings", t(lang, "settings_legend"), summary, "acc-settings", labels.length ? names.join(", ") : t(lang, "settings_none"))}
       ${collapse(open, html`<div class="acc-body" role="region" aria-labelledby="acc-settings-btn">
         <wp-label-picker .hass=${this.hass} .data=${this.data} .program=${program} .entityIds=${this._entities}
-        ?start-new=${this.create && !this.day && !this._rows().length && this._canEdit}
+        ?start-new=${this.create && !this.day && !this._rows().length && this._canEdit && !this._hasSettings}
         .value=${this._settingId} ?disabled=${!this._canEdit || locked} .reason=${locked ? t(lang, "mode_off_why") : ""} aria-disabled=${ariaDisabled(locked)} aria-describedby=${describedBy(locked, "why-top")}
         @label-change=${(e: CustomEvent<string | null>) => { e.stopPropagation(); this._settingId = e.detail; }}></wp-label-picker></div>`, "acc-settings")}
     </section>`;

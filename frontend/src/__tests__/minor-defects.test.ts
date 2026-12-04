@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WpActionPicker } from "../components/action-picker";
+import { startStopSpan } from "../labels";
 import { commonWordPrefix } from "../weekly-planner-card";
 
 const picker = (action: any) => {
@@ -35,5 +36,13 @@ describe("short names of the compare view", () => {
     const cut = commonWordPrefix(["Volet de la chambre", "Volet du salon"]);
     expect(cut("Volet du salon")).toBe("Volet du salon");
     expect(commonWordPrefix(["Volet bureau", "Volet cuisine"])("Volet bureau")).toBe("bureau");
+  });
+});
+
+describe("a start / stop slot whose two settings share their name", () => {
+  it("shows the name once", () => {
+    const open = { id: "o", name: "Open", color: "#000", action: { kind: "service", service: "cover.open_cover" } } as any;
+    const data = { labels: [open, { ...open, id: "p" }] } as any;
+    expect(startStopSpan({ language: "en", states: {} } as any, data, { end: { time: "09:00" }, end_label: "p" } as any, open).label).toBe("Open");
   });
 });

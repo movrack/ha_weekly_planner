@@ -60,14 +60,13 @@ describe("day bar zoom (issue #126)", () => {
 
   it("the hour axis gets finer when zoomed", () => {
     const whole = html(bar([], { showHours: true }));
-    expect(whole.match(/<span class="" style="left/g)).toBeNull();
     const fine = html(bar([], { showHours: true, window: win }));
     expect(fine).toContain("7 am");
     expect(fine).toContain("8 am");
     expect(fine).toContain("11 am");
     expect(fine.match(/<span /g)!.length).toBeGreaterThan(whole.match(/<span /g)!.length);
     expect(fine).toContain('class=zl');
-    expect(whole).not.toContain('class=z');
+    expect(whole.match(/class=z[lr] /g)).toHaveLength(2); // both ends of the whole day stay inside the bar
   });
 
   it("the accessible name mentions the window", () => {

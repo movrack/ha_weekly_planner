@@ -89,7 +89,7 @@ export function randomDelayRangeText(lang: string, spec: TimeSpec, which: Which 
     return `${t(lang, key, { start: clockText(lang, today), end: clockText(lang, Math.max(today, last)) })}.`;
   }
   const offset = spec.offset ?? 0;
-  const base = `${sunWord(lang, spec, false)}${offset ? ` ${offset > 0 ? "+" : "−"} ${duration(offset)}` : ""}`;
+  const base = `${t(lang, `sun_the_${spec.sun}`)}${offset ? ` ${offset > 0 ? "+" : "−"} ${duration(offset)}` : ""}`;
   return `${t(lang, key, { start: base, end: t(lang, "random_later", { n: duration(delay) }) })}${boundsText(lang, spec)}.`;
 }
 

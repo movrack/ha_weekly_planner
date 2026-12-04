@@ -130,7 +130,7 @@ describe("sun tip and day bar", () => {
   });
   it("hours row only when asked: five times, 24 h at the right end", () => {
     const html = flat(bar([], { showHours: true }).render());
-    expect([...html.matchAll(/<span style="left:([\d.]+)%">([^<]*)</g)].map((m) => [m[1], m[2]])).toEqual([["0", "12 am"], ["25", "6 am"], ["50", "12 pm"], ["75", "6 pm"], ["100", "24 h"]]);
+    expect([...html.matchAll(/<span class=z[lmr] style="left:([\d.]+)%">([^<]*)</g)].map((m) => [m[1], m[2]])).toEqual([["0", "12 am"], ["25", "6 am"], ["50", "12 pm"], ["75", "6 pm"], ["100", "24 h"]]);
     expect(flat(bar([]).render())).not.toContain('class="hours"');
   });
   it("visible text lists the names that fit, announced once per change", () => {

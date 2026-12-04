@@ -71,13 +71,13 @@ export class WpZoomTools extends LitElement {
   static styles = css`
     :host { display: block; min-width: 0; }
     .zt { font-size: 0.875rem; color: var(--primary-text-color); }
-    .zrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .zrow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; max-width: 480px; }
     .zhead { margin: 0 0 4px; font-size: 0.875rem; font-weight: 700; }
-    .zb { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; box-sizing: border-box; max-width: 100%;
-      border: 1px solid var(--secondary-text-color); border-radius: 22px; background: none; color: inherit; font: inherit; cursor: pointer; --mdc-icon-size: 20px; }
+    .zb { flex: 1 1 0; min-width: 84px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 44px; padding: 4px; box-sizing: border-box; max-width: 100%;
+      font-size: 0.75rem; line-height: 1.2; border: 1px solid var(--secondary-text-color); border-radius: 14px; background: none; color: inherit; font-family: inherit; cursor: pointer; --mdc-icon-size: 20px; }
     .zb[aria-disabled=true] { opacity: 0.6; border-style: dashed; cursor: default; }
     .zb:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-    .zb span { text-align: left; }
+    .zb span { text-align: center; overflow-wrap: anywhere; }
     .zwin { margin: 6px 0 0; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
     .zwhy { margin: 6px 0 0; font-size: 0.875rem; color: var(--secondary-text-color); }
     .zhelp { margin: 4px 0 0; font-size: 0.8125rem; color: var(--secondary-text-color); }
