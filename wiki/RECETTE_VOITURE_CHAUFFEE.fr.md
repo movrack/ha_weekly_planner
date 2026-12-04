@@ -2,7 +2,7 @@ Français
 
 # Voiture préchauffée le samedi avant le club
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** lancer le préchauffage de la voiture le samedi à 10 h 30, une demi-heure avant de partir au club
 avec les enfants, seulement s’il fait moins de 10 °C dehors, et l’arrêter à 11 h si on ne prend pas la voiture.
@@ -32,8 +32,9 @@ avec les enfants, seulement s’il fait moins de 10 °C dehors, et l’arrêter 
 3. Ouvrir **Horaires**, **Ajouter un horaire** : sous **Jours**, toucher samedi. **Début** 10:30, **Durée** **À cette
    heure seulement**, **Réglage** **Appuyer**, **Enregistrer**.
 4. Dans la **Liste des programmes**, ouvrir « Voiture : lancer », onglet **Général**. Sous **Conditions du
-   programme**, toucher **Modifier les conditions**, ajouter une condition de type **État numérique** :
-   `sensor.temperature_exterieure`, **Au-dessous de** `10`. Toucher **Appliquer**, puis **Enregistrer**.
+   programme**, toucher **Modifier les conditions**, puis **Ajouter une condition** → **Par type** → **Entité** →
+   **État numérique** : `sensor.temperature_exterieure`, **En dessous de** `10`. Toucher **Appliquer**, puis
+   **Enregistrer**.
 5. Recommencer les étapes 1 à 3 pour « Voiture : arrêter », avec le bouton d’arrêt, à 11:00, **sans condition** :
    l’arrêt est envoyé même s’il fait plus de 10 °C.
 

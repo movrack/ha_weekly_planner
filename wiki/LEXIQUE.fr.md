@@ -2,7 +2,7 @@ Français
 
 # Lexique : les mots de Weekly Planner
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 Chaque mot est écrit comme dans l’interface (la carte, le panneau **Weekly Planner**, les réglages de
 l’intégration). Une page pour le détail est indiquée à chaque fois.
@@ -27,7 +27,7 @@ Premiers pas : [Premier programme](PREMIER_PROGRAMME.fr.md). Réglages en détai
 | Mot | Ce que c’est |
 |---|---|
 | **Horaire** | Une règle « de telle heure à telle heure, tels jours, tel réglage », pour un programme et un mode. Exemple : **Confort** de 6 h 30 à 8 h 30, **Tous les jours**. |
-| **Début** et **Fin** | Les deux heures d’un horaire. Sous **Durée**, on choisit **Jusqu’à une heure** (il a une fin) ou **À cette heure seulement** (il n’a pas de fin : l’action part à cette heure, une fois). |
+| **Début** et **Fin** | Les deux heures d’un horaire. Sous **Durée**, on choisit **Jusqu’à une heure** (il a une fin), **À cette heure seulement** (il n’a pas de fin : l’action part à cette heure, une fois) ou **Avec un réglage de fin** (un réglage part au début, un autre à la fin). |
 | **Le reste du temps** | Le réglage envoyé à un appareil quand **aucun horaire** ne s’applique, et à la **fin** d’un horaire. Exemple : **Éco** le reste du temps. S’il est sur **Laisser tel quel**, rien n’est envoyé : l’appareil garde son dernier réglage. |
 | **Horaires du jour** | Une façon de voir aujourd’hui, en liste : une ligne par horaire. Voir [La carte](CARTE.fr.md#les-affichages). |
 

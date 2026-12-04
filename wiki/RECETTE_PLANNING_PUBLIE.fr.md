@@ -2,7 +2,7 @@ Français
 
 # Le thermostat du bureau, lu par Intelligent Heating Pilot
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** le bureau est à 21 °C de 8 h à 17 h en semaine. Intelligent Heating Pilot (IHP) calcule à quelle
 heure il faut commencer à chauffer pour que la pièce soit à 21 °C à 8 h ; il lit pour cela un planning Home
@@ -19,8 +19,8 @@ fin à 17 h, et le réglage du reste du temps. IHP ne fait que l’avance.
 
 ## Étapes
 
-1. Ouvrir **Thermostat bureau**, onglet **Appareils**, puis le thermostat.
-2. Activer **Partager les horaires de cet appareil**. L’entité `schedule.weekly_climate_bureau` apparaît (quelques
+1. Dans le panneau **Weekly Planner**, ouvrir **Thermostat bureau**, onglet **Appareils**.
+2. Sous le thermostat, rubrique **Partage avec d’autres intégrations**, activer **Partager les horaires de cet appareil**. L’entité `schedule.weekly_climate_bureau` apparaît (quelques
    secondes) avec la mention **Publié**.
 3. Laisser **Partager aussi le reste du temps** désactivé : l’Éco ne cache pas le Confort, et IHP peut faire de
    l’anticipation pour les 21 °C de 8 h.
@@ -35,7 +35,7 @@ Weekly Planner, le planning publié suit et IHP recalcule.
 ## À savoir
 
 - Home Assistant montre ce planning **en lecture seule** : changez les horaires dans Weekly Planner, pas dans les
-  Helpers.
+  **Entrées** de Home Assistant.
 - Si IHP s’arrête, Weekly Planner continue d’appliquer le planning : IHP ne reprend pas la main et Weekly Planner
   n’attend pas IHP.
 - Si Weekly Planner s’arrête brusquement (panne), le dernier planning publié reste lu par IHP, qui peut continuer à

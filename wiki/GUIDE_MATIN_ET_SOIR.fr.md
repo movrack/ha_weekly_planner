@@ -2,7 +2,7 @@ Français
 
 # Régler le matin et le soir
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** chauffer le salon à 20 °C le matin et le soir, et à 16 °C le reste du temps.
 
@@ -31,7 +31,7 @@ Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la public
 5. Toucher **Enregistrer**.
 6. Toucher **Nouveau réglage** de nouveau : nom **Éco**, température **16**, **Enregistrer**.
 
-<!-- CAPTURE: guide-reglages | La partie Réglages de la fenêtre des horaires : les réglages Confort et Éco et le bouton Nouveau réglage | démo : programme « Chauffage du salon », réglages Confort et Éco créés -->
+<a href="images/guide/guide-reglages.png"><img src="images/guide/guide-reglages.png" width="320" alt="La partie Réglages de la fenêtre des horaires : Confort, Éco et le bouton Nouveau réglage." /></a>
 
 ### 2. Régler le matin
 
@@ -51,7 +51,7 @@ Refaire les mêmes gestes avec **17:00**, **22:00** et **Confort**, puis **Enreg
 1. Dans **Horaires**, toucher la ligne **Le reste du temps** (elle est au-dessus de la liste des horaires).
 2. Choisir **Éco**, puis **Enregistrer**.
 
-<!-- CAPTURE: guide-horaires-liste | La partie Horaires : la ligne « Le reste du temps : Éco », deux horaires Confort et le bouton Ajouter un horaire | démo : programme « Chauffage du salon » -->
+<a href="images/guide/guide-horaires-liste.png"><img src="images/guide/guide-horaires-liste.png" width="320" alt="La partie Horaires : Le reste du temps Éco, deux horaires Confort et le bouton Ajouter un horaire." /></a>
 
 ## Résultat
 
@@ -65,6 +65,8 @@ montre les barres colorées et, sous **Ensuite :**, le prochain changement.
   un.
 - **À cette heure seulement** (sous **Durée**) envoie le réglage une seule fois, à l’heure du début. Rien n’est
   envoyé à la fin, puisqu’il n’y a pas d’heure de fin.
+- **Avec un réglage de fin** (sous **Durée**) : saisir **Fin**, puis choisir le **Réglage à la fin**. Le premier
+  réglage part au début, le second à la fin. Exemple : démarrer le préchauffage d’une voiture, puis l’arrêter.
 - **Laisser tel quel**, choisi pour **Le reste du temps**, veut dire qu’aucune action n’est envoyée à la fin d’un
   horaire. Cela ne veut dire ni éteindre l’appareil, ni retrouver le réglage précédent.
 - Deux horaires du même appareil ne peuvent pas se chevaucher le même jour : l’écran dit lesquels et propose de

@@ -2,7 +2,7 @@ Français
 
 # Garde alternée des enfants
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** chauffer la chambre des enfants à 20 °C seulement les semaines où ils sont là, sans toucher au
 programme de base. Les autres semaines, la chambre reste à 16 °C le jour et 14 °C la nuit.
@@ -18,18 +18,19 @@ programme de base. Les autres semaines, la chambre reste à 16 °C le jour et 14
 
 ## Étapes
 
-1. Créer trois réglages de température (**Réglages → Nouveau réglage**) : **Confort enfants** (20 °C),
-   **Éco** (16 °C) et **Nuit** (14 °C).
-2. Créer le programme **Base maison** sur `climate.chambre_enfants` : un horaire **Éco** de 07:00 à 22:00, **Tous les
-   jours**. Pour **Le reste du temps**, choisir **Nuit**.
+1. Dans le panneau **Weekly Planner**, **Nouveau programme** : « Base maison », avec `climate.chambre_enfants` et son
+   action de température cochée. Toucher **Créer le programme**.
+2. Ouvrir ses horaires (liste des programmes en **Aperçu**, **Modifier**). Dans **Réglages**, avec **Nouveau
+   réglage**, créer **Confort enfants** (20 °C), **Éco** (16 °C) et **Nuit** (14 °C). Dans **Horaires** : un horaire
+   **Éco** de 07:00 à 22:00, **Tous les jours** ; pour **Le reste du temps**, choisir **Nuit**.
 3. Créer le programme **Semaine enfants** sur le **même** radiateur : deux horaires **Confort enfants**, **Tous les
    jours**, de 06:30 à 08:00 et de 16:00 à 22:00. Pour **Le reste du temps**, choisir **Nuit**, comme dans « Base
    maison ».
 4. Placer **Semaine enfants** **avant** « Base maison » dans l’**Ordre des priorités**
    ([Les priorités](PRIORITES.fr.md#changer-lordre)).
 5. Dans l’onglet **Général** de « Semaine enfants », sous **Conditions du programme**, toucher **Modifier les
-   conditions**, ajouter une condition de type **État** : l’entité `input_boolean.enfants_presents`, l’état `on`.
-   Toucher **Appliquer**, puis **Enregistrer**.
+   conditions**, puis **Ajouter une condition** → **Par type** → **Entité** → **État** : l’entité
+   `input_boolean.enfants_presents`, l’état `on`. Toucher **Appliquer**, puis **Enregistrer**.
 
 ## Résultat
 

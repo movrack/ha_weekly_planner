@@ -2,7 +2,7 @@ Français
 
 # Réduire le chauffage pendant les heures de pointe
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** baisser tous les radiateurs à 17 °C de 17 h à 20 h quand l’électricité coûte le plus cher
 (jour rouge Tempo, pointe du tarif capacitaire, effacement demandé par le fournisseur), puis laisser chaque pièce
@@ -18,16 +18,18 @@ reprendre son programme.
 
 ## Étapes
 
-1. Créer le réglage **Pointe** (17 °C).
-2. Créer le programme **Heures de pointe** avec **tous** les radiateurs. Un horaire **Pointe** de 17:00 à 20:00,
-   **Tous les jours**.
+1. Dans le panneau **Weekly Planner**, **Nouveau programme** : « Heures de pointe », avec **tous** les radiateurs et
+   leur action de température cochée. Toucher **Créer le programme**.
+2. Ouvrir ses horaires (liste des programmes en **Aperçu**, **Modifier**). Dans **Réglages**, **Nouveau réglage** :
+   **Pointe** (17 °C). Dans **Horaires** : un horaire **Pointe** de 17:00 à 20:00, **Tous les jours**, pour tous les
+   radiateurs (**Aussi pour :**).
 3. Pour **chaque** radiateur du programme, choisir comme **Le reste du temps** le même réglage que dans le
    programme de sa pièce (par exemple **Éco**). Pour changer d’appareil, toucher sa pastille sous **Appareil**.
 4. Placer **Heures de pointe** **en premier** dans l’**Ordre des priorités**
    ([Les priorités](PRIORITES.fr.md#changer-lordre)).
 5. Dans l’onglet **Général** de « Heures de pointe », sous **Conditions du programme**, toucher **Modifier les
-   conditions**, ajouter une condition de type **État** : l’entité de pointe, l’état `on`. Toucher **Appliquer**,
-   puis **Enregistrer**.
+   conditions**, puis **Ajouter une condition** → **Par type** → **Entité** → **État** : l’entité de pointe, l’état
+   `on`. Toucher **Appliquer**, puis **Enregistrer**.
 6. Laisser les programmes de chaque pièce tels quels.
 
 ## Résultat

@@ -2,7 +2,7 @@ Français
 
 # Pause, saut et suspension
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** arrêter les horaires pour un moment, sans les supprimer. Trois outils, du plus petit au plus
 grand :
@@ -26,7 +26,7 @@ Exemple : le volet du salon reste ouvert samedi, pour une fête.
    - ou **Jusqu’à ce que je la reprenne** : les horaires restent arrêtés jusqu’à ce que vous les remettiez en marche.
 3. Toucher **Confirmer**.
 
-<!-- CAPTURE: guide-pause | La fenêtre Pause : « Jusqu’à quand ? », Pour une durée choisi, 1 jour choisi, bouton Confirmer | démo : programme « Volet du salon » -->
+<a href="images/guide/guide-pause.png"><img src="images/guide/guide-pause.png" width="320" alt="La fenêtre Pause : Pour une durée et 1 jour choisis, avec le bouton Confirmer." /></a>
 
 Le programme affiche alors un badge **En pause jusqu’au** suivi de la date et de l’heure de reprise, ou **En pause
 (sans date de reprise)**. Il reprend tout seul à la fin d’une pause de durée choisie.

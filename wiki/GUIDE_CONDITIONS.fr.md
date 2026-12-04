@@ -2,7 +2,7 @@ Français
 
 # Les conditions
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** un horaire ne part que si une règle est vraie à son début. Exemples : arroser seulement s’il n’a
 pas plu, préchauffer la voiture seulement s’il fait froid, chauffer plus fort seulement les jours de télétravail.
@@ -24,7 +24,7 @@ part quand les conditions de son programme **et** les siennes sont vraies.
 2. Toucher **Modifier les conditions**. L’éditeur de conditions de Home Assistant s’ouvre dans une fenêtre : c’est le
    même que celui des automatisations (ses mots peuvent varier un peu selon la version de Home Assistant). Ajouter une
    condition de type **État**, **État numérique**, **Modèle**, **Heure**, **Soleil**, **Zone**, ou un groupe
-   **Et** / **Ou** / **Non**.
+   **Et** / **Ou** / **Non**. **État** et **État numérique** se trouvent sous **Par type** → **Entité**.
 3. Toucher **Appliquer**, puis **Enregistrer** le programme ou l’horaire.
 
 Sous le bouton, **une phrase par condition** dit ce qui est vérifié (par exemple « sensor.pluviometre_24h est
@@ -91,7 +91,7 @@ sauvegarde du fichier de Weekly Planner. Un avis unique dans **Réparations** li
 |---|---|
 | **est** (sans attribut) | **État**, avec la même attente en durée |
 | **n’est pas** | **Non** autour d’un **État** : vraie quand l’appareil est indisponible |
-| **est inférieur à** / **est supérieur à** | **État numérique**, au-dessous / au-dessus |
+| **est inférieur à** / **est supérieur à** | **État numérique**, en dessous / au-dessus |
 | avec un attribut | **État** ou **État numérique** sur cet attribut, sans durée |
 | impossible à convertir | gardée telle quelle ; son horaire est sauté (« Condition invalide ») tant que vous ne l’avez pas corrigée |
 

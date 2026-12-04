@@ -2,7 +2,7 @@ Français
 
 # Volets d’été anti-chaleur
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** de juin à août, les jours chauds, les volets de la façade sud se ferment aux trois quarts à
 midi pour garder la maison fraîche, puis se rouvrent à 18 h.
@@ -27,10 +27,11 @@ horaires se règlent donc dans deux programmes séparés, qui ne marchent que l�
 1. Dans le panneau **Weekly Planner**, **Nouveau programme** : « Volets d’été : fermer », avec les volets de la
    façade sud et leur action de position cochée. Créer le programme.
 2. Sur la carte, **Modifier** à droite d’un volet, **Horaires**, **Ajouter un horaire** : **Tous les jours**,
-   **Début** 12:00, **À cette heure seulement**, **Réglage** **Mi-fermé**. Cocher l’autre volet sous
+   **Début** 12:00, **À cette heure seulement**, **Réglage** **Mi-fermé**. Toucher l’autre volet sous
    **Aussi pour :**, puis **Enregistrer**.
 3. Dans la **Liste des programmes** du panneau, ouvrir « Volets d’été : fermer », onglet **Général**. Sous
-   **Conditions du programme**, toucher **Modifier les conditions** et ajouter deux conditions :
+   **Conditions du programme**, toucher **Modifier les conditions** et ajouter deux conditions (chacune par
+   **Ajouter une condition** → **Par type** → **Entité**) :
    - de type **État** : `sensor.season`, l’état `summer` ;
    - de type **État numérique** : `sensor.temperature_exterieure`, **Au-dessus de** `24`.
 

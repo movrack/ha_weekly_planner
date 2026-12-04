@@ -2,7 +2,7 @@ Français
 
 # Les réglages et leurs actions
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 Un **réglage** donne un nom à ce que l’appareil doit faire : **Confort = 20 °C**, **Ouvert**, **Éco**… Les horaires
 disent seulement *quand* l’utiliser. Cette page explique comment créer un réglage et choisir ce qu’il commande, puis
@@ -35,7 +35,7 @@ pour tous les appareils. Si un programme utilise encore ce réglage, l’écran 
 et propose **Le remplacer partout par :** un autre réglage, puis **Remplacer et supprimer**. Rien n’est supprimé à
 moitié : si un programme ne peut pas être changé, le réglage reste.
 
-<!-- CAPTURE: reglages-remplacer-supprimer | La partie Réglages : un réglage choisi, le message « … sert encore : … », « Le remplacer partout par : » avec un autre réglage choisi et le bouton « Remplacer et supprimer » | 360 ; démo : deux programmes qui partagent le réglage Confort, un autre réglage Éco -->
+<a href="images/guide/reglages-remplacer-supprimer.png"><img src="images/guide/reglages-remplacer-supprimer.png" width="320" alt="La suppression d’un réglage utilisé : la liste des programmes, Le remplacer partout par Éco et Remplacer et supprimer." /></a>
 
 Si un formulaire a des changements non enregistrés et que vous en ouvrez un autre, l’écran demande d’abord :
 **Oui, les abandonner** ou **Non, continuer**.
@@ -170,14 +170,14 @@ avec deux onglets, **Général** et **Appareils** (les flèches du clavier passe
 |---|---|
 | **Général** : **Nom**, **Icône** | Le nom du programme ; l’icône du premier appareil est utilisée tant qu’on n’en choisit pas une autre. |
 | **Général** : **Pièce (facultative)** | Un nom pour regrouper les programmes dans les filtres de la carte et du panneau. |
-| **Général** : **Priorité** | Qui commande quand deux programmes visent le même appareil : [Priorités](PRIORITES.fr.md). |
+| **Général** : **Priorité** (seulement si un appareil est partagé avec un autre programme) | Qui commande quand deux programmes visent le même appareil : [Priorités](PRIORITES.fr.md). |
 | **Général** : **Autres paramètres** | **Renvoyer le réglage en cours après un redémarrage ou un changement** ([la suite](#renvoyer-vérifier-réessayer)). |
 | **Général** : **Anticipation du chauffage** | Seulement pour un thermostat : [anticipation du chauffage](#anticipation-du-chauffage). |
 | **Général** : **Conditions du programme** | Les horaires du programme ne partent que si toutes les conditions sont vraies à leur début ([Les conditions](GUIDE_CONDITIONS.fr.md)). |
 | **Appareils** | Les appareils du programme et leurs **Actions proposées** ([plus haut](#choisir-les-actions-proposées)). |
 | **Supprimer ce programme** | Supprime le programme et tous ses horaires, après confirmation. |
 
-<!-- CAPTURE: reglages-fiche-general | La Fiche du programme, onglet Général : Nom, Pièce (facultative), Icône, Priorité, Autres paramètres | 360 ; démo : programme « Chauffage du salon » -->
+<a href="images/guide/reglages-fiche-general.png"><img src="images/guide/reglages-fiche-general.png" width="320" alt="La Fiche du programme, onglet Général : Nom, Pièce, Icône, Priorité (appareil partagé), Autres paramètres et la suite." /></a>
 
 La **Pièce** est un simple nom : c’est la liste des pièces de Home Assistant et celles déjà utilisées par vos
 programmes, plus **Autre pièce…** pour en écrire une nouvelle, et **Aucune pièce**. Elle ne lit pas les pièces de
@@ -238,7 +238,7 @@ le choix reste dans la liste, grisé, avec la raison (**Automatique (IHP) : indi
 « aucun appareil IHP trouvé », ou « IHP est désactivé pour tous les thermostats »). Si IHP ne répond pas, l’**Anticipation
 de secours** facultative sert.
 
-**Sur la carte.** Entre le début de l’anticipation et le début normal, la barre du jour montre de **petits points** de la
+**Sur la carte.** Entre le début de l’anticipation et le début normal, la barre du jour montre un **dégradé** de la
 couleur du réglage (jamais des hachures : elles veulent dire « en pause »). Une légende sous la barre le dit : **Dégradé : le chauffage démarre en avance**. Avant que l’heure de démarrage soit confirmée par IHP (dans les 24 prochaines heures), la barre montre un **dégradé pâle** (contour en pointillés) : c’est une **estimation**, rien n’est envoyé au thermostat. La légende a alors deux lignes : **Dégradé plein : anticipation du chauffage** et **Dégradé pâle en pointillés : estimation, pas encore confirmée**. Les estimations sont recalculées toutes les 15 minutes ; elles deviennent un dégradé plein quand l’heure de démarrage approche (dans la durée de **Anticipation maximale**). Si IHP ne répond pas, il n’y a pas d’estimation. Le **Graphique du jour** montre l’anticipation par une bande entre le démarrage anticipé et l’heure normale (pleine, ou en pointillés pour une estimation). Quand IHP répond que la pièce est déjà assez chaude, un **repère** arrondi marque le début normal de l’horaire (plein, ou creux en pointillés pour une estimation) et la légende ajoute **Petit repère arrondi : pas d’avance nécessaire (la pièce est déjà assez chaude)** ; le graphique du jour montre le même repère. Sans anticipation, rien n’est dessiné. Dans
 le formulaire de l’horaire, **Anticipation aujourd’hui** donne, pour chaque thermostat, une phrase (« Aucune avance nécessaire : la pièce est déjà assez chaude pour 7 h. » ou « Aujourd’hui, le
 chauffage démarre à 6:20 pour être prêt à 7:00. », ou « Estimation : le chauffage démarrerait vers 6:20 pour être prêt à 7:00. »), son état (**Prévu**, **Estimé** ou **En cours**), l’heure où le réglage a

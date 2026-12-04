@@ -2,7 +2,7 @@ Français
 
 # Arrosage du jardin
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** ouvrir l’électrovanne du jardin 20 minutes à 6 h, le lundi, le mercredi et le samedi, sauf s’il
 a plu.
@@ -27,10 +27,11 @@ a plu.
    06:00, **Durée** **Jusqu’à une heure**, **Fin** 06:20, **Réglage** **Arrosage**, **Enregistrer**.
 4. Toucher la ligne **Le reste du temps**, choisir **Arrêt**, puis **Enregistrer**.
 5. Dans la **Liste des programmes** du panneau, ouvrir « Arrosage du jardin », onglet **Général**. Sous **Conditions
-   du programme**, toucher **Modifier les conditions**, ajouter une condition de type **État numérique** : l’entité
-   `sensor.pluviometre_24h`, **Au-dessous de** `2`. Toucher **Appliquer**, puis **Enregistrer**.
+   du programme**, toucher **Modifier les conditions**, puis **Ajouter une condition** → **Par type** → **Entité** →
+   **État numérique** : l’entité `sensor.pluviometre_24h`, **En dessous de** `2`. Toucher **Appliquer**, puis
+   **Enregistrer**.
 
-<!-- CAPTURE: recette-arrosage-condition | La Fiche du programme, onglet Général, avec la phrase de la condition « sensor.pluviometre_24h est inférieur à 2 » et le bouton Modifier les conditions sous Conditions du programme | 360 ; démo : programme « Arrosage du jardin », une électrovanne, un capteur de pluie -->
+<a href="images/guide/recette-arrosage-condition.png"><img src="images/guide/recette-arrosage-condition.png" width="320" alt="La Fiche du programme Arrosage du jardin avec la condition sur le pluviomètre et le bouton Modifier les conditions." /></a>
 
 ## Résultat
 

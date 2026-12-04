@@ -25,8 +25,8 @@ chauffer. Weekly Planner envoie le réglage **plus tôt**, juste le temps qu’i
 
 1. Dans le panneau **Weekly Planner**, ouvrir la **Liste des programmes**, passer à **Aperçu**, puis déplier
    **Anticipation du chauffage**.
-2. Cocher **Anticiper le chauffage**. Laisser **Anticipation maximale** à **1 h 00** (le réglage n’est jamais envoyé
-   plus tôt que cette durée), et vérifier qu’IHP a trouvé l’appareil de chaque thermostat. Si un thermostat est
+2. Activer **Anticiper le chauffage**. Laisser **Anticipation maximale** à **1 h 00** (le réglage n’est jamais envoyé
+   plus tôt que cette durée), et vérifier sous **Appareil IHP de chaque thermostat** qu’IHP a trouvé le bon. Si un thermostat est
    rattaché au mauvais appareil, choisir le bon dans sa liste.
 
 <a href="images/guide/recette-anticipation-reglage.png"><img src="images/guide/recette-anticipation-reglage.png" width="320" alt="Le bloc Anticipation du chauffage : la case, l’anticipation maximale et l’appareil IHP de chaque thermostat." /></a>
@@ -42,10 +42,10 @@ chauffer. Weekly Planner envoie le réglage **plus tôt**, juste le temps qu’i
 
 Avant chaque horaire d’un thermostat, Weekly Planner demande à IHP à quelle heure démarrer pour atteindre la
 température de l’horaire (Comfort 19 °C ici), puis envoie le réglage à ce moment-là. Sur la carte, la barre du jour
-montre de **petits points** entre le démarrage anticipé et l’heure normale ; une légende dessous le rappelle
+montre un **dégradé** entre le démarrage anticipé et l’heure normale ; une légende dessous le rappelle
 (**Dégradé plein : anticipation du chauffage** ; **Dégradé pâle en pointillés : estimation**, quand IHP n’a pas encore confirmé).
 
-<a href="images/guide/recette-anticipation-points.png"><img src="images/guide/recette-anticipation-points.png" width="320" alt="La vue Comparer : de petits points sur la ligne du bureau avant l’horaire, avec la légende Points : anticipation du chauffage." /></a>
+<a href="images/guide/recette-anticipation-points.png"><img src="images/guide/recette-anticipation-points.png" width="320" alt="La vue Comparer : un dégradé avant l’horaire du bureau (plein, puis pâle pour une estimation), un repère sur la ligne du salon et la légende sous les barres." /></a>
 
 Dans l’horaire, **Anticipation aujourd’hui** donne la phrase du jour (« Aujourd’hui, le chauffage démarre à 7 h 45 pour
 être prêt à 8 h 45. »), son état (**Prévu** ou **En cours**) et l’heure où le réglage a vraiment démarré.
@@ -54,10 +54,10 @@ Dans l’horaire, **Anticipation aujourd’hui** donne la phrase du jour (« Auj
 
 ## À savoir
 
-- Les **points pleins** n’apparaissent que dans l’heure qui précède l’horaire (la durée de **Anticipation maximale**), et
+- Le **dégradé plein** n’apparaît que dans l’heure qui précède l’horaire (la durée de **Anticipation maximale**), et
   seulement si la pièce est plus froide que la température demandée. Pièce déjà chaude : pas d’avance, donc pas de dégradé, mais un **repère** arrondi au début de l’horaire (légende : **Petit repère arrondi : pas d’avance nécessaire (la pièce est déjà assez chaude)**) ; il est creux, en pointillés, quand c’est une estimation. Le graphique du jour montre le même repère, et le formulaire de l’horaire dit « Aucune avance nécessaire : la pièce est déjà assez chaude pour… ».
-- Avant cela, les barres montrent des **points clairs** : une estimation d’IHP pour les 24 prochaines heures, recalculée
-  toutes les 15 minutes. Elle n’envoie rien au thermostat et devient des points pleins à l’approche de l’horaire. Sans
+- Avant cela, les barres montrent un **dégradé pâle** en pointillés : une estimation d’IHP pour les 24 prochaines heures, recalculée
+  toutes les 15 minutes. Elle n’envoie rien au thermostat et devient un dégradé plein à l’approche de l’horaire. Sans
   réponse d’IHP, il n’y a pas d’estimation.
 - Au début, IHP ne connaît pas encore la vitesse de chauffe de la pièce : les premières prévisions sont prudentes.
   Elles s’affinent après quelques jours.
@@ -67,7 +67,7 @@ Dans l’horaire, **Anticipation aujourd’hui** donne la phrase du jour (« Auj
 - Le **Graphique du jour** montre l’anticipation par une bande entre le démarrage anticipé et l’heure normale (pleine ;
   en pointillés pour une estimation). Sa ligne **Prévu** suit l’horaire normal ; le démarrage anticipé se voit aussi sur
   la ligne **Demandé à l’appareil**.
-- Pour la désactiver partout : décocher **Anticiper le chauffage**.
+- Pour la désactiver partout : désactiver **Anticiper le chauffage**.
 
 ---
 

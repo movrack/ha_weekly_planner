@@ -2,7 +2,7 @@ Français
 
 # Premier programme
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 Pour suivre cette page, Weekly Planner est installé, l’entrée **Weekly Planner** est dans la barre latérale et
 sa carte est sur un tableau de bord ([Installer et mettre à jour](INSTALLER_METTRE_A_JOUR.fr.md)). Par défaut,
@@ -25,8 +25,9 @@ prendre un autre appareil : volet, lumière, prise…
 
 Le panneau revient à la **Liste des programmes** et dit : « Chauffage du salon » enregistré.
 
-<!-- CAPTURE: prog-panneau-nouveau | Panneau Weekly Planner, Fiche du programme d’un nouveau programme remplie (nom, un chauffage, actions cochées) avant « Créer le programme » | démo : programme « Chauffage du salon », entité climate -->
-<!-- CAPTURE: prog-panneau-liste | Panneau Weekly Planner après la création : barre latérale, message « Chauffage du salon » enregistré, programme dans la Liste des programmes | démo : programme venant d’être créé -->
+<a href="images/guide/prog-panneau-nouveau.png"><img src="images/guide/prog-panneau-nouveau.png" width="320" alt="La Fiche d’un nouveau programme remplie : nom, thermostat, action de température cochée, bouton Créer le programme." /></a>
+
+<a href="images/guide/prog-panneau-liste.png"><img src="images/guide/prog-panneau-liste.png" width="320" alt="Le panneau après la création : le message d’enregistrement et Chauffage du salon dans la Liste des programmes." /></a>
 
 ## 2. Régler les horaires sur la carte
 
@@ -47,10 +48,13 @@ même carte).
 
 La carte montre maintenant une barre colorée de 6 h 30 à 8 h 30. Le bouton **Semaine** montre chaque jour.
 
-<!-- CAPTURE: prog-carte-ajouter-horaire | La carte Weekly Planner avec le programme sans horaire et le bouton « Ajouter un horaire » sous l’appareil | démo : programme « Chauffage du salon », aucun horaire encore -->
-<!-- CAPTURE: prog-reglage-nouveau | La fenêtre des horaires, section Réglages : formulaire du nouveau réglage Confort rempli avant « Enregistrer » | démo : programme « Chauffage du salon », aucun réglage encore -->
-<!-- CAPTURE: prog-premier-horaire | La section Horaires : formulaire d’horaire rempli (Jours, Début 06:30, Durée Jusqu’à une heure, Fin 08:30, Réglage Confort) | démo : réglage Confort créé, aucun horaire encore -->
-<!-- CAPTURE: prog-semaine | La carte avec la semaine ouverte (bouton Semaine) : la barre Confort chaque jour | démo : un horaire enregistré -->
+<a href="images/guide/prog-carte-ajouter-horaire.png"><img src="images/guide/prog-carte-ajouter-horaire.png" width="320" alt="La carte avec le programme sans horaire et le bouton Ajouter un horaire." /></a>
+
+<a href="images/guide/prog-reglage-nouveau.png"><img src="images/guide/prog-reglage-nouveau.png" width="320" alt="Le formulaire du nouveau réglage Confort rempli avec 20, avant Enregistrer." /></a>
+
+<a href="images/guide/prog-premier-horaire.png"><img src="images/guide/prog-premier-horaire.png" width="320" alt="Le formulaire du premier horaire : tous les jours, de 06:30 à 08:30, réglage Confort." /></a>
+
+<a href="images/guide/prog-semaine.png"><img src="images/guide/prog-semaine.png" width="320" alt="La carte avec la semaine ouverte : la barre Confort chaque jour." /></a>
 
 ## Et ensuite
 
