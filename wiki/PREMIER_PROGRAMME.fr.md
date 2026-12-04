@@ -25,7 +25,7 @@ prendre un autre appareil : volet, lumière, prise…
 
 Le panneau revient à la **Liste des programmes** et dit : « Chauffage du salon » enregistré.
 
-<a href="images/guide/prog-panneau-nouveau.png"><img src="images/guide/prog-panneau-nouveau.png" width="320" alt="La Fiche d’un nouveau programme remplie : nom, thermostat, action de température cochée, bouton Créer le programme." /></a>
+<a href="images/guide/s37-create-actions.png"><img src="images/guide/s37-create-actions.png" width="320" alt="La Fiche d’un nouveau programme remplie : nom, thermostat, action de température cochée, bouton Créer le programme." /></a>
 
 <a href="images/guide/prog-panneau-liste.png"><img src="images/guide/prog-panneau-liste.png" width="320" alt="Le panneau après la création : le message d’enregistrement et Chauffage du salon dans la Liste des programmes." /></a>
 
@@ -54,7 +54,7 @@ La carte montre maintenant une barre colorée de 6 h 30 à 8 h 30. Le bouton **S
 
 <a href="images/guide/prog-premier-horaire.png"><img src="images/guide/prog-premier-horaire.png" width="320" alt="Le formulaire du premier horaire : tous les jours, de 06:30 à 08:30, réglage Confort." /></a>
 
-<a href="images/guide/prog-semaine.png"><img src="images/guide/prog-semaine.png" width="320" alt="La carte avec la semaine ouverte : la barre Confort chaque jour." /></a>
+<a href="images/guide/s05-week-expanded.png"><img src="images/guide/s05-week-expanded.png" width="320" alt="La carte avec la semaine ouverte : la barre Confort chaque jour." /></a>
 
 ## Et ensuite
 

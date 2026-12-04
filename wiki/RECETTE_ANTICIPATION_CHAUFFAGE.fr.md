@@ -43,7 +43,7 @@ chauffer. Weekly Planner envoie le réglage **plus tôt**, juste le temps qu’i
 Avant chaque horaire d’un thermostat, Weekly Planner demande à IHP à quelle heure démarrer pour atteindre la
 température de l’horaire (Comfort 19 °C ici), puis envoie le réglage à ce moment-là. Sur la carte, la barre du jour
 montre un **dégradé** entre le démarrage anticipé et l’heure normale ; une légende dessous le rappelle
-(**Dégradé plein : anticipation du chauffage** ; **Dégradé pâle en pointillés : estimation**, quand IHP n’a pas encore confirmé).
+(**Dégradé plein : anticipation du chauffage** ; **Dégradé pâle en pointillés : estimation, pas encore confirmée**, tant qu’IHP n’a pas confirmé).
 
 <a href="images/guide/recette-anticipation-points.png"><img src="images/guide/recette-anticipation-points.png" width="320" alt="La vue Comparer : un dégradé avant l’horaire du bureau (plein, puis pâle pour une estimation), un repère sur la ligne du salon et la légende sous les barres." /></a>
 
@@ -54,6 +54,8 @@ Dans l’horaire, **Anticipation aujourd’hui** donne la phrase du jour (« Auj
 
 ## À savoir
 
+- Pour un horaire répété sur plusieurs jours, **Anticipation aujourd’hui** peut manquer dans le formulaire : la barre
+  du jour et le **Graphique du jour** montrent alors l’anticipation.
 - Le **dégradé plein** n’apparaît que dans l’heure qui précède l’horaire (la durée de **Anticipation maximale**), et
   seulement si la pièce est plus froide que la température demandée. Pièce déjà chaude : pas d’avance, donc pas de dégradé, mais un **repère** arrondi au début de l’horaire (légende : **Petit repère arrondi : pas d’avance nécessaire (la pièce est déjà assez chaude)**) ; il est creux, en pointillés, quand c’est une estimation. Le graphique du jour montre le même repère, et le formulaire de l’horaire dit « Aucune avance nécessaire : la pièce est déjà assez chaude pour… ».
 - Avant cela, les barres montrent un **dégradé pâle** en pointillés : une estimation d’IHP pour les 24 prochaines heures, recalculée

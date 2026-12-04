@@ -10,7 +10,7 @@ Weekly Planner donne à chaque appareil de la maison une semaine d’horaires : 
 prises, scènes… Vous créez vos programmes dans le panneau **Weekly Planner** de la barre latérale. Vous voyez
 sur une carte du tableau de bord ce qui est prévu et ce qui s’est passé.
 
-<a href="images/guide/accueil-carte-ensemble.png"><img src="images/guide/accueil-carte-ensemble.png" width="320" alt="La carte Weekly Planner en vue Barres avec plusieurs programmes de chauffage et la ligne Maintenant." /></a>
+<a href="images/guide/s01-overview.png"><img src="images/guide/s01-overview.png" width="320" alt="La carte Weekly Planner en vue Barres avec plusieurs programmes de chauffage et la ligne Maintenant." /></a>
 
 Trois mots suffisent pour commencer :
 

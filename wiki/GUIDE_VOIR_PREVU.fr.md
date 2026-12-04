@@ -24,7 +24,7 @@ Chaque appareil a sa ligne. Pour un programme qui a un seul appareil, la ligne p
    ([Pause, saut et suspension](GUIDE_PAUSE_SAUT.fr.md)) et le bouton **Modifier** (un calendrier avec un
    crayon) ouvre les horaires.
 
-<a href="images/guide/guide-carte-ligne.png"><img src="images/guide/guide-carte-ligne.png" width="320" alt="La carte d’un programme : la ligne Ensuite, l’interrupteur, le bouton Modifier et la barre du jour." /></a>
+<a href="images/guide/s02-one-program.png"><img src="images/guide/s02-one-program.png" width="320" alt="La carte d’un programme : la ligne Ensuite, l’interrupteur, le bouton Modifier et la barre du jour." /></a>
 
 ## Voir toute la semaine
 

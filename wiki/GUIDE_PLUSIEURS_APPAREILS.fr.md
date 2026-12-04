@@ -37,7 +37,7 @@ Un appareil ajouté plus tard suit tout de suite les horaires communs à tous le
 - Dans la fenêtre des horaires, la ligne **Appareil** propose une pastille par appareil. Elles sont grisées
   tant qu’un horaire est en cours de modification.
 
-<a href="images/guide/guide-appareils-onglets.png"><img src="images/guide/guide-appareils-onglets.png" width="320" alt="La carte du programme Volets du rez-de-chaussée avec un onglet par volet, Volet du salon choisi." /></a>
+<a href="images/guide/s47-device-tabs.png"><img src="images/guide/s47-device-tabs.png" width="320" alt="La carte du programme Volets du rez-de-chaussée avec un onglet par volet, Volet du salon choisi." /></a>
 
 ### 3. Donner le même horaire aux deux appareils
 

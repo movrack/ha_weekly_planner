@@ -72,7 +72,7 @@ ouvre le panneau.
 
 <a href="images/guide/install-choisir-carte.png"><img src="images/guide/install-choisir-carte.png" width="320" alt="La liste des cartes de Home Assistant avec Weekly Planner trouvée en tapant weekly." /></a>
 
-<a href="images/guide/install-carte-vide.png"><img src="images/guide/install-carte-vide.png" width="320" alt="La carte Weekly Planner vide : Aucun programme pour l’instant et le lien Gérer les programmes." /></a>
+<a href="images/guide/s01-empty.png"><img src="images/guide/s01-empty.png" width="320" alt="La carte Weekly Planner vide : Aucun programme pour l’instant et le lien Gérer les programmes." /></a>
 
 ## Mettre à jour
 

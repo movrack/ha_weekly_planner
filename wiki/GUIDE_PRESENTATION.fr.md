@@ -19,7 +19,7 @@ ouvrir. La carte ne change rien aux programmes eux-mêmes : ils se règlent dans
 Les intitulés de Home Assistant peuvent varier un peu d’une version à l’autre. En haut de l’éditeur, le lien
 **Gérer les programmes** ouvre le panneau **Weekly Planner**.
 
-<a href="images/guide/guide-editeur-carte.png"><img src="images/guide/guide-editeur-carte.png" width="320" alt="L’éditeur de la carte : Titre et Programmes à afficher ouvert avec Pièce, Type et les programmes." /></a>
+<a href="images/guide/s26-program-selector.png"><img src="images/guide/s26-program-selector.png" width="320" alt="L’éditeur de la carte : Programmes à afficher ouvert avec Pièce, Type et les programmes." /></a>
 
 ## Choisir les programmes montrés
 

@@ -29,7 +29,7 @@ rien à refaire.
 5. Sous **Durée**, choisir **À cette heure seulement** : l’action est envoyée une seule fois, à l’heure du coucher.
 6. Sous **Réglage**, choisir **Fermé**, puis toucher **Enregistrer**.
 
-<a href="images/guide/guide-soleil-debut.png"><img src="images/guide/guide-soleil-debut.png" width="320" alt="Le formulaire d’un horaire au coucher du soleil, Options avancées ouvertes, limite Au plus tard à 21:30." /></a>
+<a href="images/guide/s09-solar-slot.png"><img src="images/guide/s09-solar-slot.png" width="320" alt="Le formulaire d’un horaire au coucher du soleil, Options avancées ouvertes, limite Au plus tard à 21:30." /></a>
 
 ### Ouvrir au lever du soleil
 

@@ -70,9 +70,9 @@ Fragment du réglage d’action. Ici temperature est la consigne du thermostat d
 
 ### S44 — Double cadran de 12 heures
 
-Fragment du cadran. Intérieur : 0–12 h ; extérieur : 12–24 h. Confort : 6 h 30–8 h 30 et 17–22 h. Le gris indique ici qu’aucune action n’est prévue.
+Intérieur : 0–12 h ; extérieur : 12–24 h. Confort : 6 h 30–8 h 30 et 17–22 h. Le gris correspond à **Le reste du temps** (ici Éco).
 
-<a href="images/guide/s44-radial-double.png"><img src="images/guide/s44-radial-double.png" width="320" alt="Double cadran de 12 heures" /></a>
+<a href="images/guide/s03-radial-12h.png"><img src="images/guide/s03-radial-12h.png" width="320" alt="Double cadran de 12 heures" /></a>
 
 <a id="s45"></a>
 
@@ -88,7 +88,7 @@ Fragment du graphique pour une journée future sans horaires. Les messages disti
 
 ## S01 — Vue d’ensemble
 
-Les programmes du salon montrent leur état, leur prochaine action, leur interrupteur et la barre du jour ; le bouton **Graphique du jour** est ouvert sous la lampe.
+Chaque programme montre son interrupteur et la barre du jour ; la ligne **Mode : …**, en haut, indique le mode actif de la maison.
 
 <a href="images/guide/s01-overview.png"><img src="images/guide/s01-overview.png" width="320" alt="S01 — Vue d’ensemble" /></a>
 
@@ -406,33 +406,15 @@ L’éditeur d’un réglage (nom, couleur, réglage à appliquer) avec ses **Op
 
 <a id="s51"></a>
 
-### S51 — Les trois sortes de notice côte à côte
+### S51 — Les sortes de notice
 
-Les trois sortes de notice côte à côte (montage de trois fragments, pas un seul écran). Toutes partagent le même aspect : succès (une confirmation, par exemple après une modification), information (**Ce mode n’est pas actif**) et erreur.
-
-<a href="images/guide/s51-notifications.png"><img src="images/guide/s51-notifications.png" width="320" alt="S51 — Les trois sortes de notice côte à côte" /></a>
+Toutes les notices partagent le même aspect et se distinguent par leur couleur et leur pictogramme : avertissement et information sont visibles ensemble sur l’écran [S32](#s32), une erreur sur l’écran [Horaires en lecture seule](#lecture-seule).
 
 <a id="variantes"></a>
 
 ## Variantes utiles
 
 Ces états complètent les mêmes écrans sans ajouter une nouvelle façon de programmer.
-
-### Vue d’ensemble en thème sombre
-
-<a href="images/guide/s01-dark.png"><img src="images/guide/s01-dark.png" width="320" alt="Vue d’ensemble en thème sombre" /></a>
-
-### Cadran en thème sombre
-
-<a href="images/guide/s03-dark.png"><img src="images/guide/s03-dark.png" width="320" alt="Cadran en thème sombre" /></a>
-
-### Formulaire d’horaire en thème sombre
-
-<a href="images/guide/s08-dark.png"><img src="images/guide/s08-dark.png" width="320" alt="Formulaire d’horaire en thème sombre" /></a>
-
-### Graphique en thème sombre
-
-<a href="images/guide/s15-dark.png"><img src="images/guide/s15-dark.png" width="320" alt="Graphique en thème sombre" /></a>
 
 ### Carte sans programme
 
@@ -446,7 +428,11 @@ Ces états complètent les mêmes écrans sans ajouter une nouvelle façon de pr
 
 <a href="images/guide/s01-vacation.png"><img src="images/guide/s01-vacation.png" width="320" alt="Indicateur de suspension" /></a>
 
+<a id="lecture-seule"></a>
+
 ### Horaires en lecture seule
+
+Quand seuls les administrateurs peuvent modifier les programmes, les autres personnes voient la mention **Lecture seule**.
 
 <a href="images/guide/s06-read-only.png"><img src="images/guide/s06-read-only.png" width="320" alt="Horaires en lecture seule" /></a>
 

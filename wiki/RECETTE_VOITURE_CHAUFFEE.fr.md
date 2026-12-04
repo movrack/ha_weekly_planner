@@ -18,9 +18,11 @@ avec les enfants, seulement s’il fait moins de 10 °C dehors, et l’arrêter 
 > l’autre.
 
 - Deux boutons de la voiture, des entités `button` : l’un lance le préchauffage (`button.bmw_start_climatization`
-  dans l’exemple), l’autre l’arrête (`button.bmw_stop_climatization`), chacun avec son action **Appuyer** cochée
+  dans l’exemple), l’autre l’arrête (`button.bmw_stop_climatization`), chacun avec son action **Appuyer sur le bouton** cochée
   sous **Actions proposées** ([Premier programme](PREMIER_PROGRAMME.fr.md)). Un programme commande un seul appareil
   de ce type : il y a donc **deux programmes**, un pour lancer, un pour arrêter.
+- Chaque bouton **déjà utilisé au moins une fois** : un bouton jamais utilisé reste à l’état « Inconnu », et Weekly
+  Planner ne l’actionne pas. Avant le premier samedi, appuyer une fois à la main sur chacun dans Home Assistant.
 - Un capteur de température extérieure (`sensor.temperature_exterieure` dans l’exemple, **à adapter**).
 - Un réglage **Appuyer** dans chaque programme (l’action qui appuie sur le bouton).
 
@@ -50,7 +52,7 @@ jour, il ne se passe rien.
   l’arrête pas. C’est l’arrêt de 11 h qui le fait.
 - Si le capteur de température est indisponible à 10 h 30, la condition est fausse : le préchauffage est sauté ce
   samedi-là ([Les conditions](GUIDE_CONDITIONS.fr.md)).
-- Un samedi sans club : mettre les deux programmes en pause pour 1 jour
+- Un samedi sans club : le samedi matin, avant 10 h 30, mettre les deux programmes en pause pour 1 jour
   ([Pause, saut et suspension](GUIDE_PAUSE_SAUT.fr.md#mettre-un-programme-en-pause)).
 - Pour partir à une autre heure, changer le **Début** des deux horaires.
 

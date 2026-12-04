@@ -75,9 +75,9 @@ Les mêmes informations sur un cercle. Le **Double cadran 12 heures** a deux cer
 l’extérieur de 12 à 24 h (« Intérieur : 0–12 h · Extérieur : 12–24 h »). Les repères du soleil montrent le lever et
 le coucher.
 
-<a href="images/guide/carte-cadran-24h.png"><img src="images/guide/carte-cadran-24h.png" width="320" alt="Le Cadran 24 heures du programme Chauffage du salon, avec ses deux horaires Confort." /></a>
+<a href="images/guide/s03-radial.png"><img src="images/guide/s03-radial.png" width="320" alt="Le Cadran 24 heures du programme Chauffage du salon, avec ses deux horaires Confort." /></a>
 
-<a href="images/guide/carte-double-cadran.png"><img src="images/guide/carte-double-cadran.png" width="320" alt="Le Double cadran 12 heures du même programme : 0–12 h à l’intérieur, 12–24 h à l’extérieur." /></a>
+<a href="images/guide/s03-radial-12h.png"><img src="images/guide/s03-radial-12h.png" width="320" alt="Le Double cadran 12 heures du même programme : 0–12 h à l’intérieur, 12–24 h à l’extérieur." /></a>
 
 ### Horaires du jour
 
@@ -90,7 +90,7 @@ Quand rien n’est prévu, la liste dit **Rien de prévu aujourd’hui** et rapp
 programme en pause : **En pause : les horaires ne sont pas appliqués.** Cet affichage se lit ; pour changer un
 horaire, toucher **Modifier**.
 
-<a href="images/guide/carte-horaires-du-jour.png"><img src="images/guide/carte-horaires-du-jour.png" width="320" alt="La vue Horaires du jour : un horaire terminé, un horaire marqué Maintenant et un horaire à venir." /></a>
+<a href="images/guide/s52-times.png"><img src="images/guide/s52-times.png" width="320" alt="La vue Horaires du jour : un horaire terminé, un horaire marqué Maintenant et un horaire à venir." /></a>
 
 ### Liste compacte
 
@@ -99,7 +99,7 @@ Une ligne par programme (rangés comme l’**Ordre de la liste** de la carte) : 
 à plusieurs appareils y montre ses onglets. L’interrupteur et **Modifier** sont sur la ligne. C’est aussi ce que
 montre **Aperçu** dans le panneau.
 
-<a href="images/guide/carte-liste-compacte.png"><img src="images/guide/carte-liste-compacte.png" width="320" alt="La Liste compacte avec trois programmes de types différents, Chauffage du salon déplié." /></a>
+<a href="images/guide/s04-compact-list.png"><img src="images/guide/s04-compact-list.png" width="320" alt="La Liste compacte avec trois programmes de types différents, Chauffage du salon déplié." /></a>
 
 ### Comparateur
 
@@ -113,7 +113,7 @@ Un jour à la fois pour toute la carte : chaque appareil a sa barre, tous les pr
 - Le bouton **Modifier**, en haut, ouvre la fenêtre des horaires ; avec plusieurs programmes, la question
   **Que voulez-vous modifier ?** demande lequel.
 
-<a href="images/guide/carte-comparateur.png"><img src="images/guide/carte-comparateur.png" width="320" alt="Le Comparateur le mercredi : la rangée de puces et une barre pour chacun des trois volets." /></a>
+<a href="images/guide/s54-compare.png"><img src="images/guide/s54-compare.png" width="320" alt="Le Comparateur le mercredi : la rangée de puces et une barre pour chacun des trois volets." /></a>
 
 ### L’option « Afficher les horaires »
 
@@ -258,7 +258,7 @@ l’horaire.** le dit.
 Sur un grand écran, la fenêtre se met sur **deux colonnes** : les parties à gauche, la semaine, le graphique et ses
 options à droite. Sur un grand écran aussi, le bouton **Agrandir / réduire** (flèches, à côté de la croix) l’élargit.
 
-<a href="images/guide/carte-fenetre-accordeon.png"><img src="images/guide/carte-fenetre-accordeon.png" width="320" alt="La fenêtre des horaires : Programme en marche, puis Mode, Réglages et Horaires, la partie Horaires ouverte." /></a>
+<a href="images/guide/s06-schedules.png"><img src="images/guide/s06-schedules.png" width="320" alt="La fenêtre des horaires : Programme en marche, puis Mode, Réglages et Horaires, la partie Horaires ouverte." /></a>
 
 Fermer la fenêtre : la croix **Fermer**, **Échap**, un toucher en dehors d’elle ou, sur téléphone, un balayage vers
 le bas sur son en-tête. S’il reste des changements non enregistrés, une question demande **Oui, les abandonner** ou

@@ -51,7 +51,7 @@ Refaire les mêmes gestes avec **17:00**, **22:00** et **Confort**, puis **Enreg
 1. Dans **Horaires**, toucher la ligne **Le reste du temps** (elle est au-dessus de la liste des horaires).
 2. Choisir **Éco**, puis **Enregistrer**.
 
-<a href="images/guide/guide-horaires-liste.png"><img src="images/guide/guide-horaires-liste.png" width="320" alt="La partie Horaires : Le reste du temps Éco, deux horaires Confort et le bouton Ajouter un horaire." /></a>
+<a href="images/guide/s06-schedules.png"><img src="images/guide/s06-schedules.png" width="320" alt="La partie Horaires : Le reste du temps Éco, deux horaires Confort et le bouton Ajouter un horaire." /></a>
 
 ## Résultat
 

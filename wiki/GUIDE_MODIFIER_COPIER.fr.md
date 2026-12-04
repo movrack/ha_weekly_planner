@@ -52,7 +52,7 @@ sur celles de la semaine.
 Un message **Horaire modifié · Annuler** reste affiché pendant 20 secondes : **Annuler** remet l’horaire comme
 avant. Il existe aussi pour **Horaire ajouté** et **Horaire supprimé**.
 
-<a href="images/guide/guide-barre-edition.png"><img src="images/guide/guide-barre-edition.png" width="320" alt="La barre d’un jour en modification : l’horaire de 17 h à 22 h choisi, ses poignées et les boutons dessous." /></a>
+<a href="images/guide/s18-bar-edit.png"><img src="images/guide/s18-bar-edit.png" width="320" alt="La barre d’un jour en modification : l’horaire de 17 h à 22 h choisi, ses poignées et les boutons dessous." /></a>
 
 Sous la barre, quand quelque chose est choisi, ces boutons agissent sur l’horaire :
 
@@ -86,7 +86,7 @@ Si un jour a déjà un horaire à cet endroit, la fenêtre **Ces jours ont déj�
 
 Puis **Copier** (ou **Annuler** pour tout laisser).
 
-<a href="images/guide/guide-copier-jours.png"><img src="images/guide/guide-copier-jours.png" width="320" alt="La barre en modification avec la rangée de jours, Mar et Mer choisis, et le bouton Copier." /></a>
+<a href="images/guide/s19-copy-days.png"><img src="images/guide/s19-copy-days.png" width="320" alt="La barre en modification avec la rangée de jours, Mar et Mer choisis, et le bouton Copier." /></a>
 
 ## Copier tout un programme
 
