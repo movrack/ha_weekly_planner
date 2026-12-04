@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-04
+
 ### Added
 - Edit in YAML (#132): a ⋮ menu on each setting, schedule, day, mode, day-off schedule and program opens Home Assistant’s YAML editor (“Edit in YAML” / “Edit in visual editor”, as in the automation editor), with the part it is about shown under the entry. Hidden ids are kept; lists of schedules show each schedule’s `id:`. The card checks the text as its forms do (YAML 1.1 traps, unknown keys, days, devices, settings, overlaps, sun limits, conditions reserved to administrators) and says what is wrong and where (“Where: Monday, schedule at 8 am, label”), politely once the typing pauses; an unchanged text saves nothing; a text that removes schedules, a device or a day off asks first with the numbers; a change made elsewhere meanwhile refuses the save and keeps the text. In one device’s view a new schedule written without `entities` is for that device, and removing the day off or following another mode is refused when other devices would lose schedules (the message says how to reach the program’s text). A user who may not manage reads and copies every text (read-only editor, Save greyed with “Reserved for managers”, Close instead of Cancel), including the programs panel and the day-off schedules. A typed text is never dropped without a question. EN and FR.
 - Conditions are Home Assistant conditions (#62): a program and a schedule take the same conditions as an automation (state, numeric state, template, time, sun, zone, device, and / or / not; every type except trigger; at most 10 per list and 3 levels), edited with Home Assistant's own condition editor in a dialog of the card, with one plain sentence per condition. A schedule starts if the conditions of its program and its own are true.
@@ -27,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- The name of a schedule skipped by its conditions stays readable in both themes.
 - Zoom buttons take one row; the week axis keeps “0 h” and “24 h” inside the bar; the “Now” bubble no longer covers the times of the selected slot.
 - “Add a schedule” opens a schedule when settings already exist; the priority block stays visible, greyed with its reason, when no device is shared.
 - A start / stop schedule whose two settings share a name shows it once; “Read only” is no longer styled as an error; attribute names are shown as in Home Assistant; no warning about a display nobody chose in the card editor; French wording fixes.
