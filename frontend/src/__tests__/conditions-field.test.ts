@@ -41,7 +41,7 @@ describe("conditions field: summary", () => {
     expect(flat(field({ conditions: [], hass: { ...hass, language: "fr" } }).el.render())).toContain(strings("fr").cf_none);
   });
   it("reads the sentences in the language of Home Assistant", () => {
-    expect(flat(field({ hass: { ...hass, language: "fr" } }).el.render())).toContain("<li>Salon est on</li>");
+    expect(flat(field({ hass: { ...hass, language: "fr" } }).el.render())).toContain("<li>Salon : on</li>");
   });
 });
 

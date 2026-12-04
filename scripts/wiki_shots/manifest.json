@@ -32,5 +32,7 @@
   {"name": "recette-anticipation-programme"},
   {"name": "s16-ha-history"},
   {"name": "s33-active-season-ha"},
-  {"name": "s36-single-instance"}
+  {"name": "s36-single-instance"},
+  {"name": "s29-program-conditions", "height": 1250},
+  {"name": "carte-graphique-zoom", "height": 1100}
 ]

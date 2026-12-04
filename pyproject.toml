@@ -77,3 +77,8 @@ pytest_add_cli_args_test_selection = [
 ]
 also_copy = ["custom_components/", "tests/", "pyproject.toml"]
 
+
+[tool.uv]
+# Home Assistant 2026.10.4 (pulled by the test plugin) pins Pillow 12.3.0, which has open security advisories.
+# Development and tests only: the integration declares no requirement. Remove once the plugin follows Home Assistant 2026.12.
+override-dependencies = ["pillow>=13.0.0"]

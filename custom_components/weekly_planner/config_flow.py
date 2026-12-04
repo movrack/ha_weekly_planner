@@ -44,7 +44,7 @@ from .const import (
     MODE_SELECTOR_DOMAINS,
 )
 from .frontend import PANEL_URL_PATH
-from .messages import resync_lines
+from .messages import async_action_names, resync_lines
 from .validation import check_holiday_config, check_mode_config, driven_entities
 
 SECTION_MODE_DAY_OFF = "mode_and_day_off"  # sub-section of the settings form: the mode selector and the day off
@@ -116,7 +116,7 @@ class WeeklyPlannerOptionsFlow(OptionsFlow):
         plan = await self._engine.async_plan_resync()
         if not any(item["send"] for item in plan):
             return self.async_abort(reason="resync_nothing")
-        lines = resync_lines(self.hass, plan, self._engine.tz)
+        lines = resync_lines(self.hass, plan, self._engine.tz, await async_action_names(self.hass, plan))
         return self.async_show_form(
             step_id="resync", data_schema=vol.Schema({}), description_placeholders={"plan": lines})
 

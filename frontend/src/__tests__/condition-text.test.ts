@@ -16,13 +16,13 @@ const salonOn = { condition: "state", entity_id: "light.salon", state: "on" };
 
 describe("describeCondition", () => {
   it.each<[string, unknown, string, string]>([
-    ["state", salonOn, "Salon is on", "Salon est on"],
-    ["state, several values", { ...salonOn, state: ["on", "off"] }, "Salon is on or off", "Salon est on ou off"],
-    ["state, attribute", { ...salonOn, attribute: "brightness", state: 10 }, "brightness of Salon is 10", "brightness de Salon est 10"],
-    ["state, several entities", { ...salonOn, entity_id: ["light.salon", "person.alice"] }, "Salon, Alice is on", "Salon, Alice est on"],
-    ["state, for 5 min as text", { ...salonOn, for: "00:05:00" }, "Salon is on for at least 5 min", "Salon est on depuis au moins 5 min"],
-    ["state, for as number", { ...salonOn, for: 5400 }, "Salon is on for at least 1 h 30 min", "Salon est on depuis au moins 1 h 30 min"],
-    ["state, for as object", { ...salonOn, for: { minutes: 2, seconds: 30 } }, "Salon is on for at least 2 min 30 s", "Salon est on depuis au moins 2 min 30 s"],
+    ["state", salonOn, "Salon is on", "Salon : on"],
+    ["state, several values", { ...salonOn, state: ["on", "off"] }, "Salon is on or off", "Salon : on ou off"],
+    ["state, attribute", { ...salonOn, attribute: "brightness", state: 10 }, "brightness of Salon is 10", "brightness de Salon : 10"],
+    ["state, several entities", { ...salonOn, entity_id: ["light.salon", "person.alice"] }, "Salon, Alice is on", "Salon, Alice : on"],
+    ["state, for 5 min as text", { ...salonOn, for: "00:05:00" }, "Salon is on for at least 5 min", "Salon : on depuis au moins 5 min"],
+    ["state, for as number", { ...salonOn, for: 5400 }, "Salon is on for at least 1 h 30 min", "Salon : on depuis au moins 1 h 30 min"],
+    ["state, for as object", { ...salonOn, for: { minutes: 2, seconds: 30 } }, "Salon is on for at least 2 min 30 s", "Salon : on depuis au moins 2 min 30 s"],
     ["numeric above", { condition: "numeric_state", entity_id: "sensor.temp", above: 18 }, "Température is above 18", "Température est au-dessus de 18"],
     ["numeric below", { condition: "numeric_state", entity_id: "sensor.temp", below: 25 }, "Température is below 25", "Température est en dessous de 25"],
     ["numeric between", { condition: "numeric_state", entity_id: "sensor.temp", above: 18, below: 25 }, "Température is between 18 and 25", "Température est entre 18 et 25"],
@@ -59,21 +59,21 @@ describe("describeCondition", () => {
   it("joins and / or and negates with not", () => {
     const sun = { condition: "sun", after: "sunrise" };
     expect(describeCondition({ condition: "and", conditions: [salonOn, sun] }, hass, "en")).toBe("(Salon is on) and (After sunrise)");
-    expect(describeCondition({ condition: "or", conditions: [salonOn, sun] }, hass, "fr")).toBe("(Salon est on) ou (Après le lever du soleil)");
+    expect(describeCondition({ condition: "or", conditions: [salonOn, sun] }, hass, "fr")).toBe("(Salon : on) ou (Après le lever du soleil)");
     expect(describeCondition({ condition: "not", conditions: [salonOn] }, hass, "en")).toBe("Opposite of: Salon is on");
-    expect(describeCondition({ condition: "not", conditions: [salonOn, sun] }, hass, "fr")).toBe("Contraire de : (Salon est on) ou (Après le lever du soleil)");
+    expect(describeCondition({ condition: "not", conditions: [salonOn, sun] }, hass, "fr")).toBe("Contraire de : (Salon : on) ou (Après le lever du soleil)");
   });
 
   it("puts each part of a group in parentheses, nested or not, and keeps a lone part bare", () => {
     const inner = { condition: "or", conditions: [salonOn, { condition: "template", value_template: "x" }] };
     expect(describeCondition({ condition: "and", conditions: [inner, { condition: "device" }] }, hass, "en"))
       .toBe("((Salon is on) or (Custom condition: x)) and (Device condition)");
-    expect(describeCondition({ condition: "not", conditions: [inner] }, hass, "fr")).toBe("Contraire de : (Salon est on) ou (Condition personnalisée : x)");
+    expect(describeCondition({ condition: "not", conditions: [inner] }, hass, "fr")).toBe("Contraire de : (Salon : on) ou (Condition personnalisée : x)");
   });
 
   it("falls back to the entity id when the entity is unknown or has no name", () => {
     expect(describeCondition({ condition: "state", entity_id: "light.gone", state: "on" }, hass, "en")).toBe("light.gone is on");
-    expect(describeCondition({ condition: "state", entity_id: "light.x", state: "on" }, { states: { "light.x": { attributes: {} } } }, "fr")).toBe("light.x est on");
+    expect(describeCondition({ condition: "state", entity_id: "light.x", state: "on" }, { states: { "light.x": { attributes: {} } } }, "fr")).toBe("light.x : on");
     expect(describeCondition({ condition: "state", state: "on" }, hass, "en")).toBe("Incomplete condition");
   });
 
@@ -105,8 +105,8 @@ describe("describeCondition: state values as Home Assistant words them", () => {
 
   it("translates the state through Home Assistant, for each value of the list", () => {
     const h = stub((_s, v) => words[v ?? ""] ?? v ?? "");
-    expect(describeCondition(presence, h, "fr")).toBe("Salon est Activé depuis au moins 5 min");
-    expect(describeCondition({ ...presence, state: ["on", "off"], for: undefined }, h, "fr")).toBe("Salon est Activé ou Désactivé");
+    expect(describeCondition(presence, h, "fr")).toBe("Salon : Activé depuis au moins 5 min");
+    expect(describeCondition({ ...presence, state: ["on", "off"], for: undefined }, h, "fr")).toBe("Salon : Activé ou Désactivé");
   });
   it("hands Home Assistant the entity state object and the stored value", () => {
     const seen = vi.fn(() => "X");

@@ -120,7 +120,19 @@ def _device_name(hass: HomeAssistant, entity_id: str) -> str:
     return str(state.attributes.get("friendly_name")) if state and state.attributes.get("friendly_name") else entity_id
 
 
-def resync_lines(hass: HomeAssistant, plan: list[dict], tz: tzinfo) -> str:
+async def async_action_names(hass: HomeAssistant, plan: list[dict]) -> dict[str, str]:
+    """Home Assistant's names of the actions of a resynchronisation plan, in the instance language."""
+    actions = [item.get("action") or {} for item in plan if item["send"]]
+    services = {action.get("service") for action in actions if action.get("kind") != "scene"} - {None}
+    if not services:
+        return {}
+    language = (getattr(hass.config, "language", None) or "en").split("-")[0]
+    texts = await async_get_translations(hass, language, "services", {s.split(".")[0] for s in services})
+    keys = {s: "component.{}.services.{}.name".format(*s.split(".", 1)) for s in services}
+    return {s: texts[key] for s, key in keys.items() if key in texts}
+
+
+def resync_lines(hass: HomeAssistant, plan: list[dict], tz: tzinfo, names: dict[str, str] | None = None) -> str:
     """The plan of a resynchronisation as text (what will be sent, what is left alone and why)."""
     send, skip = [], []
     for item in plan:
@@ -130,8 +142,10 @@ def resync_lines(hass: HomeAssistant, plan: list[dict], tz: tzinfo) -> str:
             if item.get("start"):
                 local = datetime.fromisoformat(item["start"]).astimezone(tz)
                 since = message(hass, "resync_since", time=local.strftime("%d/%m %H:%M"))
+            command = (_device_name(hass, action.get("scene")) if action.get("kind") == "scene"
+                       else (names or {}).get(action.get("service"), action.get("service")))
             send.append(message(hass, "resync_send", entity=_device_name(hass, item["entity_id"]), since=since,
-                                action=action.get("scene") if action.get("kind") == "scene" else action.get("service")))
+                                action=command))
         else:
             skip.append(message(hass, "resync_skip", entity=_device_name(hass, item["entity_id"]),
                                 reason=message(hass, f"resync_reason_{item['reason']}")))

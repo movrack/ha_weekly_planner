@@ -940,7 +940,11 @@ export class WpChart extends LitElement {
     // "12:30 am" is wider than "12:30": in 12 h, fewer sub-hour labels so they never touch at 360 px
     // the whole day in 12 h: 4 labels (midnight, 6 am, noon, 6 pm) plus the end, never touching at 360 px
     const len = win.to - win.from;
-    const step = twelve && len >= 1440 ? 360 : twelve && tickStep(len) < 60 ? tickStep(len, 6) : tickStep(len);
+    let step = twelve && len >= 1440 ? 360 : twelve && tickStep(len) < 60 ? tickStep(len, 6) : tickStep(len);
+    // a narrow chart takes fewer labels, so that two of them never touch
+    const room = timelineGeometry(W).width;
+    const labelRoom = step < 60 ? (twelve ? 64 : 52) : (twelve ? 52 : 28);
+    if (len / step * labelRoom > room) step = tickStep(len, Math.max(2, Math.floor(room / labelRoom)));
     const tickFmt = dateFormat("en-GB", { timeZone: this._tz, hour: "2-digit", ...(step < 60 ? { minute: "2-digit" } : {}), hourCycle: "h23" });
     const tickText = (m: number) => {
       // the end of the day reads "24h", never a second "0h"
