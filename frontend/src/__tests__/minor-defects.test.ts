@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WpActionPicker } from "../components/action-picker";
+import { WpDayBar } from "../components/day-bar";
 import { startStopSpan } from "../labels";
 import { commonWordPrefix } from "../weekly-planner-card";
 
@@ -44,5 +45,11 @@ describe("a start / stop slot whose two settings share their name", () => {
     const open = { id: "o", name: "Open", color: "#000", action: { kind: "service", service: "cover.open_cover" } } as any;
     const data = { labels: [open, { ...open, id: "p" }] } as any;
     expect(startStopSpan({ language: "en", states: {} } as any, data, { end: { time: "09:00" }, end_label: "p" } as any, open).label).toBe("Open");
+  });
+});
+
+describe("the name of a skipped slot", () => {
+  it("takes the theme text colour, which reads on the dimmed background", () => {
+    expect(String((WpDayBar as any).styles.cssText ?? (WpDayBar as any).styles)).toMatch(/\.span\.skipped \.name \{[^}]*color: var\(--primary-text-color\)/);
   });
 });

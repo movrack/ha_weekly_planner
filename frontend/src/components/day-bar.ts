@@ -397,10 +397,11 @@ export class WpDayBar extends LitElement {
        stripes of "ignored" or "paused", and nothing like the text line of "skip next" */
     .span.skipped {
       /* only the background is dimmed: the name keeps its full contrast */
-      background: color-mix(in srgb, color-mix(in srgb, var(--c) 40%, gray) 55%, var(--card-background-color, #fff));
+      background: color-mix(in srgb, color-mix(in srgb, var(--c) 40%, gray) 45%, var(--card-background-color, #fff));
       outline: 2px dotted var(--primary-text-color); outline-offset: -3px;
     }
-    .span.skipped .name { text-decoration: line-through; }
+    /* the colour chosen for the full slot does not read on the dimmed one: the theme's text colour does */
+    .span.skipped .name { text-decoration: line-through; color: var(--primary-text-color); text-shadow: none; }
     .lightic, .lighttip { position: absolute; top: 50%; transform: translate(-50%, -50%); }
     /* halo: a white ring then a black ring around the shape (clip-path included), so the light stands out (>= 3:1) from any slot colour */
     .lightic {
