@@ -13,6 +13,7 @@ from homeassistant.helpers.service import async_get_all_descriptions
 from homeassistant.util import dt as dt_util
 
 from .checks import program_warnings
+from .condition_lights import LightSubscription
 from .const import (
     CONF_ADMIN_ONLY,
     CONF_HOLIDAY_ENTITY,
@@ -22,19 +23,23 @@ from .const import (
 )
 from .engine import MAX_PAUSE_DAYS, PlannerEngine
 from .frontend import CARD_VERSION_KEY
+from .messages import async_reason, condition_error, validation_error
 from .modes import apply_default_mode, profile_slots
 from .priorities import apply_order, devices, settle_saved, write_ranks
 from .resolver import NO_HOLIDAY, Holiday, OccurrenceCache, active_profile, occurrences_around
-from .rights import label_allowed, program_allowed
+from .rights import conditions_changed, label_allowed, program_allowed, publication_allowed
 from .slots import normalise_slot_entities, remove_device_from_slots
 from .store import new_id
 from .timeline import resolve
 from .validation import (
+    ANTICIPATION_CONFIG,
     PROGRAM,
+    async_check_conditions,
     check_holiday_loop,
     check_label,
     check_mode_config,
     check_program,
+    check_published_schedules,
     keep_pause,
     label_users,
     with_defaults,
@@ -42,6 +47,13 @@ from .validation import (
 
 # The saving user's own Home Assistant rights refuse the action (rights.py).
 RIGHTS_ERROR = "Your Home Assistant rights do not allow this action"
+
+
+async def _invalid_text(hass: HomeAssistant, err: vol.Invalid) -> str:
+    """What a refused save answers: a refused condition in plain words (instance language), else the code."""
+    if (error := condition_error(str(err))) is not None:
+        return await async_reason(hass, error)
+    return str(err)
 
 
 async def _descriptions(hass: HomeAssistant) -> dict | None:
@@ -77,7 +89,8 @@ def _editor_engine(hass: HomeAssistant, connection, msg) -> PlannerEngine | None
 def async_register(hass: HomeAssistant) -> None:
     for handler in (ws_get, ws_subscribe, ws_program_save, ws_program_priorities, ws_program_delete, ws_label_save,
                     ws_label_delete, ws_preview, ws_journal, ws_set_enabled, ws_pause, ws_set_mode,
-                    ws_resolve_mode, ws_undo_mode_rename, ws_mode_follow, ws_dismiss_mode_rename, ws_holiday):
+                    ws_resolve_mode, ws_undo_mode_rename, ws_mode_follow, ws_dismiss_mode_rename, ws_holiday,
+                    ws_published_schedules_save, ws_anticipation, ws_conditions_subscribe):
         websocket_api.async_register_command(hass, handler)
 
 
@@ -113,7 +126,9 @@ def _snapshot_data(engine: PlannerEngine) -> dict[str, Any]:
     }
     return {
         "vacation": engine.store.config.get("vacation", False),
+        "anticipation": engine.anticipation.view(),
         "labels": engine.store.config.get("labels", []),
+        "published_schedules": engine.store.config.get("published_schedules", {}),
         "mode": {
             "selector": engine.store.config.get("mode_selector"),
             "default": engine.store.config.get("default_mode"),
@@ -152,6 +167,7 @@ async def ws_get(hass, connection, msg) -> None:
     data = _snapshot(engine)
     data["can_edit"] = _may_edit(hass, connection)
     data["is_admin"] = connection.user.is_admin
+    data["can_edit_conditions"] = connection.user.is_admin
     connection.send_result(msg["id"], data)
 
 
@@ -167,6 +183,7 @@ def ws_subscribe(hass, connection, msg) -> None:
     def forward() -> None:
         data = _snapshot(engine)
         data["can_edit"] = _may_edit(hass, connection)
+        data["can_edit_conditions"] = connection.user.is_admin
         connection.send_message(websocket_api.event_message(msg["id"], data))
 
     connection.subscriptions[msg["id"]] = engine.add_listener(forward)
@@ -264,11 +281,16 @@ async def ws_program_save(hass, connection, msg) -> None:
         program = _clean_slot_entities(existing, _keep_holidays(existing, program))
         program = check_program(program, engine.labels, hass, descriptions, engine.reapply_default)
         _check_loop(engine, program=program)
+        await async_check_conditions(hass, program)
     except vol.Invalid as err:
-        connection.send_error(msg["id"], "invalid", str(err))
+        connection.send_error(msg["id"], "invalid", await _invalid_text(hass, err))
         return
     if not program_allowed(hass, connection.user, program, engine.labels):
         connection.send_error(msg["id"], "unauthorized", RIGHTS_ERROR)
+        return
+    if not connection.user.is_admin and conditions_changed(existing, program):  # Q8: conditions are admin-only
+        connection.send_error(msg["id"], "unauthorized",
+                              await async_reason(hass, validation_error("conditions_admin_only")))
         return
     # Metadata loading may suspend while another editor saves or deletes this program.
     # Re-read and compare immediately before mutation, without another await.
@@ -296,6 +318,8 @@ async def ws_program_save(hass, connection, msg) -> None:
     for other in reranked:
         engine.store.programs[next(i for i, p in enumerate(engine.store.programs) if p["id"] == other["id"])] = other
     engine.store.save_config()
+    if existing:
+        engine.inherit_decisions(existing, program)  # a cut piece takes the decision of its origin (§ 5.6)
     await engine.async_config_changed(reapply=not inactive_mode_edit,
                                       metadata_only=chart_metadata_only and not reranked)
     connection.send_result(msg["id"], {"program": program})
@@ -693,11 +717,16 @@ async def ws_holiday(hass, connection, msg) -> None:
         program = check_program(_clean_slot_entities(existing, program), engine.labels, hass, descriptions,
                                 engine.reapply_default)
         _check_loop(engine, program=program)
+        await async_check_conditions(hass, program)  # an own day may carry conditions (spec § 5.6)
     except vol.Invalid as err:
-        connection.send_error(msg["id"], "invalid", str(err))
+        connection.send_error(msg["id"], "invalid", await _invalid_text(hass, err))
         return
     if not program_allowed(hass, connection.user, program, engine.labels):
         connection.send_error(msg["id"], "unauthorized", RIGHTS_ERROR)
+        return
+    if not connection.user.is_admin and conditions_changed(existing, program):  # Q8, as program/save
+        connection.send_error(msg["id"], "unauthorized",
+                              await async_reason(hass, validation_error("conditions_admin_only")))
         return
     current = engine.store.program(program["id"])  # re-read after the await, as program/save does
     if current is None:
@@ -714,3 +743,89 @@ async def ws_holiday(hass, connection, msg) -> None:
     # Editing another mode's day off never re-sends the active mode's actions.
     await engine.async_config_changed(reapply=active)
     connection.send_result(msg["id"], {"program": program})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/published_schedules/save",
+    vol.Required("entity_id"): str,
+    vol.Required("settings"): vol.Any(None, dict),
+})
+@websocket_api.async_response
+async def ws_published_schedules_save(hass, connection, msg) -> None:
+    """Update one device's publication settings, preserving every other device's settings."""
+    engine = _editor_engine(hass, connection, msg)
+    if engine is None:
+        return
+    if engine.store.read_only:
+        connection.send_error(msg["id"], "read_only", "Configuration is read-only")
+        return
+    entity_id, settings = msg["entity_id"], msg["settings"]
+    try:
+        # Validate removals too; a null setting must not bypass entity-id validation.
+        checked = check_published_schedules({entity_id: settings if settings is not None else {}})
+        candidate = dict(engine.store.config.get("published_schedules", {}))
+        if settings is None:
+            candidate.pop(entity_id, None)
+        else:
+            candidate.update(checked)
+        candidate = check_published_schedules(candidate)
+    except vol.Invalid as err:
+        connection.send_error(msg["id"], "invalid", str(err))
+        return
+    if not publication_allowed(connection.user, entity_id):
+        connection.send_error(msg["id"], "unauthorized", RIGHTS_ERROR)
+        return
+    if settings is not None and not any(entity_id in devices(p) for p in engine.store.programs):
+        connection.send_error(msg["id"], "not_found", "Unknown device")
+        return
+    # No await before mutation: concurrent per-device saves merge against the latest config.
+    engine.store.config["published_schedules"] = candidate
+    engine.store.save_config()
+    await engine.async_config_changed(metadata_only=True)
+    connection.send_result(msg["id"], {"published_schedules": candidate})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/anticipation",
+    vol.Required("config"): ANTICIPATION_CONFIG,
+})
+@websocket_api.async_response
+async def ws_anticipation(hass, connection, msg) -> None:
+    """Save global anticipation options; the planner remains the only thermostat actor."""
+    engine = _editor_engine(hass, connection, msg)
+    if engine is None:
+        return
+    if engine.store.read_only:
+        connection.send_error(msg["id"], "read_only", "Configuration is read-only")
+        return
+    config = msg["config"]
+    if not all(program_allowed(hass, connection.user, p, engine.labels) for p in engine.store.programs):
+        connection.send_error(msg["id"], "unauthorized", RIGHTS_ERROR)
+        return
+    ihp_devices = engine.anticipation.devices()
+    for thermostat, sensor in config["ihp_devices"].items():
+        if sensor is not None and not any(d["entity_id"] == sensor and d["thermostat"] == thermostat for d in ihp_devices):
+            connection.send_error(msg["id"], "invalid", "Unknown IHP device for this thermostat")
+            return
+        if not connection.user.is_admin and (not connection.user.permissions.check_entity(thermostat, "control")
+                or sensor and not connection.user.permissions.check_entity(sensor, "read")):
+            connection.send_error(msg["id"], "unauthorized", RIGHTS_ERROR)
+            return
+    engine.store.config["anticipation"] = config
+    engine.store.save_config()
+    await engine.async_config_changed(reapply=False)
+    connection.send_result(msg["id"], engine.anticipation.view())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/conditions/subscribe"})
+@websocket_api.async_response
+async def ws_conditions_subscribe(hass, connection, msg) -> None:
+    """The light of conditional slots (spec § 5.6): pushes ``{date, programs}`` at each change, read only."""
+    engine = _engine(hass)
+    if engine is None:
+        connection.send_error(msg["id"], "not_loaded", "Weekly Planner is not loaded")
+        return
+    sub = LightSubscription(hass, engine, lambda data: connection.send_message(websocket_api.event_message(msg["id"], data)))
+    connection.subscriptions[msg["id"]] = sub.close
+    connection.send_result(msg["id"])
+    await sub.async_start()

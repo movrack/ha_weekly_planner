@@ -21,6 +21,9 @@ Ce projet a été réalisé avec l’aide d’agents d’intelligence artificiel
 - **Une semaine par appareil** : des horaires avec un début, une fin facultative et les jours concernés.
 - **Des réglages partagés** : un réglage se nomme une fois (« Confort », « Fermé ») avec son action ou sa
   scène Home Assistant, et sert dans tous les programmes.
+- **Des conditions comme dans Home Assistant** : un programme et chaque horaire peuvent porter les mêmes conditions
+  qu’une automatisation (état, nombre, modèle, heure, soleil…), lues une seule fois au début de l’horaire ; une
+  condition fausse saute cet horaire pour la journée. Seuls les administrateurs les écrivent.
 - **Le reste du temps** : un réglage par défaut facultatif pour chaque appareil, en dehors de ses horaires.
 - **Soleil et délai aléatoire** : début ou fin au lever ou au coucher du soleil, avec un décalage, une
   heure au plus tôt et au plus tard, et un délai aléatoire facultatif.
@@ -33,6 +36,8 @@ Ce projet a été réalisé avec l’aide d’agents d’intelligence artificiel
 - **Commandes de tous les jours** : sauter le prochain changement, mettre un programme en pause pour des
   heures ou des jours, suspendre tous les programmes, resynchroniser les appareils après une panne.
 - **Configuration en texte** : un fichier YAML reflète les programmes et peut être modifié à la main.
+- **Modifier en YAML** : chaque réglage, horaire, jour, mode et programme a un menu ⋮ avec l’éditeur YAML de Home
+  Assistant, comme pour une automatisation ; une personne qui ne peut pas gérer lit et copie le texte.
 
 ## Cas d’usage
 
@@ -47,6 +52,23 @@ Il n’y a pas de catalogue de marques ou d’appareils. Weekly Planner fonction
 Assistant existantes : il lit dans Home Assistant les actions que chaque entité accepte, leurs champs
 et les attributs de l’entité, et vous choisissez les actions qu’un programme peut utiliser. Les scènes
 sont prises en charge aussi.
+
+### Anticipation du chauffage (facultatif)
+
+Weekly Planner peut envoyer un réglage de thermostat **plus tôt**, pour que la pièce soit à la bonne température à
+l’heure prévue. Il fonctionne avec :
+
+- **[Versatile Thermostat](https://github.com/jmcollin78/versatile_thermostat)** (testé avec la 10.6.6) : ses
+  préréglages (Éco, Confort…) et leurs températures (`preset_temperatures`) servent à connaître la température visée.
+- **[Intelligent Heating Pilot](https://github.com/RastaChaum/Intelligent-Heating-Pilot)** (IHP, testé avec la 0.8.0) :
+  il **calcule** seulement l’heure de départ (il apprend la vitesse de chauffe de chaque pièce) ; Weekly Planner reste
+  le seul à envoyer le réglage. Créez un appareil IHP par Versatile Thermostat, **sans planificateur qui commande le thermostat ni source de
+  réveil** (un planning natif Home Assistant `schedule.*` convient si **Drive Native Schedules** reste désactivé : IHP
+  ne fait alors que calculer et renseigner ses propres capteurs).
+
+Sans IHP, une **anticipation fixe** (par exemple 30 minutes) marche avec n’importe quel thermostat `climate`. La
+fonction est désactivée tant qu’on ne l’active pas dans le panneau (**Anticipation du chauffage**). Voir la recette
+[Anticipation du chauffage](https://github.com/movrack/ha_weekly_planner/wiki/Recette-anticipation-chauffage).
 
 ## Prérequis
 
@@ -111,7 +133,6 @@ Le [guide illustré](https://github.com/movrack/ha_weekly_planner/wiki/Guide-uti
 | Renvoyer le réglage en cours après un redémarrage ou un changement | oui | Valeur de départ de la case **Renvoyer le réglage en cours après un redémarrage ou un changement** pour chaque nouveau programme. |
 | Afficher le lien Weekly Planner dans la barre latérale | oui | Éteint, le lien de la barre latérale disparaît ; le panneau reste ouvert depuis le menu des options. |
 | Alerte si un appareil est indisponible depuis | 30 min | Délai avant la notification, de 1 à 1440 minutes. |
-| Attendre avant d’appliquer un changement de condition | 2 min | Délai de stabilité des conditions du programme, de 0 à 60 minutes. |
 | Sélecteur de mode (facultatif) | aucun | Une entité `input_select` ou `select` dont l’état est le mode de la maison ; un mode par défaut est demandé ensuite. |
 | Jour férié ou congé (facultatif) | aucun | Une entité `binary_sensor`, `input_boolean`, `switch` ou `calendar` qui dit si aujourd’hui est un jour férié. |
 | Cette entité est allumée les jours travaillés, pas les jours fériés | non | À cocher seulement pour une entité allumée les jours travaillés, comme un capteur Workday. |
@@ -254,6 +275,22 @@ data:
 D’autres exemples : [recettes](https://github.com/movrack/ha_weekly_planner/wiki/Recettes)
 et [actions des réglages](https://github.com/movrack/ha_weekly_planner/wiki/Actions-generiques).
 
+## Partager les horaires avec d’autres intégrations
+
+Pour un appareil, activez **Partager les horaires de cet appareil** (**Fiche du programme → Appareils**). Weekly Planner
+tient alors à jour une entité `schedule.weekly_<appareil>` en lecture seule, par exemple
+`schedule.weekly_climate_bureau`, que d’autres intégrations comme Intelligent Heating Pilot peuvent lire. Weekly Planner
+reste celui qui commande : il continue d’envoyer les commandes et reste le seul endroit où l’on change les horaires.
+
+- **Partager aussi le reste du temps** est désactivé au départ : les moments sans horaire restent vides, pour que
+  l’autre intégration puisse faire de l’anticipation.
+- Home Assistant doit charger le dossier `packages` (`packages: !include_dir_named packages` sous `homeassistant:`).
+  Sinon, Réparations affiche la ligne à ajouter ; `configuration.yaml` n’est jamais modifié.
+- Home Assistant affiche ces horaires en lecture seule. Si l’autre intégration s’arrête, Weekly Planner continue
+  d’appliquer les horaires.
+
+Un cas réel : [le thermostat du bureau lu par Intelligent Heating Pilot](https://github.com/movrack/ha_weekly_planner/wiki/Recette-planning-publie).
+
 ## Fonctionnement
 
 Tout est calculé localement dans Home Assistant ; aucun appareil n’est interrogé et aucun service
@@ -273,7 +310,7 @@ repos, quand son fichier a changé.
 - Un changement fait à la main sur un appareil n’est ni détecté ni annulé ; il peut apparaître sur le graphique. Il reste jusqu’à la prochaine frontière d’horaire, où le programme reprend la main. Exemple : 18 °C de 10:00 à 20:00, puis 17 °C de 20:00 à 21:00 ; un réglage à 20 °C à 12:00 reste jusqu’à 20:00, puis 17 °C est envoyé.
 - Un horaire sans fin est envoyé une fois et n’est pas rejoué une fois son heure passée.
 - Le filtre Pièce de la carte vise la pièce donnée au programme, pas les pièces Home Assistant de ses appareils.
-- Le formulaire ne propose pas de conditions par horaire ; les conditions se règlent pour tout le programme.
+- Une condition est lue une seule fois, au début de l’horaire : si elle devient fausse ensuite, l’horaire continue ; si elle était fausse au début, l’horaire est sauté pour la journée. Seuls les administrateurs écrivent des conditions. Les appareils cités dans un modèle ou visés par zone, étiquette ou appareil ne sont pas suivis en direct (le feu est rafraîchi chaque minute).
 - La partie enregistrée du graphique dépend de l’historique de Home Assistant.
 - `/config/www/weekly_planner.yml` est servi **sans authentification** à l’adresse
   `http://<votre-ha>/local/weekly_planner.yml`. Les horaires, jours fériés compris, révèlent quand la

@@ -20,7 +20,7 @@ from custom_components.weekly_planner.resolver import (
 )
 from custom_components.weekly_planner.timeline import place_day
 
-from .helpers import AKL, WEDNESDAY, no_sun
+from .helpers import AKL, WEDNESDAY, gate_of, no_sun
 
 TZ = ZoneInfo("Europe/Brussels")
 E = "climate.office"
@@ -30,7 +30,8 @@ LABELS = {
 }
 
 
-def all_true(conditions):
+def all_true(_program, _slot, _occ):
+    """The gate of a plan without conditions: every occurrence runs."""
     return True
 
 
@@ -60,7 +61,7 @@ def local(h, m=0):  # Wednesday 2026-10-28
 
 
 def resolve(programs, h, m=0, **kw):
-    return resolve_entity(E, programs, resolve_label, local(h, m), TZ, no_sun, kw.pop("cond", all_true), **kw)
+    return resolve_entity(E, programs, resolve_label, local(h, m), TZ, no_sun, gate_of(kw.pop("cond", lambda c: True)), **kw)
 
 
 def test_inside_and_outside_slot():
@@ -96,13 +97,13 @@ def test_contiguous_slots_are_distinct_segments():  # S39
 
 
 def test_program_condition():  # S10
-    progs = [program("a", 1, [slot("s1", "08:00", "12:00")], conditions=[{"entity_id": "x"}])]
+    progs = [program("a", 1, [slot("s1", "08:00", "12:00")], conditions=[{"condition": "state", "entity_id": "x", "state": "on"}])]
     seg = resolve(progs, 9, cond=lambda c: not c)
     assert seg.key == ("default", "a")
 
 
 def test_slot_condition():  # S11
-    progs = [program("a", 1, [slot("s1", "08:00", "12:00", conditions=[{"entity_id": "x"}])])]
+    progs = [program("a", 1, [slot("s1", "08:00", "12:00", conditions=[{"condition": "state", "entity_id": "x", "state": "on"}])])]
     assert not resolve(progs, 9, cond=lambda c: not c).in_slot
     assert resolve(progs, 9).in_slot
 
@@ -394,8 +395,9 @@ def test_next_transition_takes_the_earliest_of_equal_edges_from_several_programs
 # running_slot / resolve_entity
 
 
-def _run(prog, entity, moment, cond=all_true, **kw):
-    return resolve_entity(entity, [prog] if isinstance(prog, dict) else prog, resolve_label, moment, AKL, _no_sun, cond, **kw)
+def _run(prog, entity, moment, cond=lambda c: True, **kw):
+    return resolve_entity(entity, [prog] if isinstance(prog, dict) else prog, resolve_label, moment, AKL, _no_sun,
+                          gate_of(cond), **kw)
 
 
 def test_running_slot_edges_are_start_inclusive_end_exclusive_in_the_zone():
@@ -454,10 +456,34 @@ def test_programs_with_equal_priority_order_by_creation_and_a_missing_date_comes
 
 
 def test_a_program_whose_conditions_fail_is_skipped_and_the_next_one_may_win():
-    blocked = _prog("blocked", {WED: [_s("b", "08:00", "10:00")]}, priority=1, conditions=[{"entity_id": "x"}])
+    blocked = _prog("blocked", {WED: [_s("b", "08:00", "10:00")]}, priority=1, conditions=[{"condition": "state", "entity_id": "x", "state": "on"}])
     open_ = _prog("open", {WED: [_s("o", "08:00", "10:00")]}, priority=2)
     seg = _run([blocked, open_], CLI, _at(9), cond=lambda c: not c)
     assert (seg.program_id, seg.slot_id) == ("open", "o")
+
+
+def test_the_gate_receives_the_program_the_slot_and_the_occurrence_of_this_device():
+    received = []
+
+    def gate(program, slot, occ):
+        received.append((program["id"], slot["id"], occ.start, occ.end))
+        return True
+
+    prog = _prog("a", {WED: [_s("s", "08:00", "09:00")]})
+    assert resolve_entity(CLI, [prog], resolve_label, _at(8, 30), AKL, _no_sun, gate).in_slot
+    assert received == [("a", "s", _at(8), _at(9))]
+
+
+def test_a_program_whose_occurrence_is_skipped_still_gives_the_rest_of_the_time():
+    """Spec § 5.6: a program whose condition is false keeps the rest of the time of its devices."""
+    skipped = _prog("skipped", {WED: [_s("s", "08:00", "10:00")]}, priority=1)
+    other = _prog("other", {WED: [_s("o", "07:00", "11:00")]}, priority=2)
+    seg = resolve_entity(CLI, [skipped, other], resolve_label, _at(9), AKL, _no_sun,
+                         lambda program, _slot, _occ: program["id"] != "skipped")
+    assert (seg.program_id, seg.slot_id) == ("other", "o")
+    seg = resolve_entity(CLI, [skipped], resolve_label, _at(9), AKL, _no_sun,
+                         lambda program, _slot, _occ: program["id"] != "skipped")
+    assert seg.key == ("default", "skipped")
 
 
 def _sunny(event, day):
@@ -494,3 +520,18 @@ def test_next_transition_and_groups_use_the_day_of_the_zone_not_the_one_of_the_m
     assert next_transition([prog], moment, AKL, _no_sun) == _at(9, day=29)
     got = device_groups_around(prog, prog["profiles"][0], moment, AKL, _no_sun, (0,))
     assert [[s["id"] for _o, s in g] for g in got] == [["thu"], []]
+
+
+def test_a_start_stop_slot_holds_no_state_between_its_two_events():
+    """Issue #93: the device keeps the rest of the time; the engine sends the two settings as events."""
+    car = program("car", 10, [{**slot("s", "08:00", "12:00"), "end_label": "eco"}])
+    assert resolve([car], 9).key == ("default", "car")
+
+
+def test_a_timed_pause_still_wakes_for_the_end_of_a_start_stop_slot_only():
+    paused = program("car", 10, [{**slot("s", "08:00", "12:00"), "end_label": "eco"}, slot("d", "14:00", "15:00")],
+                     enabled=False)
+    assert next_transition([paused], local(7), TZ, no_sun) is None  # disabled: nothing at all
+    paused["paused_until"] = "2026-10-30T00:00:00+00:00"
+    assert next_transition([paused], local(7), TZ, no_sun) == local(12)
+    assert next_transition([paused], local(12), TZ, no_sun) == datetime(2026, 10, 29, 12, tzinfo=TZ).astimezone(UTC)

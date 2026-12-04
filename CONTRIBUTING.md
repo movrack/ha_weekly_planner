@@ -66,6 +66,25 @@ token: keep its output and `dev/` runtime data out of Git and published logs.
 Further references: [specification](docs/SPEC.md), [decisions](docs/DECISIONS.md),
 [screen inventory](docs/SCREEN_INVENTORY.md), [changelog](CHANGELOG.md).
 
+## Wiki screenshots
+
+`scripts/wiki_shots` regenerates the images of `wiki/images/guide` from a throwaway Home Assistant
+(temporary folder, free loopback port, demo data), then stops it and removes the folder. It needs
+Node, the `hass` of the local dev venv (or `--hass PATH` / `WIKI_SHOTS_HASS`) and, once,
+`cd scripts/wiki_shots && npm ci && npx playwright-core install chromium`.
+
+```bash
+python3 scripts/wiki_shots                       # shoot the manifest images that have no file yet
+python3 scripts/wiki_shots --only name1,name2    # shoot these again (overwrites)
+python3 scripts/wiki_shots --all --out /tmp/wp   # shoot everything into another folder
+python3 scripts/wiki_shots --check               # pages, image folder and manifest agree? (no HA)
+```
+
+`manifest.json` has one entry per image: one screen, French, dark, 360 x 780 unless the entry gives
+another size. A new image needs an entry and a function of the same name in `shots.mjs`; the demo
+data is in `seed.mjs` and `haconf/`. `--no-build` keeps the card already built. Images showing the
+current time or day change from run to run: look at every new image before keeping it.
+
 ## Review agents (optional)
 
 The project uses shared review agents kept in their own repository,

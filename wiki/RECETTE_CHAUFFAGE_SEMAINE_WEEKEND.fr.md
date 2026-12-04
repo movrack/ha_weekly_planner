@@ -2,7 +2,7 @@ Français
 
 # Chauffage : la semaine et le week-end
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** chauffer le salon à 19 °C le matin et le soir en semaine, à 20 °C toute la journée le
 week-end (on est à la maison), et à 16 °C la nuit.
@@ -30,7 +30,7 @@ week-end (on est à la maison), et à 16 °C la nuit.
 4. Ajouter l’horaire du week-end : sous **Jours**, toucher **Week-end** ; de 08:00 à 22:30, **Week-end**.
 5. Toucher la ligne **Le reste du temps** (au-dessus de la liste des horaires), choisir **Nuit**, puis **Enregistrer**.
 
-<!-- CAPTURE: recette-chauffage-semaine | La carte avec la semaine ouverte (bouton Semaine) : du lundi au vendredi deux barres, samedi et dimanche une longue barre | 360 ; démo : programme « Chauffage du salon », réglages Semaine, Week-end et Nuit -->
+<a href="images/guide/recette-chauffage-semaine.png"><img src="images/guide/recette-chauffage-semaine.png" width="320" alt="La carte avec la semaine ouverte : deux plages du lundi au vendredi, une longue plage le week-end." /></a>
 
 ## Résultat
 

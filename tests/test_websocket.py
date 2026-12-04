@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from custom_components.weekly_planner.const import DOMAIN
 
 from .helpers import CLIMATE, Recorder, program, setup, slot
@@ -37,6 +39,60 @@ async def test_overlap_refused(hass, hass_storage, freezer, hass_ws_client):
     await ws.send_json_auto_id({"type": f"{DOMAIN}/program/save", "program": bad})
     res = await ws.receive_json()
     assert not res["success"] and res["error"]["code"] == "invalid"
+
+
+_REFUSED = [{"condition": "numeric_state", "entity_id": "sensor.t"}]  # neither above nor below: HA refuses it
+
+
+@pytest.mark.parametrize(("where", "language", "text"), [
+    ("program", "en", "Home Assistant refuses a rule of this program. Check condition 1 of the program: "),
+    ("slot", "en", "Home Assistant refuses a rule of a schedule. Check condition 1 of this schedule: "),
+    ("program", "fr", "Home Assistant refuse une condition de ce programme. Vérifiez la condition 1 du programme : "),
+    ("slot", "fr", "Home Assistant refuse une condition d'un horaire. Vérifiez la condition 1 de cet horaire : "),
+])
+async def test_a_program_with_a_condition_refused_by_home_assistant_is_not_saved(
+        hass, hass_storage, freezer, hass_ws_client, where, language, text):
+    Recorder(hass)
+    await hass.config.async_update(language=language)
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    ws = await _client(hass, hass_ws_client)
+    prog = program(slots=[slot("s1", "08:00", "12:00", conditions=_REFUSED if where == "slot" else None)],
+                   conditions=_REFUSED if where == "program" else None)
+    before = [dict(p) for p in engine.store.programs]
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/program/save", "program": prog})
+    res = await ws.receive_json()
+    assert not res["success"] and res["error"]["code"] == "invalid"
+    assert res["error"]["message"].startswith(text)
+    assert engine.store.programs == before
+
+
+@pytest.mark.parametrize(("conditions", "text"), [
+    ([{"condition": "state", "entity_id": "sensor.t", "state": "1"}] * 11, "A list holds at most 10 conditions"),
+    ([{"condition": "trigger", "id": "x"}], "The trigger condition cannot be used here"),
+    (["sensor.t"], "A condition is not written correctly"),
+])
+async def test_a_program_with_conditions_of_a_wrong_shape_is_not_saved(hass, hass_storage, freezer, hass_ws_client,
+                                                                       conditions, text):
+    Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    ws = await _client(hass, hass_ws_client)
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/program/save", "program": program(conditions=conditions)})
+    res = await ws.receive_json()
+    assert not res["success"] and res["error"]["code"] == "invalid"
+    assert res["error"]["message"] == text
+    assert engine.store.programs[0]["conditions"] == []
+
+
+async def test_a_program_with_valid_ha_conditions_is_saved_raw(hass, hass_storage, freezer, hass_ws_client):
+    Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    ws = await _client(hass, hass_ws_client)
+    conditions = [{"or": [{"condition": "state", "entity_id": "binary_sensor.door", "state": "on", "for": "00:02:00"},
+                          {"condition": "time", "after": "08:00"}]}]
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/program/save", "program": program(conditions=conditions)})
+    res = await ws.receive_json()
+    assert res["success"]
+    assert engine.store.programs[0]["conditions"] == conditions
 
 
 async def test_admin_only_and_sensitive(hass, hass_storage, freezer, hass_ws_client, hass_read_only_access_token):  # S19
@@ -179,3 +235,101 @@ async def test_toggle_during_startup_updates_all_views_without_device_actions(
     for client in subscribers:
         assert (await client.receive_json())["event"]["programs"][0]["enabled"] is True
     assert recorder.calls == []
+
+
+async def test_publication_settings_merge_persist_and_notify_without_device_actions(
+    hass, hass_storage, freezer, hass_ws_client,
+):
+    recorder = Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    other = "climate.bedroom"
+    engine.store.config["published_schedules"] = {other: {"include_rest": True}}
+    subscriber = await hass_ws_client(hass)
+    await subscriber.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
+    assert (await subscriber.receive_json())["success"]
+    assert (await subscriber.receive_json())["event"]["published_schedules"] == {other: {"include_rest": True}}
+    ws = await hass_ws_client(hass)
+    recorder.calls.clear()
+    for settings, expected in [({}, {other: {"include_rest": True}, CLIMATE: {"include_rest": False}}),
+                               ({"include_rest": True}, {other: {"include_rest": True}, CLIMATE: {"include_rest": True}}),
+                               (None, {other: {"include_rest": True}})]:
+        await ws.send_json_auto_id({"type": f"{DOMAIN}/published_schedules/save", "entity_id": CLIMATE,
+                                    "settings": settings})
+        response = await ws.receive_json()
+        assert response["success"] and response["result"]["published_schedules"] == expected
+        assert (await subscriber.receive_json())["event"]["published_schedules"] == expected
+        await engine.store.async_flush_config()
+        assert hass_storage[DOMAIN]["data"]["published_schedules"] == expected
+        await ws.send_json_auto_id({"type": f"{DOMAIN}/get"})
+        assert (await ws.receive_json())["result"]["published_schedules"] == expected
+    # Orphaned settings can be removed without requiring the device in a program.
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/published_schedules/save", "entity_id": other, "settings": None})
+    assert (await ws.receive_json())["result"]["published_schedules"] == {}
+    await engine.store.async_flush_config()
+    assert hass_storage[DOMAIN]["data"]["published_schedules"] == {}
+    assert recorder.calls == []
+
+
+async def test_publication_updates_from_two_editors_preserve_each_other(
+    hass, hass_storage, freezer, hass_ws_client,
+):
+    Recorder(hass)
+    other = "climate.bedroom"
+    engine = await setup(hass, hass_storage, freezer, [program(entities=[{"entity_id": CLIMATE}, {"entity_id": other}])], None)
+    clients = [await hass_ws_client(hass), await hass_ws_client(hass)]
+    for client, entity_id in zip(clients, [CLIMATE, other], strict=True):
+        await client.send_json_auto_id({"type": f"{DOMAIN}/published_schedules/save", "entity_id": entity_id, "settings": {}})
+    for client in clients:
+        assert (await client.receive_json())["success"]
+    assert engine.store.config["published_schedules"] == {CLIMATE: {"include_rest": False}, other: {"include_rest": False}}
+
+
+@pytest.mark.parametrize(("entity_id", "settings", "read_only", "full", "code"), [
+    ("bad", None, False, False, "invalid"),
+    (CLIMATE, {"include_rest": "yes"}, False, False, "invalid"),
+    (CLIMATE, {"arbitrary": True}, False, False, "invalid"),
+    ("climate.unknown", {}, False, False, "not_found"),
+    (CLIMATE, {}, True, False, "read_only"),
+    (CLIMATE, {}, False, True, "invalid"),
+])
+async def test_invalid_publication_save_preserves_config(
+    hass, hass_storage, freezer, hass_ws_client, entity_id, settings, read_only, full, code,
+):
+    Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    original = {f"climate.device_{i}": {"include_rest": False} for i in range(200)} if full else {}
+    engine.store.config["published_schedules"] = original.copy()
+    engine.store.read_only = read_only
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/published_schedules/save", "entity_id": entity_id, "settings": settings})
+    assert (await ws.receive_json())["error"]["code"] == code
+    assert engine.store.config["published_schedules"] == original
+    engine.store.read_only = False
+
+
+async def test_anticipation_options_are_saved_and_unknown_ihp_devices_refused(hass, hass_storage, freezer, hass_ws_client):
+    recorder = Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    recorder.calls.clear()
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/anticipation",
+                                "config": {"enabled": True, "max_lead_minutes": 90, "ihp_devices": {CLIMATE: None}}})
+    response = await ws.receive_json()
+    assert response["success"]
+    assert response["result"]["config"] == {"enabled": True, "max_lead_minutes": 90, "ihp_devices": {CLIMATE: None}}
+    assert engine.store.config["anticipation"]["max_lead_minutes"] == 90
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/anticipation",
+                                "config": {"ihp_devices": {CLIMATE: "sensor.unknown_ihp"}}})
+    assert (await ws.receive_json())["error"]["code"] == "invalid"
+    assert engine.store.config["anticipation"]["max_lead_minutes"] == 90
+    assert recorder.calls == []
+
+
+async def test_anticipation_options_are_refused_in_read_only_mode(hass, hass_storage, freezer, hass_ws_client):
+    engine = await setup(hass, hass_storage, freezer, [program()], None)
+    engine.store.read_only = True
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/anticipation",
+                                "config": {"enabled": True, "max_lead_minutes": 90, "ihp_devices": {}}})
+    assert (await ws.receive_json())["error"]["code"] == "read_only"
+    assert engine.store.config.get("anticipation", {}).get("max_lead_minutes") != 90

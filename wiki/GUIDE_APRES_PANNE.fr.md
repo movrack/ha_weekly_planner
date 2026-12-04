@@ -2,7 +2,7 @@ Français
 
 # Après une panne
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** après une coupure de courant, un redémarrage ou une panne du réseau des appareils, remettre
 chaque appareil dans l’état que ses programmes prévoient maintenant. Exemple : les volets sont restés ouverts
@@ -33,7 +33,7 @@ toute la nuit parce que la box Zigbee était hors ligne.
 L’écran finit par **Terminé : N commande(s) envoyée(s).** ou **Rien à envoyer : tous les appareils sont laissés
 tels quels.**
 
-<!-- CAPTURE: guide-renvoyer-etat | L’écran « Renvoyer l’état aux appareils » avec les deux listes « Sera envoyé maintenant » et « Laissé tel quel » et le bouton Valider | 1440 ; démo : trois appareils dont un volet à renvoyer et un programme en pause -->
+<a href="images/guide/guide-renvoyer-etat.png"><img src="images/guide/guide-renvoyer-etat.png" width="320" alt="L’écran Renvoyer l’état aux appareils avec les listes Sera envoyé maintenant et Laissé tel quel et le bouton Valider." /></a>
 
 Les appareils laissés tels quels, et pourquoi :
 

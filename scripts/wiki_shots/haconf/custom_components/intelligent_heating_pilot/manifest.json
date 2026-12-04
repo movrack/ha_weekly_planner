@@ -1,0 +1,1 @@
+{"domain": "intelligent_heating_pilot", "name": "Intelligent Heating Pilot", "config_flow": true, "version": "0.0.1", "documentation": "https://example.org", "iot_class": "calculated", "codeowners": [], "requirements": []}

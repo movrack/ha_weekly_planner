@@ -2,7 +2,7 @@ Français
 
 # Jour travaillé ou jour de congé
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** le chauffage, les volets et les lumières suivent une semaine « Jour travaillé » les jours où
 l’on travaille, et une semaine « Jour de congé » le week-end et les jours fériés, sans rien faire à la main.
@@ -12,8 +12,8 @@ l’on travaille, et une semaine « Jour de congé » le week-end et les jours f
 - [Le sélecteur de mode préparé](RECETTES.fr.md#avant-une-recette-avec-les-modes), avec les choix `Jour travaillé` et
   `Jour de congé`. Prenez `Jour travaillé` comme **Mode par défaut** : les horaires que vos programmes ont déjà lui
   sont donnés.
-- L’intégration **Jour ouvré** (**Paramètres → Appareils et services → Ajouter une intégration**, puis chercher
-  « Jour ouvré »), réglée sur votre pays ou votre région. Elle crée un capteur (`binary_sensor`) allumé (`on`) un jour
+- L’intégration **Jour de travail** (**Paramètres → Appareils et services → Ajouter une intégration**, puis chercher
+  « Jour de travail »), réglée sur votre pays ou votre région. Elle crée un capteur (`binary_sensor`) allumé (`on`) un jour
   travaillé, éteint (`off`) le week-end et les jours fériés. Ci-dessous il s’appelle `binary_sensor.workday_sensor` :
   **le nom de votre capteur peut être différent, à adapter**.
 
@@ -22,7 +22,7 @@ l’on travaille, et une semaine « Jour de congé » le week-end et les jours f
 1. Sur la carte, pour chaque programme, toucher **Modifier**, ouvrir **Mode**, choisir `Jour travaillé`, puis
    donner ses horaires dans **Horaires**. Faire de même avec `Jour de congé`
    ([Des horaires selon le mode](GUIDE_MODES.fr.md)). Si les deux semaines se ressemblent, une semaine peut
-   reprendre l’autre (**Mêmes horaires que :**).
+   reprendre l’autre (**Mêmes horaires que :**, sous **Options avancées** de la partie **Mode**).
 2. Dans **Paramètres → Automatisations et scènes**, créer cette automatisation (en YAML) :
 
    ```yaml

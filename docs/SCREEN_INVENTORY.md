@@ -44,13 +44,13 @@ claiming that invisible controls fit on the phone.
 | S26 | `s26-program-selector.png` | Shared-program selection | Card editor → Program settings in filtered mode. The native dropdown popup is not exported by the browser screenshot: capture the selector closed and explain its option order in the guide (Choose a program, New program, separators, existing programs). |
 | S27 | `s27-new-program.png` | New program, General | Choose New program. Show the name, device picker before icon, priority and shared Apply notice. Do not apply an incomplete program for the capture. |
 | S28 | `s28-program-general-history.png` | Existing program with local history | Open General, make a harmless unsaved name edit. Show Undo/Redo and a selected device's other-program names/priorities where configured. Demonstrate history locally without applying. |
-| S29 | `s29-program-conditions.png` | Program conditions | General → Add a condition, then select a synthetic helper. Show optional attribute, operator and value. This is the actual condition builder, not an obsolete device-specific mode screen. |
+| S29 | `s29-program-conditions.png` | Program conditions | General → Edit the conditions, then add a State condition on a synthetic helper in Home Assistant's condition editor (dialog). Show the sentence per condition under the button and the greyed button with its reason for a non-administrator in a second capture. **Capture à refaire** (the screenshot shows the former builder). |
 | S30 | `s30-device-actions.png` | Per-device offered actions | Program settings → Devices → expand Offered actions on a selected device. Show translated service checkboxes and all/subset count. |
 | S31 | `s31-season-management.png` | Manage seasons | Program settings → Seasons. Show Active now, Change active season, Season to manage and text-labelled Add/Rename/Copy/Delete controls (removed: modes are now the options of the global selector; copy lives in the schedules screen). **Capture à refaire** : elle montre un contrôle supprimé (mode global choisi par un sélecteur externe, `docs/adr/0001`). |
 | S32 | `s32-season-name-draft.png` | Unsaved season name | Choose Add, Rename or Copy season. Show the name field, discard-name control, main Apply and activation disabled until the season draft is applied. Invalid-name validation can be a variant of this same screen (removed: no mode name is typed any more). **Capture à refaire** : elle montre un contrôle supprimé (mode global choisi par un sélecteur externe, `docs/adr/0001`). |
 | S33 | `s33-active-season-ha.png` | Actual active-season selector | With season changes applied, choose Change active season. Capture the real HA more-info for the registry-resolved profile select entity, including its available options (removed: there is no per-program select entity). **Capture à refaire** : elle montre un contrôle supprimé (mode global choisi par un sélecteur externe, `docs/adr/0001`). |
 | S34 | `s34-confirmation.png` | Destructive/pause confirmation | Choose a program's enabled control while it is on, or delete a local draft entity/season. Capture the confirmation before accepting; cancel afterwards. This shared component also serves other confirmations. |
-| S35 | `s35-integration-options.png` | Integration-wide settings | HA Settings → Devices & services → Weekly Planner → integration options/configure. Show administrator-only editing, reapply default, unavailable notification delay and condition debounce settings. Also the new optional mode selector and default mode, not yet in the capture (**capture à refaire**). Do not change production settings to obtain this capture. |
+| S35 | `s35-integration-options.png` | Integration-wide settings | HA Settings → Devices & services → Weekly Planner → integration options/configure. Show administrator-only editing, reapply default, unavailable notification delay (there is no condition wait setting). **Capture à refaire**. Also the new optional mode selector and default mode, not yet in the capture (**capture à refaire**). Do not change production settings to obtain this capture. |
 | S36 | `s36-single-instance.png` | Integration already configured | Local HA Add integration → Weekly Planner. Capture the actual singleton notice and close it without submitting or removing an existing integration. Programs are created inside the card, not as extra integrations. |
 
 ## Supporting states and coverage boundaries
@@ -75,9 +75,7 @@ arbitrary combinations as independent pages:
 
 No current UI provides the retired mode library, manual override, Resume or
 Override-until dialogs. Do not copy those pages from old specifications into the
-guide. Slot conditions exist in the stored model, but `wp-slot-form` currently
-renders times, days and a label, with no slot-condition builder. S29 documents the
-available program-condition editor only.
+guide. The slot form has a "Conditions of this schedule" section after the setting, with the same field as the program (S29 shows it).
 
 ## Source-backed shortcuts for a local capture harness
 
@@ -163,14 +161,14 @@ Nine mobile light fixtures use real components and read-only synthetic drafts on
 | S41 | `s41-card-filter.png` | Filtres et présentation |
 | S42 | `s42-action-target.png` | Appuyer sur un autre bouton |
 | S43 | `s43-action-source.png` | Lire une valeur dans une entité |
-| S44 | `s44-radial-double.png` | Double cadran de 12 heures |
+| S44 | `s03-radial-12h.png` | Double cadran de 12 heures |
 | S45 | `s45-chart-empty.png` | Graphique sans données |
 | S46 | `s46-pause-dialog.png` | Fenêtre Pause : Jusqu’à quand ? |
 | S47 | `s47-device-tabs.png` | Carte avec onglets d’appareils |
 | S48 | `s48-mode-select.png` | Liste Mode des horaires, mode qui suit un autre, notice Ce mode n’est pas actif |
 | S49 | `s49-advanced-options.png` | Éditeur d’horaire, Options avancées ouvertes |
 | S50 | `s50-setting-editor.png` | Éditeur d’un réglage, Options avancées ouvertes |
-| S51 | `s51-notifications.png` | Les trois sortes de notice côte à côte (montage) |
+| S51 | (texte seul) | Les sortes de notice : voir `s32-season-name-draft.png` et `s06-read-only.png` |
 | S52 | `s52-times.png` | Horaires du jour (`schedule_view: times`) | Une carte `schedule_view: times` avec un programme à plusieurs horaires dont un solaire et un qui passe minuit. Montrer la ligne « Maintenant », « jusqu'à demain », la règle solaire (« 30 min avant le coucher du soleil »), « vers 7 h 05 » + « heure variable », une ligne passée atténuée avec « terminé » (y compris « depuis hier … »), en-tête avec l'icône calendrier (toujours présente), « Ensuite : … » dans l'en-tête, deux périodes voisines du même réglage fusionnées, l'icône d'en-tête qui ouvre la journée (pas de bouton « Modifier la journée ») ; états : journée vide (« Rien de prévu aujourd'hui ») avec le bouton « Ajouter un horaire », échec (« Réessayer »), chargement ; textes ≥ 16 px ; à 360 px, clair et sombre. |
 | S54 | `s54-compare.png` | Comparateur (`schedule_view: compare`, #58) | Carte en vue « Comparateur » à 360 px, clair et sombre : « Mode : … », une rangée de puces de jours (aujourd’hui choisi, puce « Jour férié » grisée si aucun programme n’en a), le jour choisi avec son nom en titre (aujourd’hui en gras avec le trait « maintenant »), une barre par appareil, un écart entre types d’appareils, un programme en pause grisé (« en pause »), le groupe « Jour férié » via sa puce (barre vide « non configuré » pour un appareil sans jour férié), l’échelle des heures en bas, l’icône en haut à droite. Une barre ou un titre s’ouvre par appui long ; un simple clic montre l’aide « Gardez le doigt appuyé pour modifier » (à montrer sur une seconde capture). **Capture à faire** (le navigateur piloté n’était pas disponible le 2026-11-14). |
 | S53 | `s53-holiday.png` | Jour férié (#54) | Carte un jour férié : ligne « Aujourd’hui férié : horaires du dimanche » sous « Mode », barre d’aujourd’hui non modifiable ; fenêtre des horaires avec la section « Jour férié » fermée puis ouverte à la fin du cadre « Horaires » (interrupteur « Horaires différents les jours fériés », puis « Mêmes horaires que » ou « Mes propres horaires » avec avertissement minuit ; formulaire « Horaire du jour férié » sans pastilles de jours ; ligne « Aujourd’hui (…) est férié : sa ligne montre les horaires du jour férié » sous la semaine), à 360 px, clair et sombre ; mode qui en suit un autre (lecture seule) ; mode non actif ouvert (section visible) ; note « modifiez le dimanche » sous la barre pour une copie. Capture à refaire après les corrections du 2026-11-14. |

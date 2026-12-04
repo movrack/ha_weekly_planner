@@ -39,14 +39,31 @@ def rename_entity(config: dict[str, Any], old: str, new: str) -> bool:
         slot["entities"] = new_targets
         return True
 
+    def swap_conditions(conditions: Any) -> bool:
+        """Rewrite ``entity_id`` (text or list) in a list of HA conditions, nested and / or / not included."""
+        changed = False
+        for item in conditions if isinstance(conditions, list) else [conditions]:
+            if not isinstance(item, dict):
+                continue
+            ids = item.get("entity_id")
+            if ids == old:
+                item["entity_id"] = new
+                changed = True
+            elif isinstance(ids, list) and old in ids:
+                item["entity_id"] = list(dict.fromkeys(new if eid == old else eid for eid in ids))
+                changed = True
+            for key in ("conditions", "and", "or", "not"):  # full form and HA's shorthand (``or: [...]``)
+                if key in item:
+                    changed |= swap_conditions(item[key])
+        return changed
+
     labels_changed = False
     for label in config.get("labels", []):
         labels_changed |= swap_action(label["action"])
     changed = labels_changed | swap(config, "mode_selector") | swap(config, CONF_HOLIDAY_ENTITY)
     for program in config["programs"]:
         program_changed = labels_changed
-        for condition in program.get("conditions", []):
-            program_changed |= swap(condition)
+        program_changed |= swap_conditions(program.get("conditions") or [])
         for entity in program["entities"]:
             program_changed |= swap(entity)
             for source in entity.get("chart_sources", []):
@@ -55,8 +72,7 @@ def rename_entity(config: dict[str, Any], old: str, new: str) -> bool:
                 program_changed |= swap_action(action)
         for profile in program["profiles"]:
             for slot in profile_slots(profile):  # the seven days and the own day of a day off
-                for condition in slot.get("conditions", []):
-                    program_changed |= swap(condition)
+                program_changed |= swap_conditions(slot.get("conditions") or [])
                 program_changed |= swap_slot_entities(slot)
         if program_changed:
             program["revision"] = program.get("revision", 0) + 1
@@ -91,6 +107,8 @@ def async_track_registry(hass: HomeAssistant, engine) -> callback:
                 hass.async_create_task(engine.async_config_changed())
         elif data["action"] in ("remove", "create"):
             async_check_missing(hass, engine)  # an entity (re)appearing clears the issue
+            if data["action"] == "remove":
+                hass.async_create_task(engine.async_entity_removed())  # a condition may have become invalid
 
     return hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, on_update)
 

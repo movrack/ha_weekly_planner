@@ -174,8 +174,17 @@ same; after the last schedule, the default is sent if there is one, otherwise no
 - **Ownership:** among eligible active bounded slots, the lowest priority number
   wins; the oldest program breaks ties. Without an active bounded slot, the
   highest-priority enabled program containing the entity supplies its optional default.
-- **Conditions:** all program conditions must pass for its slots. A false condition
-  is not a generic off action; default ownership still matters.
+- **Conditions:** program and slot `conditions:` are Home Assistant automation conditions (same YAML, every
+  type except `trigger`, at most 10 per list and 3 levels of `and` / `or` / `not`); a slot starts when the
+  conditions of its program **and** its own are true. They are read **once**, when the start really applies
+  (at the early start when heating anticipation applies). True: the slot runs to its end. False: the slot is
+  skipped for that occurrence, with neither start nor end, even if the condition turns true later; the
+  decision is kept (restart, edit, mode change) for two days. An unavailable or unknown entity makes a
+  condition false (Home Assistant rules, so `not` + `state` is true); an entity or device that no longer exists
+  makes the list invalid and its slots are skipped (Repairs notice). A duration is written with `for:` in the
+  condition. A false condition is not a generic off action; default ownership still matters. Only
+  administrators write conditions. The card shows a check or cross light on every conditional slot (websocket
+  `weekly_planner/conditions/subscribe`, read only).
 - **Recovery:** startup stabilization is 30 seconds. Reapply can resend the current
   bounded/default action after restart, activation or edits. Missed ends are caught
   up, and past one-shots are not replayed.
@@ -267,7 +276,6 @@ is saved.
 | `holiday_entity`, `holiday_invert` | none, `false` | In the same **Mode and day off** sub-section (the mode has priority over the day off, which only applies to the current mode). Optional day-off entity of the house and the box “This entity is on during working days, not on days off”. Reserved to administrators; stored with the mode selector, not in the entry options. |
 | `reapply_default` | `true` | Starting value of **Send the current setting again** for every new program (card, WebSocket, or a YAML file program without `reapply`). |
 | `notify_delay_min` | `30` | Unavailable-entity notification delay, 1–1440 minutes. |
-| `debounce_min` | `2` | Condition stability delay, 0–60 minutes. |
 
 Independently of `admin_only`, a user can save an action only if their own Home Assistant
 rights allow that call (entity control, administrator-only services); see
@@ -351,8 +359,8 @@ programs:
 ## Known UI limits and diagnostics
 
 - The area filter matches program metadata, not HA entity areas.
-- The slot model supports conditions, but the slot form does not expose a slot-condition
-  builder (program conditions are edited in **General**).
+- Entities cited inside a template, or targeted by zone, label or device, are not watched live by the light
+  (it refreshes every minute); the condition itself is always evaluated at the start of the slot.
 - Validation limits: program name 60 characters, setting name 30, mode name 40; 20 modes per
   program, 50 schedules per day, 100 devices per program, 10 conditions per schedule;
   sun offset −240 to +240 minutes; random delay 0–240 minutes; 100 highlighted states and a 60-character

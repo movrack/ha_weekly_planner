@@ -2,7 +2,7 @@ Français
 
 # Les jours fériés
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** un jour férié ou un jour de congé, le chauffage et les volets suivent le même programme
 qu’un dimanche, au lieu de celui du jour de la semaine.
@@ -21,9 +21,9 @@ qu’un dimanche, au lieu de celui du jour de la semaine.
 
 1. Ouvrir **Paramètres → Appareils et services → Weekly Planner → Configurer**, puis **Réglages**.
 2. Dans la section **Mode et jour férié**, choisir **Jour férié ou congé (facultatif)**.
-3. Cocher **Cette entité est allumée les jours travaillés, pas les jours fériés** seulement si c’est le cas
-   (capteur Jour ouvré). Dans le doute, laisser décoché : une coche à tort échange les jours fériés et les jours
-   normaux. Avec un capteur Jour ouvré, les week-ends comptent aussi comme jours fériés : un calendrier des jours
+3. Cocher **Cette entité est allumée les jours travaillés, pas les jours fériés** seulement si c’est le cas (capteur
+   de l’intégration Jour de travail). Dans le doute, laisser décoché : une coche à tort échange les jours fériés et
+   les jours normaux. Avec ce capteur, les week-ends comptent aussi comme jours fériés : un calendrier des jours
    fériés convient mieux.
 4. Valider.
 
@@ -43,7 +43,7 @@ Le réglage est propre à chaque mode : le jour férié de **Maison** peut être
    - **Mes propres horaires** : toucher **Ajouter un horaire**, régler **Début**, **Durée** et **Réglage** (il n’y
      a pas de **Jours**), puis **Enregistrer**.
 
-<!-- CAPTURE: guide-jour-ferie | La partie Jour férié ouverte : l’interrupteur « Horaires à part les jours fériés », « Prendre les horaires de : » sur dimanche | démo : programme « Chauffage du salon », entité jour férié choisie -->
+<a href="images/guide/guide-jour-ferie.png"><img src="images/guide/guide-jour-ferie.png" width="320" alt="La partie Jour férié ouverte : Horaires à part les jours fériés activé, Prendre les horaires de dimanche." /></a>
 
 Le choix de « Prendre les horaires de » s’enregistre tout de suite : l’écran dit **Enregistré**.
 
@@ -63,6 +63,13 @@ quand c’est le cas. Les jours de la veille et du lendemain restent des jours n
 - Un jour férié, la barre d’aujourd’hui ne se modifie pas directement sur la carte si ses horaires sont remplacés :
   l’écran dit « Pour changer ces horaires, touchez Modifier (icône du calendrier), puis « Jour férié ». »
 - Un horaire de jour férié qui passe minuit s’arrête à 24 h ; l’écran le dit.
+- Un programme à plusieurs appareils : la section montre les horaires de jour férié de l’appareil choisi en haut de
+  la fenêtre (ceux qu’il partage avec d’autres compris). Un nouvel horaire est pour cet appareil. Pour changer ou
+  supprimer un horaire partagé, la carte demande **Seulement …** ou **Tous les appareils**, comme pour les autres
+  horaires ([Plusieurs appareils](GUIDE_PLUSIEURS_APPAREILS.fr.md)). L’interrupteur et le choix
+  **Prendre les horaires de** valent pour tous les appareils du mode et ne suppriment aucun horaire.
+- Si l’horaire ouvert a été changé ailleurs entre-temps, **Enregistrer** reste grisé avec « Rien n’a été
+  enregistré… » : ce que vous avez saisi reste à l’écran. Annulez, puis rouvrez-le pour voir la nouvelle version.
 - Un mode qui prend les mêmes horaires qu’un autre mode suit aussi son jour férié : dans ce cas, la section dit
   **Ce mode a les mêmes horaires que …, jour férié compris.**
 - Un jour férié n’est ni un mode, ni le mode **Vacances**, ni la **Suspension de tous les programmes**

@@ -2,7 +2,7 @@ Français
 
 # Plusieurs appareils dans un programme
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** fermer ensemble les volets du rez-de-chaussée le soir, tout en ouvrant celui de la cuisine
 plus tôt le matin. Un programme peut réunir plusieurs appareils ; chacun a ses propres horaires, et certains
@@ -37,7 +37,7 @@ Un appareil ajouté plus tard suit tout de suite les horaires communs à tous le
 - Dans la fenêtre des horaires, la ligne **Appareil** propose une pastille par appareil. Elles sont grisées
   tant qu’un horaire est en cours de modification.
 
-<!-- CAPTURE: guide-appareils-onglets | La carte d’un programme à deux appareils avec la rangée d’onglets (un appareil coché) | démo : programme « Volets du rez-de-chaussée », deux volets -->
+<a href="images/guide/s47-device-tabs.png"><img src="images/guide/s47-device-tabs.png" width="320" alt="La carte du programme Volets du rez-de-chaussée avec un onglet par volet, Volet du salon choisi." /></a>
 
 ### 3. Donner le même horaire aux deux appareils
 

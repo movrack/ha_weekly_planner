@@ -6,14 +6,15 @@ import { strings, t } from "../i18n";
 import { specText } from "../actions";
 import { WeeklyPlannerCard } from "../weekly-planner-card";
 import { WpHoliday, passesMidnight } from "../components/holiday-section";
+import { chooseAction } from "../components/confirm";
 import { WpSchedule } from "../components/schedule-dialog";
 import { WpTimesDay } from "../components/times-day";
 import { syncPreviewCache, fetchPreviewResponse, clearPreviewCache } from "../preview-cache";
 import { WpBarEditor } from "../components/bar-editor";
 import { confirmAction } from "../components/confirm";
-import { bindings, flat, handlers } from "./helpers/tpl";
+import { bindings, find, flat, handlers, valuesAfter } from "./helpers/tpl";
 
-vi.mock("../components/confirm", async (orig) => ({ ...(await orig<typeof import("../components/confirm")>()), confirmAction: vi.fn(async () => true) }));
+vi.mock("../components/confirm", async (orig) => ({ ...(await orig<typeof import("../components/confirm")>()), confirmAction: vi.fn(async () => true), chooseAction: vi.fn(async () => null) }));
 
 const slot = (id: string, start = "08:00", end: string | null = "09:00", label = "l") => ({ id, label, start: { time: start }, ...(end ? { end: { time: end } } : {}) });
 const days = () => Array.from({ length: 7 }, (_, i) => (i === 6 ? [slot("sun")] : []));
@@ -605,13 +606,14 @@ describe("day-off section: own day", () => {
     expect(el._group).not.toBeNull();
     expect(el._error).not.toBe("");
   });
-  it("a slot whose label no longer exists shows its id, and a read-only section disables the buttons", () => {
+  it("a slot whose label no longer exists shows its id, and a read-only section greys what writes (a schedule still opens to read)", () => {
     const el = open({ day: [{ ...slot("h"), label: "gone" }] });
     expect(flat(el.render())).toContain("gone");
     el.canEdit = false;
-    expect(flat(el.render())).not.toContain("class=\"btn add\"");
+    expect(flat(el.render())).toContain("class=\"btn add\"");
     expect(el._readOnly).toBe(true);
-    expect(bindings(el.render(), "?disabled")).toEqual([true, true, true, true, true]);
+    // switch, two choices, open (to read), delete, add
+    expect(bindings(el.render(), "?disabled")).toEqual([true, true, true, false, true, true]);
     expect(flat(el.render()).match(/style="background:([^"]*)"/)?.[1]).toBe("transparent");
   });
   it("the status message clears itself after 3 seconds", () => {
@@ -931,7 +933,7 @@ describe("day-off row under Sunday in the week schematics", () => {
     const row = h.slice(h.indexOf("schema-off"));
     expect(row).not.toContain("<button");
     expect(row).not.toContain("tabindex");
-    expect(handlers(w._renderWeek())).toHaveLength(0);
+    expect(handlers(w._renderWeek()).filter((h) => h.event !== "window-change")).toHaveLength(0); // the zoom of the bars is not an action on the row
   });
 
   const cardWeek = (prof2: any, data: any = {}, p0?: any) => {
@@ -980,5 +982,204 @@ describe("day-off row under Sunday in the week schematics", () => {
     const m = cardWeek(null);
     const q: any = program("p", { id: "pr", name: "A", days: d, holiday: { copy: 6 } });
     expect(spansOf(m.c._holidayRow("cover.b", q))[0].map((s) => [s.start, s.end])).toEqual([[1320, 1440]]);
+  });
+});
+
+describe("the own day of a day off, edited in YAML", () => {
+  const own = () => ({ day: [{ ...slot("h"), conditions: [] }] });
+  const opened = (extra: any = {}) => {
+    const el = sectionOf(own(), extra);
+    el._open = true;
+    find(el.render(), "click", 'class="open"').fn();
+    menu(el).fn({ stopPropagation() {} });
+    return el;
+  };
+  const menu = (el: any) => handlers(el.render()).find((h) => h.event === "yaml-toggle")!;
+  const state = (el: any) => bindings(el.render(), ".state")[0] as any;
+  const type = (el: any, change: (x: any) => any, isValid = true) => find(el.render(), "yaml-change", "wp-yaml-editor").fn({ stopPropagation() {},
+    detail: { value: change(structuredClone(state(el).content)), isValid, errorMsg: isValid ? undefined : "bad" } });
+  const press = async (el: any) => { find(el.render(), "click", 'class="btn primary" ?disabled=').fn(); await new Promise((r) => setTimeout(r, 0)); };
+  const writes = (el: any) => el.hass.callWS.mock.calls.map((c: any[]) => c[0]);
+  const later = (end: string) => (x: any) => ({ ...x, end: { time: end } });
+
+  it("has the menu of a schedule, and shows it without days, id nor seed", () => {
+    const el = opened();
+    expect(Object.keys(state(el).content).sort()).toEqual(["conditions", "end", "label", "start"]);
+    expect(flat(el.render())).not.toContain("<wp-slot-form");
+  });
+  it("saves the edited schedule as the form does", async () => {
+    const el = opened();
+    type(el, later("10:30"));
+    await press(el);
+    expect(writes(el)[0].holiday.day.map((s: any) => [s.id, s.end.time])).toEqual([["h", "10:30"]]);
+    expect(flat(el.render())).not.toContain("<wp-yaml-editor");
+  });
+  it("saves nothing when the text did not change", async () => {
+    const el = opened();
+    await press(el);
+    expect([writes(el), flat(el.render()).includes("<wp-yaml-editor")]).toEqual([[], false]);
+  });
+  it.each([
+    ["changed", "slot_changed_kept", (el: any) => { el.profile = profile({ day: [{ ...slot("h", "08:00", "12:00"), conditions: [] }] }); }],
+    ["deleted", "slot_gone_kept", (el: any) => { el.profile = profile({ day: [] }); }],
+    ["replaced by a copy of a weekday", "slot_gone_kept", (el: any) => { el.profile = profile({ copy: 2 }); }],
+  ] as const)("keeps the text, greys Save and says why when the schedule was %s elsewhere", async (_what, said, change) => {
+    const el = opened();
+    type(el, later("10:30"));
+    const before = state(el);
+    change(el);
+    expect(valuesAfter(el.render(), 'class="btn primary" ?disabled=')).toEqual([true]);
+    expect(flat(el.render())).toContain(t("en", said));
+    await press(el);
+    expect([writes(el), state(el) === before]).toEqual([[], true]);
+  });
+  it("keeps the text when the server refuses", async () => {
+    const el = opened();
+    el.hass.callWS = vi.fn(async () => { throw { code: "conflict" }; });
+    type(el, later("10:30"));
+    const before = state(el);
+    await press(el);
+    expect([state(el) === before, el.dirty]).toEqual([true, true]);
+  });
+  it("greys Save for a refused text and counts as unsaved", () => {
+    const el = opened();
+    type(el, (x) => ({ ...x, label: "nothing" }));
+    expect(valuesAfter(el.render(), 'class="btn primary" ?disabled=')).toEqual([true]);
+    expect([bindings(el.render(), ".blocked")[0], el.dirty]).toEqual([t("en", "yaml_fix"), true]);
+  });
+  it.each([[false, true], [true, false]])("asks before the switch of the day off drops a typed text (accepted: %s)", async (yes, kept) => {
+    vi.mocked(confirmAction).mockResolvedValueOnce(yes);
+    const el = opened();
+    type(el, later("10:30"));
+    find(el.render(), "change", 'role="switch"').fn({ target: { checked: false } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect([flat(el.render()).includes("<wp-yaml-editor"), writes(el).length]).toEqual([kept, yes ? 1 : 0]);
+  });
+});
+
+describe("the own day of a day off, read without the right to manage (decision 4)", () => {
+  const reader = () => sectionOf({ day: [{ ...slot("h"), conditions: [] }] }, { _open: true, canEdit: false });
+  const openRow = (el: any) => find(el.render(), "click", 'class="open"').fn();
+  it("opens the schedule to read: the form is greyed, Save too, with the reason", () => {
+    const el = reader();
+    expect(bindings(el.render(), "?disabled")).toEqual([true, true, true, false, true, true]);
+    openRow(el);
+    const out = el.render();
+    expect(bindings(out, "?disabled").slice(-2)).toEqual([true, true]); // the form, then Save
+    expect(bindings(out, ".reason")).toEqual([t("en", "ant_need_manager")]);
+    expect(flat(out)).toContain(t("en", "ant_need_manager"));
+    expect(valuesAfter(out, 'class="btn primary" ?disabled=')).toEqual([true]);
+  });
+  it("shows its YAML read-only, to copy, and saves nothing", async () => {
+    const el = reader();
+    openRow(el);
+    handlers(el.render()).find((h) => h.event === "yaml-toggle")!.fn({ stopPropagation() {} });
+    expect(bindings(el.render(), ".readOnly")).toEqual([true]);
+    find(el.render(), "click", 'class="btn primary" ?disabled=').fn();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(el.hass.callWS).not.toHaveBeenCalled();
+  });
+  it("keeps the delete buttons and the switch greyed with the visible reason", () => {
+    const out = flat(reader().render());
+    expect(out).toContain("id=why-holiday-ro");
+    expect(out).toContain("aria-describedby=why-holiday-ro");
+  });
+});
+
+describe("the day-off form when its schedule changed elsewhere (as its YAML text)", () => {
+  const own = () => ({ day: [{ ...slot("h"), conditions: [] }] });
+  const opened = () => {
+    const el = sectionOf(own(), { _open: true });
+    find(el.render(), "click", 'class="open"').fn();
+    return el;
+  };
+  it.each([
+    ["changed", "slot_changed_kept", (el: any) => { el.profile = profile({ day: [{ ...slot("h", "08:00", "12:00"), conditions: [] }] }); }],
+    ["deleted", "slot_gone_kept", (el: any) => { el.profile = profile({ day: [] }); }],
+  ] as const)("greys Save above the buttons, says nothing was saved and keeps what was typed when it was %s", async (_what, said, change) => {
+    const el = opened();
+    const typed = { ...el._group, slot: { ...el._group.slot, end: { time: "10:30" } } };
+    find(el.render(), "group-change", "wp-slot-form").fn({ stopPropagation() {}, detail: typed });
+    change(el);
+    const out = el.render();
+    expect(valuesAfter(out, 'class="btn primary" ?disabled=')).toEqual([true]);
+    const text = flat(out);
+    expect(text.indexOf(t("en", said))).toBeLessThan(text.indexOf('class="btn primary"'));
+    find(out, "click", 'class="btn primary" ?disabled=').fn();
+    await new Promise((r) => setTimeout(r, 0));
+    expect([el.hass.callWS.mock.calls.length, el._group]).toEqual([0, typed]);
+  });
+});
+
+describe("the day off in one device's view (decision 8)", () => {
+  const A = "cover.b", B = "cover.c";
+  const two = () => ({ ...program(), entities: [{ entity_id: A, default_label: null, label_overrides: {} }, { entity_id: B, default_label: null, label_overrides: {} }] });
+  const mine = { ...slot("m", "08:00", "09:00"), entities: [A] };
+  const theirs = { ...slot("o", "10:00", "11:00"), entities: [B] };
+  const shared = slot("s", "12:00", "13:00");
+  const view = (extra: any = {}) => {
+    const el = sectionOf({ day: [mine, theirs, shared] }, { _open: true, entityId: A, ...extra });
+    el.program = { ...two(), profiles: [el.profile] };
+    return el;
+  };
+  const written = (el: any) => el.hass.callWS.mock.calls[0][0].holiday.day;
+  it("lists only the shown device's own day-off schedules, shared ones included", () => {
+    const text = flat(view().render());
+    expect(text).toContain(specText("en", { time: "08:00" }));
+    expect(text).toContain(specText("en", { time: "12:00" }));
+    expect(text).not.toContain(specText("en", { time: "10:00" }));
+  });
+  it("says under the switch that it holds for every device of the mode, linked to the switch", () => {
+    const note = strings("en").holiday_switch_all;
+    expect(flat(view().render())).toContain(note);
+    expect(flat(view().render())).toContain("why-holiday-all");
+    expect(flat(view({ entityId: "" }).render())).not.toContain(note);
+  });
+  it("lists every schedule on the screen of every device", () => {
+    expect(flat(view({ entityId: "" }).render())).toContain(specText("en", { time: "10:00" }));
+  });
+  it("gives a new schedule to the shown device", async () => {
+    const el = view();
+    el._add();
+    await el._save();
+    expect(written(el).map((s: any) => [s.id === "m" || s.id === "o" || s.id === "s" ? s.id : "new", s.entities])).toEqual([
+      ["m", [A]], ["o", [B]], ["s", undefined], ["new", [A]]]);
+  });
+  it("asks This device / All devices before a shared one is changed, and only this device's copy changes", async () => {
+    const el = view();
+    el._edit(shared);
+    el._group = { ...el._group, slot: { ...el._group.slot, end: { time: "13:30" } } };
+    expect(flat(el.render())).toContain(t("en", "who_pick"));
+    expect(valuesAfter(el.render(), 'class="btn primary" ?disabled=')).toEqual([true]);
+    el._pickWho("one");
+    await el._save();
+    const day = written(el);
+    expect(day.find((s: any) => s.id === "s")).toMatchObject({ end: { time: "13:00" }, entities: [B] });
+    expect(day.find((s: any) => s.id !== "s" && s.start.time === "12:00")).toMatchObject({ end: { time: "13:30" }, entities: [A], seed: "s" });
+    expect(day.find((s: any) => s.id === "o")).toEqual(theirs);
+  });
+  it("changes it for every device when All devices is chosen", async () => {
+    const el = view();
+    el._edit(shared);
+    el._pickWho("all");
+    el._group = { ...el._group, slot: { ...el._group.slot, end: { time: "13:30" } } };
+    await el._save();
+    expect(written(el).find((s: any) => s.id === "s")).toMatchObject({ end: { time: "13:30" } });
+    expect(written(el).find((s: any) => s.id === "s").entities).toBeUndefined();
+  });
+  it.each([["one", [B]], ["all", null]] as const)("deletes a shared one for %s device(s) after the same choice, never another device's own", async (who, left) => {
+    vi.mocked(chooseAction).mockResolvedValueOnce(who);
+    const el = view();
+    await el._delete(shared);
+    expect(vi.mocked(chooseAction).mock.calls.slice(-1)[0][2].map((o: any) => o.id)).toEqual(["one", "all"]);
+    const day = written(el);
+    expect(day.find((s: any) => s.id === "s")?.entities ?? null).toEqual(left);
+    expect(day.find((s: any) => s.id === "o")).toEqual(theirs);
+  });
+  it("deletes nothing when the choice is dismissed", async () => {
+    vi.mocked(chooseAction).mockResolvedValueOnce(null);
+    const el = view();
+    await el._delete(shared);
+    expect(el.hass.callWS).not.toHaveBeenCalled();
   });
 });

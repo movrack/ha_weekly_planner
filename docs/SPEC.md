@@ -60,7 +60,7 @@ Inclus : tout ce qui suit. **Hors v1 (v2)** : import des programmes `scheduler-c
 | D6 | Action par défaut facultative par entité (« le reste du temps »), envoyée à la fin d'un horaire avec fin. |
 | D7 | Pas de chevauchement dans un programme ; entre programmes qui partagent un appareil, **rang de priorité** (1, 2, 3… ; 1 gagne ; l'ordre se règle par glisser-déposer, jamais saisi), l'autre reprend la main ; conflits signalés. Voir § 5.4 bis. |
 | D8 | 7 jours indépendants + copie (raccourcis Lun→Ven, Sam+Dim) ; toute minute ; plages passant minuit ; heures solaires (lever, coucher ± décalage ; aube et crépuscule acceptés par le serveur, non proposés) avec bornes « au plus tôt / au plus tard ». |
-| D9 | Conditions simples par programme **et par plage** ; interrupteur global « Vacances / Absence ». Condition devenue fausse = fin de plage. |
+| D9 | Conditions par programme **et par plage**, au format des conditions de Home Assistant, lues une fois au début de l'horaire (#62, § 5.6) ; interrupteur global « Vacances / Absence ». |
 | D10 | Réglage par programme « réappliquer en cours de plage » (oui par défaut) : redémarrage, activation, modification. |
 | D11 | Dépôt séparé ; dev et tests sur une instance HA locale (Docker) ; prod seulement pour des versions finies, copiées par script tant que le dépôt est privé. |
 | D12 | GitHub privé puis public ; licence MIT. Branche de travail `develop`, `main` propre ; PR après la v1. |
@@ -80,13 +80,13 @@ Inclus : tout ce qui suit. **Hors v1 (v2)** : import des programmes `scheduler-c
 ### 5.1 Principe : état voulu recalculé, actions sur transitions
 
 Le moteur ne « rejoue » pas des événements : à tout instant il calcule, pour chaque entité gérée, l'**action voulue**
-et le **segment** en cours. Il agit **seulement aux transitions** de segment (début ou fin d'horaire, condition qui
-bascule, programme activé/suspendu, Vacances, modification), puis laisse l'entité tranquille. **Il ne surveille pas
+et le **segment** en cours. Il agit **seulement aux transitions** de segment (début ou fin d'horaire, horaire sauté par
+condition, programme activé/suspendu, Vacances, modification), puis laisse l'entité tranquille. **Il ne surveille pas
 ce que l'entité devient** : aucun réglage fait à la main n'est détecté, compté ni corrigé.
 
 Résolution pour une entité *E* :
 1. Programmes **actifs** (switch `on`, Vacances off) qui contiennent *E*.
-2. Garder ceux dont les conditions de programme sont vraies et qui ont un horaire **avec fin** en cours dont les conditions sont vraies.
+2. Garder ceux qui ont un horaire **avec fin** en cours, parti (conditions du programme et de l'horaire vraies à son début, § 5.6) ; un horaire sauté ne compte pas.
 3. Gagnant = **priorité** la plus haute (plus petit numéro ; égalité → `created_at` le plus ancien).
 4. Action voulue = action de le réglage de l'horaire gagnant pour *E* (valeur propre à *E* sinon valeur de le réglage ; `resolve_action`) ; sinon **action par défaut** du programme actif de plus haute priorité qui contient *E* (peut être vide : rien à envoyer).
 5. Prochaine transition = plus proche début/fin d'horaire ; heures solaires recalculées à minuit local et à chaque modification.
@@ -94,7 +94,7 @@ Résolution pour une entité *E* :
 **Identité d'un segment** = (programme gagnant, horaire, date d'occurrence) — ou (« défaut », programme) hors horaire.
 Deux horaires contigus qui font la même action forment deux segments : la fin d'un horaire envoie toujours le défaut.
 
-**Réveils** : une file unique de réveils typés (transition d'horaire, fin d'anti-rebond, reprise après erreur, délai
+**Réveils** : une file unique de réveils typés (transition d'horaire, attente d'une condition au démarrage (§ 5.6), reprise après erreur, délai
 d'alerte, minuit solaire) ; un seul `async_track_point_in_time` armé sur le plus proche ; à chaque réveil, recalcul
 complet (idempotent, rattrape un réveil en retard). Toute action porte l'identité du segment qui l'a créée et **est
 abandonnée dès que ce segment est périmé** (une seule tâche en vol par entité).
@@ -140,7 +140,7 @@ Un changement extérieur (utilisateur, autre automatisation) reste donc en place
   à la fin de Vacances ou **après une modification du programme** : si `reapply = oui`, l'action du **segment en cours**
   (l'action de l'horaire, ou l'action par défaut hors horaire) est renvoyée ; sinon on attend la prochaine transition.
 - Les **actions ponctuelles ne sont jamais renvoyées**.
-- Au démarrage, la première valeur connue d'une condition (ou sa dernière valeur persistée) **ne passe pas** par l'anti-rebond.
+- Au démarrage, la décision du jour de chaque horaire à condition (parti ou sauté, § 5.6) est reprise ; les conditions ne sont pas relues pour un horaire déjà décidé.
 - Fin d'horaire manquée pendant l'arrêt : **toujours rattrapée** (l'action par défaut est envoyée).
 - Désactivation d'un programme pendant un horaire : l'action par défaut est envoyée (comme une fin d'horaire).
 - Activation / désactivation **pendant la stabilisation** : la configuration est enregistrée et publiée tout de suite
@@ -148,12 +148,92 @@ Un changement extérieur (utilisateur, autre automatisation) reste donc en place
 - `apply_now` (§ 9) renvoie l'action en cours aux entités dont le segment en cours appartient à ce programme et, par exception
   (resynchronisation, § 5.8), le dernier ponctuel de moins de 24 h.
 
-### 5.6 Conditions et Vacances (D9)
-- Condition = `entité` (+ attribut facultatif) `=`, `≠`, `<`, `>` `valeur` ; toutes vraies (ET) ; niveaux programme et horaire.
-- Évaluées à chaque transition et à chaque changement des entités citées.
-- Entité citée `unavailable`/`unknown` : la condition garde sa **dernière valeur connue** (inconnue au démarrage → on attend la stabilisation).
-- **Anti-rebond** : une condition doit rester dans son nouvel état pendant une durée minimale (réglable, 2 min par défaut) avant de faire commencer ou finir un horaire.
-- Condition devenue fausse pendant un horaire = fin d'horaire (défaut) ; redevenue vraie = début d'horaire (si `reapply`).
+### 5.6 Conditions et Vacances (D9, revu par #62)
+Spécification approuvée le 2026-12-01 (#62, entretien puis revue nemesis et essai de faisabilité), implémentée et
+déployée (liste d'avancement : § 41) ; elle remplace les règles précédentes (entité/opérateur/valeur, dernière valeur connue, anti-rebond global, condition qui
+termine un horaire en cours). Principe : **comme Home Assistant**.
+
+**Format, validation, stockage**
+- `conditions:` est une liste de conditions d'automatisation Home Assistant, même YAML (copier-coller possible avec une
+  automatisation). Tous les types sont acceptés (`state`, `numeric_state`, `template`, `time`, `sun`, `zone`, `device`,
+  `and`, `or`, `not`, conditions des domaines…) **sauf `trigger`**. Au plus 10 conditions par liste et 3 niveaux
+  d'imbrication `and`/`or`/`not`.
+- Le YAML **brut** est stocké ; une **copie** passe par `cv.CONDITIONS_SCHEMA` puis `async_validate_conditions_config`
+  (qui modifie sa configuration et rend des objets non JSON). Refus à l'enregistrement (websocket, import YAML) avec un
+  message simple.
+- Condition devenue invalide au chargement (entité, appareil ou intégration retirés) : jamais de refus du stockage ; la
+  liste est gardée, l'horaire est **sauté** avec la raison « condition invalide », un avis Réparations la signale.
+- **Droits** : écrire des conditions est réservé aux administrateurs (comme `test_condition` dans HA) ; un
+  non-administrateur les voit en lecture seule, grisées avec la raison (règle « ne jamais disparaître »).
+
+**Évaluation**
+- **Niveaux** : programme et horaire ; un horaire part si les conditions du programme **et** les siennes sont vraies (ET,
+  comme la liste `conditions:` d'une automatisation ; une autre logique s'écrit avec `or`).
+- Vérificateur de HA (`async_conditions_from_config`), un par liste, créé au chargement ou à l'enregistrement, fermé
+  (`async_unload`) à la modification, la suppression ou le déchargement. Chaque condition est évaluée une par une pour
+  donner la **raison** (trace de HA, première condition fausse).
+- **Entité supprimée** : une entité (ou un appareil, une intégration) qui n'existe plus rend la liste **invalide** à la
+  compilation (HA refuse la liste, Q5) : la liste est gardée, l'horaire est sauté avec la raison « condition invalide »,
+  feu ✗ et avis Réparations. **Indisponible / inconnu** à l'exécution : règles de HA (faux ; `not` + `state` est vrai).
+  Un avertissement au journal au plus une fois par condition et par jour.
+- **Durée** : seulement `for:` sur la condition, comme HA (accepté par `state` sans attribut ; `numeric_state` et les
+  attributs n'ont pas de `for:`, comme dans HA). Pas d'anti-rebond propre, aucune valeur de condition conservée.
+- **Démarrage** : HA ne relit pas l'historique pour `state` (`last_changed` repart au démarrage). La première lecture d'un
+  horaire **sans décision** après le démarrage attend que les entités citées ne soient plus `unavailable`/`unknown` et que
+  leur plus long `for:` soit écoulé depuis le démarrage, au plus 10 min ; elle s'applique ensuite.
+- Entités suivies : `async_extract_entities` (sans les entités citées dans un modèle ni les cibles par zone, étiquette ou
+  appareil, limite connue) ; modèles, `time`, `sun` et échéances de `for:` réévalués chaque minute pour le feu.
+
+**Décision du jour**
+- La condition est lue **une fois**, au moment où le début est réellement appliqué (après la stabilisation, l'attente de
+  minuit du jour férié ; au **départ anticipé** quand l'anticipation du chauffage s'applique, le plus tôt des débuts
+  effectifs des appareils de l'horaire). Vraie : l'horaire part et va jusqu'au bout. Fausse : l'horaire est **sauté pour
+  cette occurrence** (jusqu'à sa fin, même s'il passe minuit), même si elle devient vraie ensuite.
+- Un horaire sauté n'envoie **ni son début ni sa fin** (y compris la fin promise d'un horaire début/fin, #93) ; son
+  anticipation, ses estimations et ses appels à IHP sont annulés.
+- Clé de la décision : (programme, id de l'horaire, date locale du début de l'occurrence), **une seule pour tous les
+  appareils**. Un morceau créé en coupant ou découpant un horaire hérite de la décision de l'horaire d'origine ; déplacer
+  un horaire ne change pas sa décision du jour. Les décisions sont conservées dans le runtime et purgées après 2 jours
+  (un arrêt brutal avant l'écriture fait relire la condition, limite connue).
+- Redémarrage, réactivation, modification, fin de Vacances, changement de mode, `apply_now` et resynchronisation
+  (§ 5.8) gardent la décision : `reapply` renvoie un horaire parti, jamais un horaire sauté ; sans décision (programme
+  activé ou horaire créé en cours de plage), la condition est lue à cet instant et la décision enregistrée. Un horaire
+  sauté ne peut pas repartir le jour même, même après correction de sa condition.
+- Pendant une pause, des Vacances ou un programme coupé, aucune décision n'est prise.
+- **Priorités** : la décision est prise au début de l'occurrence, que le programme gagne ou perde (s'il reprend la main,
+  § 5.4, c'est avec cette décision). Un programme dont la condition est fausse reste celui qui donne « le reste du temps ».
+- « Sauté par condition » se distingue du saut manuel (`skip_next`) : raison, feu et lecture vocale différents.
+
+**Carte**
+- Formulaire du programme (onglet Général) et formulaire d'un horaire : un résumé, une phrase par condition (les phrases
+  de l'éditeur de HA (`describeCondition`) ne sont pas accessibles à une carte : phrases propres pour `state`,
+  `numeric_state`, `time`, `sun`, `zone`, `and` / `or` / `not`, « Condition d'appareil » pour `device`, « Condition
+  personnalisée » sinon), et un bouton « Modifier les conditions » qui ouvre l'éditeur de conditions de HA (`ha-selector` `condition`, traductions
+  chargées par `hass.loadFragmentTranslation('config')`) dans notre fenêtre `wp-dialog` (Appliquer / Annuler dans la
+  fenêtre). Non-administrateur ou éditeur de HA absent : le bouton reste, grisé, avec sa raison.
+- Un horaire sauté reste sur la barre, grisé, avec sa raison dans la bulle et la lecture vocale.
+- Tout horaire à condition porte un **feu** : ✓ dans un rond (vrai : « démarrera » ou « parti ») ou ✗ dans un rond
+  (faux : « condition fausse maintenant », « sauté aujourd'hui » ou « condition invalide ») ; la forme porte
+  l'information, couleurs `--success-color` / `--error-color`. Pour un horaire à venir, la bulle dit « selon l'état
+  actuel ; les conditions d'heure et de soleil sont lues au début ». Le feu est rafraîchi par un canal qui ne relance pas
+  la publication (#95).
+
+**Planning publié (#95)**
+- Un horaire à venir est publié comme s'il devait partir, quel que soit l'état actuel de sa condition ; parti : publié ;
+  sauté : retiré au moment de la décision. Limite : IHP en « Drive Native Schedules » peut préchauffer un horaire ensuite
+  sauté.
+
+**Migration**
+- Conversion automatique, avec sauvegarde de l'ancien fichier et nouvelle version mineure du stockage ; l'import du
+  miroir YAML convertit l'ancien format par la même règle :
+  - `eq` sans attribut → `state` (valeur en texte) avec `for:` = l'ancien anti-rebond ;
+  - `ne` → `not` + `state`, sans `for:` ;
+  - `lt` / `gt` → `numeric_state` `below` / `above`, sans `for:` ;
+  - attribut : `state` / `numeric_state` avec `attribute`, sans `for:` ; un attribut non texte comparé en `eq`/`ne`
+    devient un `template` qui compare des textes (comme l'ancien code) ;
+  - une condition non convertible est gardée, marquée invalide (horaire sauté) et listée.
+- Un avis unique dans Réparations liste les programmes concernés, ce qui a changé (lecture au début, indisponible =
+  faux, anti-rebond perdu sauf `eq`) et renvoie au wiki. L'option `debounce_min` disparaît.
 - Interrupteur global (`switch.weekly_planner_vacation`, nom affiché « Suspension de tous les programmes » / « All
   programs paused ») : suspend tous les programmes et envoie le défaut (§ 5.4) ; à la désactivation, horaires en cours appliqués si `reapply`.
 
@@ -330,18 +410,19 @@ racine
 ├─ vacation        : bool
 ├─ mode_selector?, default_mode? : sélecteur de mode global et mode par défaut (§ 37.2)
 ├─ holiday_entity? : entité jour férié (§ 5.11) ; holiday_invert : bool
+├─ published_schedules : {entity_id: {include_rest: bool = false}} ; vide par défaut, 200 appareils maximum (#95)
 ├─ labels[]        : id, name (1–30 car.), color, action
 └─ programs[]      : id, revision, created_at, name (1–60 car.), icon?, area?, priority (rang ≥ 1, sans plafond ; défaut 10 pour un programme seul ; § 5.4 bis), enabled, reapply,
                      entities[] (1–100) : entity_id, default_label? (id de réglage), label_overrides{ label_id: action },
                                           allowed_services[], restrict_services
-                     conditions[] : entity_id, attribute?, op (eq|ne|lt|gt), value
+                     conditions[] : conditions d'automatisation Home Assistant (YAML brut, § 5.6)
                      mode_source? : entity_id, mappings{ état_brut: id_du_mode }
                      active_profile, profiles[] (1–20) : id, name (1–40 car., unique),
                        days[0..6] : slots[] (≤ 50 par jour) : id, start, end?, conditions[] (≤ 10), color?, label (id de réglage),
                                          entities? (appareils visés, § 8.2), seed? (graine du délai, § 8.2)
                        follows? (§ 37.2, ADR 0002), holiday? : {copy: 0..6, day?: slots[], off?: true} | {day: slots[], off?: true} (§ 5.11)
 runtime (`weekly_planner.runtime`) : par entité → segment courant, action en attente, reprises ; par programme → profil actif,
-                     skip_at ; `conditions` → dernières valeurs connues des conditions (persistées pour le démarrage, § 5.5) ;
+                     skip_at ; `condition_decisions` → décision du jour de chaque horaire à condition (parti ou sauté, purgée après 2 jours, § 5.6) ; `published` → révision et empreinte de chaque planning natif publié (#95) ;
                      `holiday` → {date, on, previous?: {date, on}} : drapeau férié du jour et de la veille (§ 5.11)
 journal (`weekly_planner.journal`) : 14 jours glissants, deux sortes d'entrées : segment décidé
                      (`at, entity_id, segment, program_id, slot_id, action`) et action réellement envoyée (`at, entity_id, sent: true, action, reason`)
@@ -449,7 +530,14 @@ Planner » (`integration_type: service`) ; un `select` par programme nommé « M
   entities{entité: segment, target, suppressed, pending}, read_only, can_edit, card_version, defaults{reapply, priority}}`
   (`defaults` : champ additif, valeurs par défaut du serveur — option `reapply_default`, `DEFAULT_PRIORITY` = 10 — dont la carte
   initialise les nouveaux programmes, avec repli vrai / 10) ; `get` ajoute `is_admin` ;
-  `subscribe` renvoie l'instantané à chaque changement ; `can_edit` est calculé par connexion.
+  `subscribe` renvoie l'instantané à chaque changement ; `can_edit` est calculé par connexion, comme
+  `can_edit_conditions` (champ additif, vrai pour un administrateur : écrire des conditions leur est réservé, § 5.6).
+- `conditions/subscribe` (#62, lecture seule, ouvert à tous) : abonnement au **feu** des horaires à condition ; pousse
+  `{date, programs: {programme: {slots: {horaire: {state, reason?, at}}}}}` quand il change, `state` ∈ `will_start |
+  started | false_now | skipped | invalid`, `reason` = `{kind: "false" | "invalid", index, type, entity_id?, detail?}`.
+  Au plus une poussée par seconde ; ne relance ni le calcul du plan ni la publication des plannings natifs. Rafraîchi
+  quand une entité citée change, à chaque nouvelle décision et chaque minute seulement tant qu'une liste en a besoin
+  (modèles, `time`, `sun`, échéances de `for:`).
   Champs additifs (#54) : `holiday_entity` (null = fonction masquée), `holiday_invert`, `holiday_today` (aujourd'hui est
   férié, après anti-rebond ou attente de minuit) ; `status{programme}.holiday` présent seulement quand le férié change la
   journée du programme : `{copy: 0..6}` ou `{own: true}`.
@@ -489,7 +577,7 @@ actif sur la même entité), `automation` (automatisation active qui la vise), `
 `incompatible_label` (réglages ignorées pour cette entité), `missing` (entité absente).
 
 **Options** : `admin_only` ; délai d'alerte `notify_delay_min` (1–1440 min, 30 par défaut) ; `reapply_default` (valeur
-proposée aux nouveaux programmes) ; anti-rebond `debounce_min` (0–60 min, 2 par défaut) ; sélecteur de mode et entité
+proposée aux nouveaux programmes) ; sélecteur de mode et entité
 jour férié (`holiday_entity`, `holiday_invert`, § 5.11), regroupés avec lui dans une sous-section « Mode et jour férié » du formulaire (`section` de Home Assistant, dépliée ; sa description dit que le mode est prioritaire sur le jour férié, qui ne s'applique qu'au mode actuel), rangés dans `store.config` et non dans les options de l'entrée. Une modification des options recharge
 l'entrée. Instance unique.
 **Désinstallation** (`async_remove_entry`) : retrait de la ressource Lovelace, des entités et du stockage.
@@ -959,3 +1047,237 @@ Objectif du propriétaire : suivre l’échelle de qualité des intégrations de
 - [x] Test automatique de cohérence de `quality_scale.yaml` ; `hassfest` et HACS restent verts en CI.
 - [x] Noter le niveau visé et les exemptions dans `docs/DECISIONS.md` et une ligne dans le README.
 - Silver et Gold : étudiés seulement, non planifiés.
+
+## 39. Publication de plannings natifs (#95)
+
+- [x] T2.1 : schéma générique des appareils publiés, validation stricte et stockage minor 4. La présence de la clé active la publication ; `include_rest` vaut `false` par défaut. Les fichiers antérieurs reçoivent `{}` ; un minor futur est refusé sans écriture. Aucun appareil ne doit exister pour conserver son choix.
+- [x] T3.0 : contrat interne immuable `PublishedInterval` / `DevicePlan` : dates avec fuseau, ordre chronologique, fin strictement après le début ; `end=None` représente un ponctuel.
+- Publication effective (T5–T6) et contrat IHP (T8) : sections ci-dessous. Interface de la carte (T7) : section ci-dessous.
+
+### API de publication par appareil (#95 T2.2)
+
+- [x] Lecture, enregistrement et droits WebSocket, tests de persistance et abonnements.
+
+`weekly_planner/get` et `weekly_planner/subscribe` exposent `published_schedules`.
+`weekly_planner/published_schedules/save` reçoit `{entity_id, settings: {include_rest?: bool} | null}` :
+`null` retire uniquement cet appareil ; sinon la valeur est validée puis fusionnée dans la configuration fraîche.
+Réponse : `{published_schedules}`. Limite globale : 200 appareils, aucun enregistrement partiel en cas de refus.
+Les restrictions d'édition existantes (lecture seule, `admin_only`) et le droit HA de contrôler l'appareil s'appliquent.
+L'ajout ou la modification exige un appareil d'un programme ; le retrait reste possible pour un appareil orphelin.
+L'enregistrement est publié aux abonnés sans réappliquer les actions.
+
+### Interface de la carte : publier un planning (#95 T7)
+
+- [x] Composant `wp-publish` (`components/publish-section.ts`, logique pure dans `publish.ts`), affiché sous chaque appareil de l'onglet **Appareils** de la fiche du programme. Deux interrupteurs à étiquette visible : **Partager les horaires de cet appareil** ; **Partager aussi le reste du temps**, présent seulement si le premier est activé (désactivé = `settings: null`, le choix du reste du temps est alors oublié).
+- [x] Chaque changement est enregistré tout de suite par `weekly_planner/published_schedules/save` (réglage global de l'appareil, hors brouillon du programme) ; la réponse du serveur fait foi, puis l'abonnement `weekly_planner/subscribe` prend le relais.
+- [x] « Ne jamais disparaître » : les interrupteurs restent affichés, grisés (`disabled` + `aria-disabled`), avec une raison visible : **Lecture seule** (`can_edit` faux ou `read_only`), **réservé aux administrateurs** (`is_admin` faux ; la carte est plus stricte que le serveur, qui accepte aussi qui contrôle l'appareil), **Enregistrez d'abord le programme** (appareil pas encore enregistré).
+- [x] État affiché : identifiant `schedule.weekly_<slug>` (même calcul que le serveur) ; **Publié** quand l'entité existe, avec la révision lue dans l'attribut `actions` (`rev-<n>`) du bloc actif quand il y en a un ; **pas encore visible** (réglage enregistré, entité absente : renvoi vers Réparations) ; **en cours de retrait**. L'avis Repairs « packages non activés » n'est pas dans les données envoyées à la carte : elle déduit seulement l'absence de l'entité.
+- [x] Textes `pub_*` fr/en (mêmes clés et mêmes variables, test dédié) : « un planning que d'autres intégrations, comme Intelligent Heating Pilot, peuvent lire ; Weekly Planner reste celui qui commande » ; limite : Home Assistant le montre en lecture seule, et si le planificateur extérieur s'arrête, Weekly Planner continue d'appliquer le planning.
+- [x] Tests : `publish.test.ts` (logique, états grisés, enregistrement, refus, parité fr/en).
+
+### Miroir YAML des options de publication (#95 T2.3)
+
+- [x] Import/export, absence et suppression explicite, refus atomique vérifiés.
+
+La clé racine `published_schedules` exporte la table `{entity_id: {include_rest: bool}}`.
+À l'import, son absence conserve les valeurs courantes ; `{}` efface tous les choix.
+Une clé présente est validée par le même schéma que l'API (200 entrées maximum,
+`include_rest` à `false` par défaut). `null`, identifiant invalide ou option inconnue
+refuse l'import entier par le mécanisme `yaml_invalid`, sans changement partiel.
+
+### Planning daté effectif (#95 T3.1)
+
+- [x] `build_device_plan` réutilise le résolveur et son cache sur sept jours locaux, de minuit aujourd'hui à minuit J+7.
+Les modes, sources de valeurs et jours fériés sont une projection des entrées courantes, sans prédiction ;
+un horaire conditionnel est publié sauf s'il est sauté par condition (§ 5.6).
+Les pauses datées reprennent à leur échéance ; les sauts en attente et segments déjà supprimés
+sont injectés depuis le runtime, sans mutation. Les réglages du reste du temps sont marqués,
+les absences d'action restent des trous, les ponctuels passés ne sont pas rejoués.
+Les données de service scalaires sont copiées sans catalogue de domaines ou de champs ;
+les sources dynamiques exigent un résolveur de données injecté. La matrice dédiée suit en T3.2.
+- [x] Horaire « Avec un réglage de fin » (#93) : publié comme un bloc avec le réglage de début, de son début
+à sa fin ou jusqu'à un changement plus tôt du plan de l'appareil (le moteur envoie alors ce changement),
+puis le réglage de fin comme un ponctuel à l'heure de fin. Le début suit les règles des ponctuels
+(vacances, programme coupé, priorité strictement supérieure), sauf s'il est sauté par condition (§ 5.6) ; une fois le début parti,
+la fin est engagée comme dans le moteur. Sans début, la fin part quand même, sauf vacances, programme coupé
+sans pause, horaire plus prioritaire en cours ou horaire sauté par condition (§ 5.6). Les sauts et suppressions manuelles ne s'appliquent pas
+à ces deux ordres dans le planning publié. Le planning publié garde le début prévu, jamais le début anticipé
+(§ 40) : IHP calcule sa propre avance à partir de ce bloc.
+
+### Encodage temporel natif (#95 T4.1)
+
+- [x] Sept listes de jours natifs `from`/`to`, chaque jour de semaine représentant sa prochaine date.
+Les durées sont coupées à minuit, bornées à la fenêtre ; le reste du temps est omis sauf option.
+Un ponctuel occupe au plus une minute, bornée par minuit et la prochaine entrée : il découpe
+un défaut mais ne remplace jamais une durée explicitement demandée.
+Les heures inexistantes sont avancées par un aller-retour UTC ; les intervalles inversés
+ou chevauchants en heure locale au retour d'heure sont refusés explicitement.
+HA n'accepte pas les fractions de seconde : elles sont refusées. Métadonnées : T4.2 ; matrice HA : T4.3.
+
+### Données des blocs natifs (#95 T4.2)
+
+- [x] Chaque fragment conserve les valeurs scalaires génériques de son intervalle et ajoute
+`weekly_planner_program`, `weekly_planner_setting`, `actions: "rev-<n>"` ; les métadonnées
+réservées ont priorité. `revision` est un entier positif ou nul, jamais un booléen.
+Les clés sont triées et les valeurs non scalaires ou flottantes non finies refusées.
+Deux ponctuels de même instant et mêmes données sont dédoublonnés ; si les données diffèrent,
+l'encodage est refusé car un bloc HA ne peut représenter les deux actions simultanées.
+
+### Matrice du planning daté (#95 T3.2)
+
+- [x] 52 cas publics : heures fixes/solaires/aléatoires, passage de minuit, ponctuels,
+jours fériés, modes dont « suit », conditions, pauses datées, priorités et égalités,
+appareils distincts, trous sans réglage, sauts et suppressions, sources dynamiques, DST
+et stabilité sans mutation des entrées. Module `publish_plan.py` : 100 % lignes/branches.
+
+### Matrice du codec natif (#95 T4.3)
+
+- [x] 47 cas permanents valident le vrai schéma `schedule.CONFIG_SCHEMA` de HA,
+les dates de semaine, minuit, les défauts/ponctuels, les données et révisions,
+les deux changements d'heure et leurs limites, le déterminisme et les entrées intactes.
+Codec : 100 % lignes, 98,33 % branches ; planning : 100 % lignes/branches.
+Suite intégrée : 1 126 tests, couverture globale 95,70 % ; seuil global relevé à 95 %.
+
+### Publication du paquet (#95 T5.1)
+
+- [x] Module `publisher.py`. Fichier `<config>/packages/weekly_planner_schedules.yaml`, une entrée
+`schedule` par appareil publié et géré (`schedule.weekly_<slug de l'entity_id>`, ex. `schedule.weekly_climate_office` ;
+deux identifiants de même slug reçoivent un suffixe stable), nom « Weekly Planner : <nom de l'appareil> »
+dans la langue de HA, icône `mdi:calendar-clock`.
+- Le fichier commence par un en-tête propriétaire ; un fichier sans cet en-tête ou un lien symbolique à ce chemin
+n'est jamais écrit ni supprimé (avis Repairs `schedule_package_foreign`).
+- Contenu JSON indenté (JSON est du YAML valide), clés triées : un même plan donne les mêmes octets.
+Écriture atomique (fichier temporaire du même dossier, `fsync`, renommage), seulement si le contenu change.
+- Empreinte SHA-256 sémantique par appareil (nom + jours encodés avec la révision 0) ; la révision `rev-<n>`
+augmente de 1 quand l'empreinte change. Révisions et empreintes sont réservées dans le runtime
+(`published`, écrit immédiatement) après l'écriture du fichier et avant le rechargement : un rechargement raté
+ne réutilise jamais une révision pour un autre contenu, un nouvel essai identique reste possible.
+- `schedule.reload` est appelé en contexte système (sans utilisateur), une fois par écriture, et une fois au premier
+passage de chaque instance même si le fichier restauré est identique (sans le réécrire). L'intégration `schedule`
+est chargée si elle ne l'est pas.
+- Un appareil dont le plan ne peut pas être encodé (limite DST, ponctuels contradictoires) garde son entrée précédente,
+avec un avertissement dans le journal.
+
+### Déclencheurs de régénération (#95 T5.2)
+
+- [x] Le moteur appelle `on_plan_change` après chaque publication de son état (`_notify_listeners`) : démarrage,
+minuit local (réveil existant), éditions, modes, conditions, pause, vacances, jour férié, saut. Un changement d'état
+d'une entité lue par `data_sources` déclenche seulement la publication, jamais une réapplication d'action.
+- Rien n'est publié avant que le moteur soit prêt (fin de la stabilisation) : le plan est toujours régénéré avant
+la première écriture. Rien n'est fait tant qu'aucun appareil n'est publié et qu'aucun paquet n'existe.
+- Coalescence : la première demande arme un délai de 2 s (`COALESCE_S`), les suivantes s'y regroupent.
+L'instantané (programmes copiés, réglages, conditions, modes, jour férié, sauts et suppressions du runtime,
+états des sources, heures solaires précalculées sur la boucle de J-2 à J+9) est pris sur la boucle avec des rendus
+de main ; le résolveur, le codec, les empreintes et le rendu tournent dans l'exécuteur par lots de 25 appareils,
+avec un cache d'occurrences propre à la génération.
+- Une génération est abandonnée si une demande plus récente arrive pendant son calcul, ou si le publieur s'arrête :
+une génération périmée n'écrase jamais une plus récente. Une génération et une écriture à la fois (verrou).
+
+### Avis Repairs du paquet (#95 T5.3)
+
+- [x] Après chaque rechargement, la configuration HA est relue par le chargeur de HA (paquets fusionnés) :
+si le paquet `weekly_planner_schedules` n'y figure pas, l'avis `schedule_packages_missing` donne le chemin du fichier
+et la ligne à ajouter sous `homeassistant:` (`packages: !include_dir_named packages`). `configuration.yaml` n'est
+jamais modifié. Configuration illisible : avis inchangé. Avis retiré quand le paquet est chargé ou que plus rien
+n'est publié. Module `package_notice.py` (pas `repairs.py` : HA chargerait ce nom comme plateforme de réparation
+et exigerait un flux de correction). Textes EN/FR dans `translations/*.json` (`issues`).
+
+### Performance de la publication (#95 T5.4)
+
+- [x] `tests/test_performance.py` (h), charge 50 × 4 × 3 × 7 × 6 avec les 200 appareils publiés : plus long
+écart de boucle sous 50 ms (meilleur de 3, asyncio en mode normal comme dans HA ; en mode debug de pytest chaque
+callback extrait sa pile avec un `os.stat` par cadre, chacun attendant le GIL tenu par l'exécuteur) ;
+une écriture et un rechargement, puis aucun pour une génération identique ; une rafale de 200 demandes donne une
+génération, une écriture, un rechargement ; publication complète mesurée ≈ 0,3 s (plafond 2 s).
+
+### Cycle de vie (#95 T6.1, T6.2)
+
+- [x] Option retirée ou appareil retiré de tous les programmes : entrée supprimée, écriture, rechargement.
+- Déchargement de l'entrée : chaque planning publié reste avec des jours vides (état `off`, IHP restaure sa consigne),
+puis plus aucune génération n'est acceptée. Arrêt de Home Assistant : rien n'est vidé (la semaine reste publiée).
+- Suppression de l'intégration : le paquet (s'il porte l'en-tête) est supprimé, `schedule.reload` appelé, avis retirés.
+- Redémarrage : le fichier identique est rechargé une fois sans réécriture ; révisions reprises du runtime.
+- Limite : après un plantage, la dernière semaine publiée reste, sans fin appliquée par Weekly.
+
+### Contrat IHP (#95 T8)
+
+- [x] `tests/test_ihp_contract.py` simule IHP v0.8.0 sans l'installer : filtre de rafraîchissement (état,
+`next_event` ou attribut `actions`) et lecteur natif (`schedule.get_schedule`, aujourd'hui + 7 jours, premier bloc
+futur ; cible = `temperature` du bloc avec « Drive Native Schedules », sinon préréglage confort). Revendication de
+compatibilité : IHP v0.8.0 seulement ; une autre version est déclarée compatible après relecture de sa source
+et passage de ces tests. Weekly n'appelle jamais IHP et applique toujours ses transitions normales.
+
+
+## 40. Anticipation du chauffage (#95)
+
+Contrat approuvé et liste d’avancement : `docs/PLAN_HEATING_ANTICIPATION.md` tant que le travail est en cours ; décisions durables dans DECISIONS (2026-11-25).
+
+- [x] Calcul IHP facultatif et correspondance thermostat → appareil ; aucune dépendance obligatoire, aucune écriture extérieure.
+- [x] Activation globale (automatique), anticipation maximale, choix par programme et par horaire (automatique, fixe, désactivée) avec héritage.
+- [x] Prévisions par appareil, rafraîchissement toutes les 15 minutes, repli si la réponse est nulle ou en erreur, anticipation nulle valable, état actif conservé au redémarrage.
+- [x] Annulation et restauration au recalcul, intervention manuelle respectée jusqu’au début normal, débuts qui se chevauchent dans l’ordre chronologique, priorités et conditions existantes.
+- [x] Préréglages à température connue, anticipation fixe sans comparaison de températures, horaires ponctuels et de nuit.
+- [x] Zones de points accessibles, début prévu et réel en direct, contrôles global, programme et horaire, traductions (carte testée ; essai réel en production sur le thermostat du bureau).
+- [x] Contrôles de non-régression et Bronze ; vérification dans un vrai navigateur (thème sombre, 360 px et 1440 px).
+
+Estimations (projections) : hors de la fenêtre ferme (début plus éloigné que l’horizon : l’anticipation maximale en Automatique, la durée fixe en Fixe) et dans les 24 heures suivantes, le planificateur garde une estimation par début et par thermostat, marquée `projected: true`, dans `anticipation.predictions` de l’instantané. Automatique : un appel `calculate_anticipated_start_time` (même service, délai de 3 s, cible demandée, plafonné par l’anticipation maximale), au plus un par début et par thermostat toutes les 15 minutes (même cadence que le sondage) ; les appels d’un cycle partent ensemble. Rien n’est demandé quand l’anticipation globale est désactivée, que la cible est inconnue, que l’appareil est désactivé ou qu’IHP se tait ou répond null : pas d’estimation alors. Fixe : la durée connue, sans appel, valeur ferme. Une estimation n’existe qu’en mémoire, n’est jamais enregistrée et ne commande jamais le thermostat : la superposition, le réveil de la prochaine transition, la détection d’un changement manuel et l’état « actif » l’ignorent. À l’ouverture de la fenêtre, l’enregistrement ferme la remplace. Carte : les estimations sont dessinées en dégradé pâle avec un contour en pointillés sur les barres (comparateur, barres du jour, semaine et horaires en barres, demain compris), en bande pointillée sur le graphique du jour (l’anticipation ferme est une bande pleine ; la ligne « Prévu » ne change pas), avec le nom accessible « Anticipation estimée de … à … », et en « Estimation : le chauffage démarrerait vers … pour être prêt à … » dans le dialogue de l’horaire. La légende sous les barres a une entrée pour le dégradé plein, plus « Dégradé pâle en pointillés : estimation » seulement quand une estimation est dessinée.
+
+Marque « pas d’avance nécessaire » : quand IHP répond « démarrer à l’heure du créneau » (pièce déjà assez chaude), l’enregistrement serveur a `start == at` (avance 0, source `ihp`). La carte dessine alors une **marque** : sur les barres (comparer, jour, semaine, demain), un repère arrondi (petite pastille de 6 px) au début normal de l’horaire, contour dans la couleur du réglage (forme distincte du dégradé, des hachures de pause, du trait de fin #93 et du trait « maintenant ») ; plein pour une réponse ferme, creux à contour en pointillés pour une estimation (`projected`). Sur le graphique du jour, un trait fin à la même heure avec une info-bulle `<title>`, sans toucher à la ligne « Prévu ». Nom accessible : « Pas d’avance nécessaire à {heure} (la pièce est déjà assez chaude) », suivi de « , estimé » pour une estimation. Les légendes (sous les barres et du graphique) gagnent l’entrée « Petit repère arrondi : pas d’avance nécessaire (la pièce est déjà assez chaude) » seulement quand une telle marque existe. Dans le formulaire de l’horaire, « Anticipation aujourd’hui » dit « Aucune avance nécessaire : la pièce est déjà assez chaude pour {heure}. » (« Estimation : aucune avance nécessaire… » pour une estimation), sans heure réelle de démarrage. Rien n’est dessiné pour une anticipation fixe à 0 min, ni sans enregistrement.
+
+Un seul acteur par thermostat : si un appareil IHP commande lui-même le thermostat (planificateur autre qu’un planning natif `schedule.*`, source de réveil, ou « Drive Native Schedules » activé), Weekly Planner n’anticipe pas ce thermostat, ni en Automatique ni en Fixe. Un planning natif seul, sans pilotage direct, laisse IHP calculer sans rien commander : Weekly Planner garde la main. La commande d’enregistrement de l’anticipation est refusée en lecture seule.
+
+L’anticipation est une exception explicite au §5.3 : un changement extérieur pendant l’intervalle d’anticipation supprime les écritures anticipées suivantes jusqu’au début normal de l’horaire. Elle n’ajoute pas de dérogation générale aux horaires ordinaires. Dans un même programme, une anticipation active survit aux frontières normales intermédiaires ; les autres programmes suivent toujours le §5.4 bis.
+
+## 41. Conditions au format Home Assistant (#62)
+
+Contrat : § 5.6. Plan de travail : `docs/PLAN_HA_CONDITIONS.md` tant que le travail est en cours ; décisions durables dans DECISIONS (2026-12-01 et suite).
+
+- [x] Convertisseur de l'ancien format, sauvegarde, version mineure 5 du stockage, import du miroir YAML, avis Réparations unique, option `debounce_min` retirée.
+- [x] Livre des décisions du jour (clé programme, horaire, date locale), purge après 2 jours, héritage des morceaux d'un horaire coupé ou découpé.
+- [x] Adaptateur des conditions de Home Assistant (une liste = un vérificateur, première condition fausse comme raison) et validation (10 conditions, 3 niveaux, pas de `trigger`).
+- [x] Lecture une seule fois au début réel de l'horaire (stabilisation, férié, départ anticipé), horaire sauté sans début ni fin, attente au démarrage (10 min au plus).
+- [x] Reprise, resynchronisation et `apply_now` gardent la décision ; planning natif publié comme si l'horaire allait partir, retiré s'il est sauté.
+- [x] Listes devenues invalides gardées, horaire sauté, avis Réparations ; droits : conditions réservées aux administrateurs (`can_edit_conditions`).
+- [x] Canal du feu `conditions/subscribe` (lecture seule, sans recalcul ni publication).
+- [x] Carte : phrases par condition, champ de conditions avec l'éditeur de HA dans une fenêtre, feu ✓ / ✗ et horaire sauté grisé sur les barres, traductions.
+- [x] Documentation : SPEC, DECISIONS, CHANGELOG, README EN et FR, wiki, guide pour agents, exemple YAML.
+- [ ] Revues (parker, mamy, ally, c3po, nemesis), corrections, déploiement et resynchronisation du wiki GitHub.
+
+## 42. Modifier en YAML (#132)
+
+Plan et décisions : `docs/PLAN_YAML_EDIT.md`, `docs/DECISIONS.md` (2026-12-03).
+
+- **Où** : un menu ⋮ sur la fiche d'un réglage, sur le titre d'un horaire (et d'un horaire du jour férié), à côté de
+  « Horaires » (mode) et du nom d'un jour (jour), et en haut de la fiche d'un programme. L'entrée reprend les mots de
+  Home Assistant (« Modifier en YAML » / « Modifier dans l'éditeur visuel ») ; une seconde ligne nomme ce dont il
+  s'agit. L'éditeur est `ha-yaml-editor`, dans un groupe nommé (« YAML : … ») ; l'aide « Échap puis Tab » est au-dessus,
+  liée au groupe. Ouvrir le texte d'un jour ou d'un mode met le focus sur son titre ; Enregistrer et Annuler restent
+  visibles (barre collante).
+- **Contenu** : objets de `yaml-forms` (réglage, horaire, jour, mode, programme) ; identifiants cachés et conservés ;
+  les listes d'horaires montrent `id:`. Texte inchangé : aucun appel.
+- **Contrôles** : ceux des formulaires, plus les pièges YAML 1.1 ; message traduit avec l'emplacement (« Emplacement :
+  Lundi, horaire de 8 h, label » ; le nom d'un mode n'est jamais traduit). Pendant la frappe : message poli, après une
+  pause ; refus d'enregistrement (serveur, conflit) : alerte.
+- **Vue d'un appareil** : un nouvel horaire sans `entities` est pour l'appareil affiché (jour, mode, jour férié propre),
+  comme au niveau horaire ; un horaire existant montré sans `entities` reste « tous les appareils ». Retirer `holiday:`
+  ou écrire `follows:` est refusé si d'autres appareils perdraient des horaires ; le message renvoie au texte du
+  programme (panneau Programmes, ⋮, « Modifier en YAML »). `copy:` / `off:` gardent leurs horaires en mémoire.
+- **Suppressions** : confirmation avec les nombres (horaires, appareil et ses horaires propres, jour férié).
+- **Droits** : sans droit de gérer, tout texte se lit et se copie (lecture seule, Enregistrer grisé « Réservé aux
+  gestionnaires », « Fermer » au lieu d'« Annuler ») ; le panneau Programmes s'ouvre en lecture, ses actions qui
+  écrivent restent grisées avec la raison ; les horaires du jour férié s'ouvrent pour être lus. Conditions : réservées
+  aux administrateurs, comme sur le serveur.
+- **Ne rien perdre** : un texte modifié n'est jamais abandonné sans la question « Abandonner les changements… » (autre
+  horaire, le reste du temps, ajout, crayon d'un réglage, Annuler, fermeture, changement de mode, Retour du panneau) ;
+  le panneau pose la même question pour un programme modifié dans son formulaire. Changement fait ailleurs : refus,
+  texte gardé ; au formulaire du jour férié, Enregistrer grisé avec la raison, saisie gardée.
+- **Jour férié propre** (`holiday.day`) : traité comme les jours de la semaine pour retirer un appareil, compter ses
+  horaires propres, retirer les commandes devenues impossibles et copier un programme.
+- **Jour férié, vue d'un appareil** (décision 8) : la section ne montre que les horaires de jour férié de l'appareil
+  affiché (partagés compris) ; un nouvel horaire va à cet appareil ; changer ou supprimer un horaire partagé demande
+  « Seulement … » / « Tous les appareils » (D1). L'interrupteur et les choix restent communs au mode et ne suppriment
+  rien. La vue de tous les appareils ne change pas.
+- **Conflit dans un formulaire** (décision 9) : un horaire changé ou supprimé ailleurs ne remplace ni ne ferme le
+  formulaire ; la saisie reste, Enregistrer est grisé avec « Rien n'a été enregistré… » au-dessus des boutons.
+- **Texte long refusé** : la raison exacte est aussi écrite dans la barre collante (bornée, défilante), sans seconde
+  annonce pour un lecteur d'écran.

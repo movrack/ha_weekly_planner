@@ -16,6 +16,8 @@
 - [Suivre le soleil](GUIDE_SOLEIL.fr.md)
 - [Des horaires selon le mode](GUIDE_MODES.fr.md)
 - [Les jours fériés](GUIDE_JOUR_FERIE.fr.md)
+- [Les conditions](GUIDE_CONDITIONS.fr.md)
+- [Modifier en YAML](GUIDE_MODIFIER_YAML.fr.md)
 - [Pause, saut et suspension](GUIDE_PAUSE_SAUT.fr.md)
 - [Changer la présentation](GUIDE_PRESENTATION.fr.md)
 - [Comprendre ce qui s’est passé](GUIDE_COMPRENDRE.fr.md)
@@ -39,6 +41,8 @@
 - [Chauffe-eau](RECETTE_CHAUFFE_EAU.fr.md)
 - [Arrosage](RECETTE_ARROSAGE.fr.md)
 - [Veilleuse](RECETTE_VEILLEUSE_ENFANT.fr.md)
+- [Voiture préchauffée](RECETTE_VOITURE_CHAUFFEE.fr.md)
+- [Anticipation du chauffage](RECETTE_ANTICIPATION_CHAUFFAGE.fr.md)
 - [Vacances : maison en veille](RECETTE_VACANCES_VEILLE.fr.md)
 - [Jour travaillé ou congé](RECETTE_JOUR_TRAVAILLE.fr.md)
 - [Vacances scolaires](RECETTE_VACANCES_SCOLAIRES.fr.md)
@@ -48,6 +52,7 @@
 - [Jour férié : capteur](RECETTE_CAPTEUR_JOUR_FERIE.fr.md)
 - [Garde alternée](RECETTE_GARDE_ALTERNEE.fr.md)
 - [Heures de pointe](RECETTE_HEURES_DE_POINTE.fr.md)
+- [Planning publié (IHP)](RECETTE_PLANNING_PUBLIE.fr.md)
 
 **Annexes**
 - [Atlas des écrans](SCREENS.fr.md)

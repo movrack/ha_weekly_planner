@@ -3,12 +3,16 @@
 // Generic: devices are entity ids of the program, never tested by type or domain.
 
 import { slotKey } from "./actions";
+import { allSlots } from "./holiday";
 import { newId as defaultNewId } from "./planner";
 import { applicable, applies, findOverlap, normaliseEntities, sharesDevice } from "./slots";
-import type { Program, Slot } from "./types";
+import type { Anticipation, Profile, Program, Slot } from "./types";
 
 /** What an edit changes in a slot (never its id, devices or seed). */
-export type SlotPatch = Partial<Pick<Slot, "start" | "end" | "label" | "conditions" | "color">>;
+export type SlotPatch = Partial<Pick<Slot, "start" | "end" | "label" | "end_label" | "conditions" | "color">> & {
+  /** null: the slot follows its program again (heating anticipation, #95). */
+  anticipation?: Anticipation | null;
+};
 /** A patch, or null: the slot stops running (for the device, or for every device). */
 export type SlotChange = SlotPatch | null;
 
@@ -26,8 +30,23 @@ function setEntities(slot: Slot, list: string[] | undefined): Slot {
 
 function patched(slot: Slot, change: SlotPatch): Slot {
   const clean = Object.fromEntries(Object.entries(change).filter(([, v]) => v !== undefined));
-  return { ...slot, ...structuredClone(clean) };
+  const out: Slot = { ...slot, ...structuredClone(clean) };
+  if (change.anticipation === null) delete out.anticipation; // null: follows the program again (#95)
+  if (change.end_label === null) delete out.end_label; // null: no longer a start / stop slot (issue #93)
+  return out;
 }
+
+/** Every schedule list of a profile rewritten, the own day of a day off included (as the server's `_rewrite_slots`). */
+function rewriteLists(profile: Profile, rewrite: (day: Slot[]) => Slot[]): Profile {
+  const out: Profile = { ...profile, days: profile.days.map(rewrite) };
+  if (profile.holiday && "day" in profile.holiday && Array.isArray(profile.holiday.day)) {
+    out.holiday = { ...profile.holiday, day: rewrite(profile.holiday.day) };
+  }
+  return out;
+}
+
+/** Every slot of every mode of a program, the own days of the day off included. */
+const programSlots = (program: Pick<Program, "profiles">): Slot[] => program.profiles.flatMap(allSlots);
 
 /** The slot for exactly these devices, normalised (D5). Null: no device left, the slot must be deleted. */
 export function forDevices(slot: Slot, eids: readonly string[], program: Pick<Program, "entities">): Slot | null {
@@ -50,7 +69,7 @@ export function removeDeviceFromSlots(program: Program, entityId: string): Progr
   };
   return {
     ...program,
-    profiles: program.profiles.map((p) => ({ ...p, days: p.days.map((day) => day.flatMap(clean)) })),
+    profiles: program.profiles.map((p) => rewriteLists(p, (day) => day.flatMap(clean))),
   };
 }
 
@@ -145,21 +164,21 @@ export function dropDeviceSlots(program: Program, entityId: string): Program {
     const next = forDevices(slot, applicable(slot, devices).filter((d) => d !== entityId), program);
     return next ? [next] : [];
   };
-  return { ...program, profiles: program.profiles.map((p) => ({ ...p, days: p.days.map((day) => day.flatMap(clean)) })) };
+  return { ...program, profiles: program.profiles.map((p) => rewriteLists(p, (day) => day.flatMap(clean))) };
 }
 
 /** Slots (every mode) that run for this device only: removing the device from the program deletes them. */
 export function ownSlotCount(program: Program, entityId: string): number {
   const devices = devicesOf(program);
-  return program.profiles.reduce((n, p) => n + p.days.flat().filter((s) => {
+  return programSlots(program).filter((s) => {
     const list = applicable(s, devices);
     return list.length === 1 && list[0] === entityId;
-  }).length, 0);
+  }).length;
 }
 
 /** Slots (every mode) without device list: a device added to the program runs them too. */
 export function commonSlotCount(program: Program): number {
-  return program.profiles.reduce((n, p) => n + p.days.flat().filter((s) => s.entities === undefined).length, 0);
+  return programSlots(program).filter((s) => s.entities === undefined).length;
 }
 
 /**

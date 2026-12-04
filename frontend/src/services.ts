@@ -2,7 +2,7 @@
 // their translated names and the input fields of each one.
 
 import { entityDomain } from "./planner";
-import type { HassEntity, HomeAssistant } from "./types";
+import type { Action, HassEntity, HomeAssistant } from "./types";
 
 type Localize = (key: string, ...args: unknown[]) => string;
 
@@ -225,6 +225,13 @@ export function missingFields(
   const main = fields.filter((f) => !REFINING_FIELDS.has(f.key));
   const pool = main.length ? main : fields;
   return pool.some(filled) ? [] : pool.map((f) => f.label);
+}
+
+/** Why the action of a setting cannot be saved (translation key), or "": the setting form and "Edit in YAML". */
+export function actionProblem(hass: HomeAssistant, action: Action, entityId?: string): "lb_err_action" | "lb_err_fields" | "" {
+  if (action.kind !== "service") return "";
+  if (!action.service || action.target_entity_id === "") return "lb_err_action";
+  return missingFields(hass, action.service, action.data, action.target_entity_id ?? entityId, action.data_sources).length ? "lb_err_fields" : "";
 }
 
 /** Attribute listing the possible values of a field, for the services that pick one of the device's modes. */

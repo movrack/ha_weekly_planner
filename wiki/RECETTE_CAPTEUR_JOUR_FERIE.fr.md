@@ -2,7 +2,7 @@ Français
 
 # Un capteur « jour férié ou congé scolaire »
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** savoir **si aujourd’hui est férié ou un jour de congé scolaire**, avec un capteur qui se met à
 jour tout seul, et le donner à Weekly Planner comme entité de [jour férié](GUIDE_JOUR_FERIE.fr.md).
@@ -17,15 +17,15 @@ jour tout seul, et le donner à Weekly Planner comme entité de [jour férié](G
 
 ## Étapes
 
-1. **Paramètres → Appareils et services → Entrées → Créer une entrée → Modèle → Capteur binaire**, nom
-   `Jour férié` (entité `binary_sensor.jour_ferie`), modèle d’état :
+1. **Paramètres → Appareils et services → Entrées → Créer une entrée → Template → Capteur binaire**, **Nom** `Jour
+   férié` (entité `binary_sensor.jour_ferie`), modèle dans **État** :
 
    ```jinja
    {{ is_state('calendar.belgique', 'on') or is_state('calendar.vacances_scolaires', 'on') }}
    ```
 
-2. Dans les options avancées, ajouter un modèle de disponibilité, pour qu’une panne d’un calendrier ne passe pas pour
-   « pas de congé » :
+2. Ouvrir **Options supplémentaires** et ajouter dans **Availability** (nom affiché en anglais) un modèle de
+   disponibilité, pour qu’une panne d’un calendrier ne passe pas pour « pas de congé » :
 
    ```jinja
    {{ states('calendar.belgique') not in ['unavailable', 'unknown']
@@ -43,7 +43,7 @@ Chaque programme qui a des horaires à part pour les jours fériés les applique
 
 ## À savoir
 
-- Le capteur « Jour ouvré » ne dit pas pourquoi il est `off` (week-end ou jour férié) : d’où ce capteur dédié.
+- Le capteur de l’intégration « Jour de travail » ne dit pas pourquoi il est `off` (week-end ou jour férié) : d’où ce capteur dédié.
 - Pour un capteur **uniquement** férié, retirer la partie `calendar.vacances_scolaires`. Pour un seul calendrier,
   Weekly Planner accepte directement l’entité calendrier : ce capteur n’est utile que pour en réunir plusieurs.
 - Le week-end n’est pas compris : les horaires du week-end sont ceux de **Samedi** et **Dimanche** du programme.

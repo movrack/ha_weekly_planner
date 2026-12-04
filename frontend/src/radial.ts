@@ -1,5 +1,6 @@
 // Project the day bar's resolved spans onto one 24-hour or two concentric 12-hour rings.
 import type { BarSpan } from "./components/day-bar";
+import { clampWindow, dialAngle, type BarWindow } from "./bar-zoom";
 
 export interface RadialSegment {
   /** Original span, retaining its label, colour and true endpoint metadata. */
@@ -18,7 +19,10 @@ export interface RadialSegment {
 const DAY = 1440;
 const HALF_DAY = DAY / 2;
 
-export function radialSegments(spans: readonly BarSpan[], double = false): RadialSegment[] {
+/** With a zoom window the dial has ONE ring (the whole turn is the window); `double` is ignored. */
+export function radialSegments(spans: readonly BarSpan[], double = false, window: BarWindow = null): RadialSegment[] {
+  const w = clampWindow(window);
+  if (w) return zoomedSegments(spans, w.from, w.to);
   const period = double ? HALF_DAY : DAY;
   const out: RadialSegment[] = [];
   for (const source of spans) {
@@ -47,8 +51,30 @@ export function radialSegments(spans: readonly BarSpan[], double = false): Radia
   return out;
 }
 
+function zoomedSegments(spans: readonly BarSpan[], from: number, to: number): RadialSegment[] {
+  const size = to - from;
+  const out: RadialSegment[] = [];
+  for (const source of spans) {
+    if (source.ignored || !Number.isFinite(source.start) || !Number.isFinite(source.end)) continue;
+    if (source.marker) {
+      if (source.start < from || source.start > to) continue;
+      out.push({ source, start: source.start, end: source.start, offset: (source.start - from) / size, fraction: 0, ring: 0 });
+      continue;
+    }
+    const start = Math.max(from, source.start);
+    const end = Math.min(to, source.end);
+    if (end <= start) continue;
+    out.push({ source, start, end, offset: (start - from) / size, fraction: (end - start) / size, ring: 0 });
+  }
+  return out;
+}
+
 /** Real endpoints: noon ends on the inner ring and starts on the outer ring. */
-export function radialPosition(minute: number, double = false, end = false): { x: number; y: number } {
+export function radialPosition(minute: number, double = false, end = false, window: BarWindow = null): { x: number; y: number } {
+  if (clampWindow(window)) {
+    const a = dialAngle(window, minute) ?? 0;
+    return { x: 160 + 112 * Math.sin(a), y: 160 - 112 * Math.cos(a) };
+  }
   const period = double ? HALF_DAY : DAY;
   const ring = double && (minute > HALF_DAY || (minute === HALF_DAY && !end)) ? 1 : 0;
   const radius = double && ring === 0 ? 78 : 112;
@@ -60,13 +86,16 @@ type DialRect = { left: number; top: number; width: number; height: number };
 const turnAt = (x: number, y: number, r: DialRect): number =>
   ((Math.atan2(y - r.top - r.height / 2, x - r.left - r.width / 2) + Math.PI / 2) / (2 * Math.PI) + 1) % 1;
 
-export function radialPointerMinute(x: number, y: number, r: DialRect, double = false): number {
+export function radialPointerMinute(x: number, y: number, r: DialRect, double = false, window: BarWindow = null): number {
+  const w = clampWindow(window);
+  if (w) return w.from + turnAt(x, y, r) * (w.to - w.from);
   const distance = Math.hypot((x - r.left - r.width / 2) * 320 / r.width, (y - r.top - r.height / 2) * 320 / r.height);
   return turnAt(x, y, r) * (double ? HALF_DAY : DAY) + (double && distance >= 95 ? HALF_DAY : 0);
 }
 
 /** Signed displacement across midnight; changing rings never jumps twelve hours. */
-export function radialDelta(x0: number, y0: number, x: number, y: number, r: DialRect, double = false): number {
+export function radialDelta(x0: number, y0: number, x: number, y: number, r: DialRect, double = false, window: BarWindow = null): number {
+  const w = clampWindow(window);
   const turns = turnAt(x, y, r) - turnAt(x0, y0, r);
-  return (turns > .5 ? turns - 1 : turns < -.5 ? turns + 1 : turns) * (double ? HALF_DAY : DAY);
+  return (turns > .5 ? turns - 1 : turns < -.5 ? turns + 1 : turns) * (w ? w.to - w.from : double ? HALF_DAY : DAY);
 }

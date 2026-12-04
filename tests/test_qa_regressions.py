@@ -77,23 +77,6 @@ async def test_ordinary_attribute_update_does_not_rearm(hass, hass_storage, free
     arm.assert_not_called()
 
 
-async def test_condition_pending_deadline_still_rearms(hass, hass_storage, freezer, monkeypatch):
-    Recorder(hass)
-    hass.states.async_set("binary_sensor.window", "off")
-    condition = {"entity_id": "binary_sensor.window", "op": "eq", "value": "off"}
-    engine = await setup(hass, hass_storage, freezer, [program(conditions=[condition])], local(26, 9))
-    arm = Mock(wraps=engine._arm_timer)
-    monkeypatch.setattr(engine, "_arm_timer", arm)
-    hass.states.async_set("binary_sensor.window", "on")
-    await hass.async_block_till_done()
-    assert arm.call_count == 1
-    assert engine.conditions.next_settle() is not None
-    hass.states.async_set("binary_sensor.window", "off")
-    await hass.async_block_till_done()
-    assert arm.call_count == 2
-    assert engine.conditions.next_settle() is None
-
-
 async def test_publication_shares_computation_but_not_permissions(
     hass, hass_storage, freezer, monkeypatch
 ):

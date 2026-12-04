@@ -2,7 +2,7 @@ Français
 
 # Vacances scolaires
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** pendant les vacances scolaires, tous les programmes passent sur leurs horaires « Vacances
 scolaires » (volets ouverts plus tard, chauffage de la journée…), et reviennent à « Jour travaillé » ensuite.
@@ -13,7 +13,7 @@ scolaires » (volets ouverts plus tard, chauffage de la journée…), et revienn
   et `Jour travaillé`.
 - **Un calendrier des vacances de l’école.** Une entité calendrier (`calendar.…`) est allumée (`on`) pendant un
   événement. Deux façons de l’avoir, à votre choix :
-  - l’intégration **Calendrier local** : vous créez les événements « Vacances » avec leurs dates (l’école ou le
+  - l’intégration **Local calendar** (calendrier local, nom affiché en anglais) : vous créez les événements « Vacances » avec leurs dates (l’école ou le
     ministère publie les dates de l’année scolaire) ;
   - l’intégration **Calendrier distant**, si votre école ou votre région publie ses dates dans un calendrier au
     format `.ics`.

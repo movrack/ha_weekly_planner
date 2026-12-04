@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 from custom_components.weekly_planner.checks import program_warnings
 from custom_components.weekly_planner.resolver import (
     OccurrenceCache,
+    always,
     next_transition,
     occurrences_around,
     resolve_entity,
@@ -172,7 +173,7 @@ def _resolve(prog_list, eid, at, labels_by_id=None):
         return resolve_action(prog, entity_id, label_id, labels_by_id,
                               lambda e, a: a.get("kind") != "service" or a["service"].startswith(domain + "."))
 
-    return resolve_entity(eid, prog_list, res, at, TZ, no_sun, lambda conds: True)
+    return resolve_entity(eid, prog_list, res, at, TZ, no_sun, always)
 
 
 def test_dst_day_with_solar_slots_and_lists():

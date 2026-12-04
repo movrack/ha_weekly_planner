@@ -2,7 +2,7 @@ Français
 
 # Entités, services et automatisations
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 Cette page dit ce que Weekly Planner met à votre disposition dans Home Assistant et comment s’en servir dans vos
 automatisations, vos scripts et vos tableaux de bord.
@@ -38,6 +38,13 @@ d’automatisation.
 | `paused_until` | La date de reprise d’une pause avec durée ; absent sinon. |
 | `holiday` | Présent seulement un jour férié qui remplace le jour de la semaine : `copy` (numéro du jour copié, 0 = lundi) ou `own` (horaires propres). |
 | `verification` | Présent seulement quand un appareil n’a pas pris la valeur demandée : `pending` (il sera renvoyé), `manual` (changé à la main, on ne force pas), `ok` (repris) ([Vérifier](REGLAGES.fr.md#renvoyer-vérifier-réessayer)). |
+
+## Le planning publié
+
+Pour chaque appareil où **Partager les horaires de cet appareil** est activé (panneau **Weekly Planner**, onglet
+**Appareils**), Weekly Planner publie une entité `schedule.weekly_…` en lecture seule, qu’une autre intégration peut
+lire. Les horaires se changent toujours dans Weekly Planner. Exemple complet :
+[Le thermostat du bureau lu par Intelligent Heating Pilot](RECETTE_PLANNING_PUBLIE.fr.md).
 
 ## Services pour vos automatisations
 

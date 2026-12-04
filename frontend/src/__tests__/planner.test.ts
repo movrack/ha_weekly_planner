@@ -230,3 +230,72 @@ describe("planner: subscription, names and helpers", () => {
     await expect(ensureHaSelector()).resolves.toBe(false);
   });
 });
+
+describe("ensureHaConditionEditor", () => {
+  const load = async () => { vi.resetModules(); return (await import("../planner")).ensureHaConditionEditor; };
+  const selector = (defined: boolean) => vi.stubGlobal("customElements", { get: () => (defined ? {} : undefined), whenDefined: () => Promise.resolve() });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("loads the config translations once the selector is defined, and remembers the answer", async () => {
+    selector(true);
+    const ensure = await load();
+    const loadFragmentTranslation = vi.fn(async () => {});
+    expect(await ensure({ loadFragmentTranslation })).toBe(true);
+    expect(await ensure({ loadFragmentTranslation })).toBe(true);
+    expect(loadFragmentTranslation).toHaveBeenCalledTimes(1);
+    expect(loadFragmentTranslation).toHaveBeenCalledWith("config");
+  });
+  it("is still usable when Home Assistant has no translation loader or it fails", async () => {
+    selector(true);
+    const ensure = await load();
+    expect(await ensure({})).toBe(true);
+    const again = await load();
+    expect(await again({ loadFragmentTranslation: async () => { throw new Error("offline"); } })).toBe(true);
+  });
+  it("is not available when the selector never gets defined, and tries again next time", async () => {
+    selector(false);
+    vi.stubGlobal("window", {});
+    const ensure = await load();
+    const loadFragmentTranslation = vi.fn(async () => {});
+    expect(await ensure({ loadFragmentTranslation })).toBe(false);
+    expect(loadFragmentTranslation).not.toHaveBeenCalled();
+    selector(true);
+    expect(await ensure({ loadFragmentTranslation })).toBe(true);
+  });
+});
+
+describe("ensureHaYamlEditor", () => {
+  const load = async () => { vi.resetModules(); return (await import("../planner")).ensureHaYamlEditor; };
+  /** A page where `ha-selector` exists; `ha-yaml-editor` appears once the object selector probe is mounted (when `appears`). */
+  const page = (appears: boolean) => {
+    const defined = new Set(["ha-selector"]);
+    const mounted: any[] = [];
+    vi.stubGlobal("customElements", { get: (n: string) => (defined.has(n) ? {} : undefined), whenDefined: () => (appears ? Promise.resolve() : new Promise(() => {})) });
+    vi.stubGlobal("document", { createElement: (tag: string) => ({ tag, style: {}, removed: false, remove() { this.removed = true; } }) });
+    const host = { appendChild: (el: any) => { mounted.push(el); if (appears) defined.add("ha-yaml-editor"); return el; } } as any;
+    return { host, mounted, defined };
+  };
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it("renders a hidden object selector to define the YAML editor, removes it and loads the config translations", async () => {
+    const { host, mounted } = page(true);
+    const ensure = await load();
+    const hass = { loadFragmentTranslation: vi.fn(async () => {}) } as any;
+    expect(await ensure(hass, host)).toBe(true);
+    expect([mounted.length, mounted[0].tag, mounted[0].selector, mounted[0].style.display, mounted[0].removed]).toEqual([1, "ha-selector", { object: {} }, "none", true]);
+    expect(hass.loadFragmentTranslation).toHaveBeenCalledWith("config");
+    expect(await ensure(hass, host)).toBe(true);
+    expect(mounted).toHaveLength(1);
+  });
+  it("is not available when the editor never gets defined, and tries again next time", async () => {
+    vi.useFakeTimers();
+    const { host, mounted, defined } = page(false);
+    const ensure = await load();
+    const first = ensure({} as any, host);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await first).toBe(false);
+    expect(mounted[0].removed).toBe(true);
+    defined.add("ha-yaml-editor");
+    expect(await ensure({} as any, host)).toBe(true);
+  });
+});

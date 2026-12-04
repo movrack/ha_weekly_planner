@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WpProgramEditor } from "../editors/program-editor";
 import { confirmAction } from "../components/confirm";
-import { flat, handlers, find } from "./helpers/tpl";
+import { flat, handlers, find, bindings, valuesAfter } from "./helpers/tpl";
+import { WpConditionsField } from "../components/conditions-field";
 import { t } from "../i18n";
 import type { Program } from "../types";
 
@@ -128,10 +129,9 @@ describe("program editor: general and entities tabs", () => {
     expect(flat(e._renderGeneral())).not.toContain("f-prio");  // the order is set by drag and drop, never typed
     by("change", "checkbox").fn({ target: { checked: false } });
     expect(e._p.reapply).toBe(false);
-    find(e._renderGeneral(), "wp-change", "wp-conditions-editor").fn({ stopPropagation() {}, detail: [{ entity_id: "", op: "eq", value: "on" }] });
+    find(e._renderGeneral(), "conditions-change", "wp-conditions-field").fn({ stopPropagation() {}, detail: [{ condition: "state", entity_id: "light.a", state: "on" }] });
     expect(e._p.conditions).toHaveLength(1);
     expect(e._p.name).toBe("New name"); expect(e._p.area).toBeNull();
-    expect(e._problem()).toMatchObject({ field: "form" }); // the incomplete condition
     e._p.conditions = [];
   });
   it("picks the program room among the Home Assistant rooms and the rooms in use, or adds a new one", () => {
@@ -264,7 +264,7 @@ describe("program editor: saving, deleting, undo", () => {
   it("ignores saves when read-only or already saving", async () => {
     const { e } = make(); e.data.read_only = true;
     await e._save(); expect(e.hass.callWS).not.toHaveBeenCalled();
-    expect(flat(e.render())).toContain("role=\"alert\"");
+    expect(flat(e.render())).toContain(`id=why-readonly role="status">${t("en", "read_only")}`);
     e.data.read_only = false; e._saving = true; await e._save(); expect(e.hass.callWS).not.toHaveBeenCalled();
   });
   it("deletes the program after confirmation and reports a failure", async () => {
@@ -391,7 +391,7 @@ describe("program editor: priority order of competing programs", () => {
     expect(e._competition().group.map((x: Program) => x.id)).toEqual(["p", "o"]);
     expect(e._competition().rank).toBe(1);
     e.embedded = true;
-    expect(flat(e.render())).toContain("Cancel");  // an order alone is an unsaved change
+    expect(flat(e.render())).toContain("Discard changes");  // an order alone is an unsaved change
     await e._save();
     const sent = e.hass.callWS.mock.calls.map((c: any) => c[0]).find((m: any) => m.type === "weekly_planner/program/save");
     expect(sent.group_order).toEqual(["p", "o"]);
@@ -474,13 +474,14 @@ describe("program editor: an element never disappears", () => {
   });
   it("Cancel of an intact draft stays, greyed, with 'No changes.'; it is usable once the draft changed", () => {
     const { e } = make(prog(), { embedded: true });
-    expect(shown(e)).toMatch(/class="btn" \?disabled=\S* aria-disabled=true aria-describedby=why-cancel/);
-    expect(shown(e)).toContain('id=why-cancel role="status">Nothing to cancel: no changes.</p>');
+    // greyed, and its reason is the history note already on screen (no second "nothing to cancel" message)
+    expect(shown(e)).toMatch(/class="btn" \?disabled=\S* aria-disabled=true aria-describedby=why-history/);
+    expect(shown(e)).not.toContain("why-cancel");
     e._p = { ...e._p, name: "Changed" };
     const out = shown(e);
     expect(out).not.toContain("why-cancel");
     expect(out).toContain("aria-disabled=false aria-describedby=");
-    expect(shown(make(null, { embedded: true }).e)).toContain("why-cancel"); // a new program has nothing to cancel
+    expect(shown(make(null, { embedded: true }).e)).toContain("aria-describedby=why-history"); // a new program has nothing to discard
   });
   it("Undo and Redo give their reason", () => {
     const { e } = make(prog(), { embedded: true });
@@ -496,12 +497,211 @@ describe("program editor: an element never disappears", () => {
     expect(shown(e)).toContain("Nothing to undo.");
     expect(t("fr", "pe_nothing_both")).toBe("Rien à annuler ni à rétablir.");
     expect(t("fr", "pe_save_first")).toBe("Enregistrez d’abord le programme.");
-    expect(t("fr", "pe_no_changes")).toBe("Rien à annuler : aucun changement.");
+    expect(t("fr", "pe_no_changes")).toBe("Aucun changement à abandonner.");
   });
   it("in read only, Save and Delete point to the read-only notice", () => {
     const { e } = make(prog(), { embedded: true }); e.data.read_only = true;
     const out = shown(e);
-    expect(out).toContain('id="why-readonly"');
+    expect(out).toContain("id=why-readonly");
     expect(out.match(/aria-describedby=why-readonly/g)!.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("program editor: the right to edit conditions reaches the conditions field", () => {
+  const bound = (can: boolean | undefined) => {
+    const { e } = make();
+    e.data = { ...e.data, can_edit_conditions: can };
+    const tpl = e._renderGeneral();
+    expect(bindings(tpl, "?can-edit")).toEqual([]);  // an attribute binding never sets the property back to false
+    const [value] = bindings(tpl, ".canEdit");
+    const field = new WpConditionsField() as any;
+    Object.assign(field, { hass: e.hass, conditions: [], canEdit: value });
+    return field;
+  };
+  it("greys the button with the administrator reason when the user may not edit conditions", () => {
+    const field = bound(false);
+    expect(field.canEdit).toBe(false);
+    expect(flat(field.render())).toContain(`role="status">${t("en", "cf_need_admin")}`);
+    expect(flat(field.render())).toContain("aria-disabled=true");
+  });
+  it.each([[true], [undefined]])("keeps the button usable when the snapshot says %s", (can) => {
+    expect(bound(can).canEdit).toBe(true);
+  });
+});
+
+describe("program editor: one wording per action (#128)", () => {
+  it("undo, redo, discard and close each have their own words", () => {
+    expect(t("fr", "pe_undo")).toBe("Annuler");
+    expect(t("fr", "pe_redo")).toBe("Rétablir");
+    expect(t("fr", "pe_discard")).toBe("Abandonner les changements");
+    expect(t("fr", "pe_close_nosave")).toBe("Fermer sans enregistrer");
+    expect(t("en", "pe_discard")).toBe("Discard changes");
+    expect(t("en", "pe_close_nosave")).toBe("Close without saving");
+  });
+});
+
+describe("program editor: edited in YAML", () => {
+  const withSlot = () => {
+    const p = prog({ enabled: false, paused_until: "2026-12-24T18:00:00+00:00", entities: [{ entity_id: "climate.a", default_label: null, label_overrides: {} }] } as any);
+    p.profiles[0].days[0] = [{ id: "s", start: { time: "08:00" }, end: { time: "09:00" }, label: "t", conditions: [] }] as any;
+    p.profiles[1].holiday = { day: [{ id: "h", start: { time: "08:00" }, end: { time: "09:00" }, label: "t", conditions: [] }] } as any;
+    return p;
+  };
+  const make2 = (program: Program | null = withSlot(), data: any = {}, live?: Program) => {
+    const made = make(program, { embedded: true });
+    made.e.data = { ...made.e.data, labels: [{ id: "t", name: "Off", color: "#ff0000", action: { kind: "service", service: "climate.turn_off" } }], ...data };
+    if (live) made.e.data.programs = [live];
+    return made;
+  };
+  const menu = (e: any) => handlers(e.render()).find((h) => h.event === "yaml-toggle")!;
+  const open = (e: any) => { menu(e).fn({ stopPropagation() {} }); return e; };
+  const state = (e: any) => bindings(e.render(), ".state")[0] as any;
+  const type = (e: any, change: (x: any) => any, isValid = true) => find(e.render(), "yaml-change", "wp-yaml-editor").fn({ stopPropagation() {},
+    detail: { value: change(structuredClone(state(e).content)), isValid, errorMsg: isValid ? undefined : "bad" } });
+  const press = async (e: any) => { find(e.render(), "click", 'class="btn primary" ?disabled=').fn(); await new Promise((r) => setTimeout(r, 0)); };
+  const calls = (e: any) => e.hass.callWS.mock.calls.map((c: any[]) => c[0]);
+  const greyed = (e: any) => valuesAfter(e.render(), 'class="btn primary" ?disabled=');
+  /** The page text: what refuses a YAML text or its save is a message beside the buttons. */
+  const shownError = (e: any) => flat(e.render());
+  const yamlShown = (e: any) => flat(e.render()).includes("<wp-yaml-editor");
+
+  it("shows the whole program as text in place of its tabs, undo greyed with the reason", () => {
+    const { e } = make2();
+    open(e);
+    expect(Object.keys(state(e).content.modes)).toEqual(["Home", "Away"]);
+    const out = flat(e.render());
+    expect(out).not.toContain('role="tablist"');
+    expect(out).toContain(t("en", "yaml_history"));
+    expect(out).toContain(t("en", "delete_schedule"));
+  });
+  it("shows the program as it is now when the form holds no change", () => {
+    const { e } = make2(withSlot(), {}, { ...withSlot(), revision: 5, name: "Renamed" });
+    expect(state(open(e)).content.name).toBe("Renamed");
+  });
+  it("saves nothing when the text did not change, and goes back to the form", async () => {
+    const { e } = make2();
+    await press(open(e));
+    expect([calls(e), yamlShown(e)]).toEqual([[], false]);
+  });
+  it("sends the draft with the revision seen at the opening, without reading nor merging fresh data, pause kept", async () => {
+    const { e, events } = make2();
+    open(e);
+    type(e, (x) => ({ ...x, name: "Lounge" }));
+    e.data = { ...e.data, programs: [{ ...withSlot(), revision: 9, name: "Elsewhere" }] };
+    await press(e);
+    expect(calls(e).map((m: any) => m.type)).toEqual(["weekly_planner/program/save"]);
+    const sent = calls(e)[0].program;
+    expect([sent.revision, sent.name, sent.id, sent.enabled, sent.paused_until]).toEqual([1, "Lounge", "p", false, "2026-12-24T18:00:00+00:00"]);
+    expect([yamlShown(e), events.map((x) => x.type)]).toEqual([false, ["program-saved"]]);
+  });
+  it.each([["conflict"], ["not_found"]])("never retries a refused revision (%s): the text stays with the reason", async (code) => {
+    const { e } = make2();
+    open(e);
+    type(e, (x) => ({ ...x, name: "Lounge" }));
+    const before = state(e);
+    e.hass.callWS = vi.fn(async () => { throw { code, message: "Modified elsewhere, reload" }; });
+    await press(e);
+    expect([calls(e).length, state(e) === before]).toEqual([1, true]);
+    expect(shownError(e)).toContain(t("en", "yaml_program_changed"));
+  });
+  it.each([[false], [true]])("confirms with the numbers before a device, schedules and a day off go (accepted: %s)", async (yes) => {
+    vi.mocked(confirmAction).mockResolvedValue(yes);
+    const { e } = make2();
+    open(e);
+    type(e, (x) => ({ ...x, entities: [{ entity_id: "climate.b", restrict_services: false }], modes: { ...x.modes, Away: { ...x.modes.Away, holiday: undefined } } }));
+    await press(e);
+    // Monday's schedule has no device list: it stays for the new device; the day-off one really goes
+    expect(vi.mocked(confirmAction).mock.calls[0][1]).toBe([t("en", "yaml_gone_device_one", { name: "Thermo" }),
+      t("en", "yaml_gone_dayoff", { name: "Away" }), t("en", "yaml_save_ask")].join(" "));
+    expect(calls(e)).toHaveLength(yes ? 1 : 0);
+    expect(yamlShown(e)).toBe(!yes);
+    if (yes) expect(calls(e)[0].program.profiles[1].holiday).toBeNull();
+  });
+  it("puts an edited text back into the form as one step to undo, and the form asks about what it removes", async () => {
+    const { e } = make2();
+    open(e);
+    type(e, (x) => ({ ...x, modes: { ...x.modes, Home: { ...x.modes.Home, mon: [] } } }));
+    menu(e).fn({ stopPropagation() {} });
+    expect([yamlShown(e), e._p.profiles[0].days[0]]).toEqual([false, []]);
+    vi.mocked(confirmAction).mockResolvedValue(false);
+    await e._save();
+    expect([vi.mocked(confirmAction).mock.calls[0][1], calls(e)]).toEqual([`${t("en", "yaml_gone_one")} ${t("en", "yaml_save_ask")}`, []]);
+    e._undoDraft();
+    expect(e._p.profiles[0].days[0]).toHaveLength(1);
+  });
+  it("greys Save and the way back for a refused text", () => {
+    const { e } = make2();
+    open(e);
+    type(e, (x) => ({ ...x, name: "" }));
+    expect([greyed(e)[0], bindings(e.render(), ".blocked")[0], e.yamlDirty]).toEqual([true, t("en", "yaml_fix"), true]);
+    expect(shownError(e)).toContain(t("en", "err_name"));
+  });
+  it("drops the text with Discard changes", () => {
+    const { e } = make2();
+    open(e);
+    type(e, (x) => ({ ...x, name: "Lounge" }));
+    expect(valuesAfter(e.render(), 'class="btn" ?disabled=')).toContain(false);
+    e._revert();
+    expect([yamlShown(e), e.yamlDirty, e._p.name]).toEqual([false, false, "Office"]);
+  });
+  it("is shown to read without the right to edit, with Save greyed and the reason", async () => {
+    const { e } = make2(withSlot(), { can_edit: false });
+    open(e);
+    expect([bindings(e.render(), ".readOnly"), greyed(e)[0]]).toEqual([[true], true]);
+    expect(flat(e.render())).toContain(t("en", "ant_need_manager"));
+    await press(e);
+    expect(calls(e)).toEqual([]);
+  });
+  it("says once, beside the greyed buttons, why a reader cannot change it, and promises nothing they cannot do", () => {
+    const { e } = make2(withSlot(), { can_edit: false });
+    const out = flat(e.render());
+    // one note of the sheet itself (the fields inside keep their own reason, linked to them)
+    expect(out.match(/id=why-readonly/g)).toHaveLength(1);
+    expect(out).not.toContain('role="alert"');
+    expect(out).not.toContain(t("en", "read_only"));
+    expect(out).not.toContain(t("en", "pe_shared_save_hint"));
+    expect(out).not.toContain(t("en", "pe_nothing_both"));
+    open(e);
+    const text = flat(e.render());
+    expect(text).not.toContain(t("en", "yaml_history"));
+    expect(text).toMatch(/apply-bar[^]*>Close<\/button>/);
+  });
+  it("keeps only the buttons in the sticky bar: what refuses the text is said above it", () => {
+    const { e } = make2();
+    open(e);
+    type(e, (x) => ({ ...x, name: "" }));
+    const out = flat(e.render());
+    const bar = out.slice(out.indexOf('class="actions apply-bar"'));
+    expect(bar.slice(0, bar.indexOf("</div>"))).not.toContain(t("en", "err_name"));
+    expect(out.indexOf(t("en", "err_name"))).toBeLessThan(out.indexOf('class="actions apply-bar"'));
+  });
+  it("refuses conditions written by a user who is not an administrator", () => {
+    const { e } = make2(withSlot(), { can_edit_conditions: false });
+    open(e);
+    type(e, (x) => ({ ...x, conditions: [{ condition: "state", entity_id: "climate.a", state: "heat" }] }));
+    expect(greyed(e)[0]).toBe(true);
+    expect(shownError(e)).toContain(t("en", "yaml_cond_admin"));
+  });
+  it("says it holds a change not saved, from the form as from the text (the panel asks before it is left)", () => {
+    const { e } = make2();
+    e.render();
+    expect(e.dirty).toBe(false);
+    e._patch({ name: "Lounge" });
+    expect(e.dirty).toBe(true);
+    e._revert();
+    expect(e.dirty).toBe(false);
+    type(open(e), (x) => ({ ...x, name: "Lounge" }));
+    expect(e.dirty).toBe(true);
+    const fresh = make2(null).e;
+    fresh.render();
+    expect(fresh.dirty).toBe(false);
+    fresh._patch({ name: "New" });
+    expect(fresh.dirty).toBe(true);
+  });
+  it("creates a new program from an untouched text with the rules of the form", async () => {
+    const { e } = make2(null);
+    await press(open(e));
+    expect(calls(e)).toEqual([]);
+    expect(shownError(e)).toContain(t("en", "err_name"));
   });
 });

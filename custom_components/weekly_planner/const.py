@@ -9,12 +9,13 @@ DOMAIN: Final = "weekly_planner"
 STORAGE_VERSION: Final = 3
 # Minor 2 (issue #54): optional ``holiday`` per profile, ``holiday_entity`` / ``holiday_invert`` in the configuration.
 # Minor 3 (issue #60): ``priority`` is a rank 1..n inside each group of programs sharing a device.
-STORAGE_MINOR_VERSION: Final = 3
+# Minor 4 (issue #95): opt-in native schedule publication per device.
+# Minor 5 (issue #62): conditions are Home Assistant automation conditions (old ones converted, file backed up).
+STORAGE_MINOR_VERSION: Final = 5
 
 CONF_ADMIN_ONLY: Final = "admin_only"
 CONF_NOTIFY_DELAY_MIN: Final = "notify_delay_min"
 CONF_REAPPLY_DEFAULT: Final = "reapply_default"
-CONF_DEBOUNCE_MIN: Final = "debounce_min"
 CONF_SHOW_SIDEBAR: Final = "show_sidebar"  # sidebar link to the programs panel (the panel itself stays reachable)
 
 DEFAULT_ADMIN_ONLY: Final = False
@@ -23,7 +24,6 @@ DEFAULT_NOTIFY_DELAY_MIN: Final = 30
 DEFAULT_REAPPLY: Final = True
 # Priority of a program saved without one (1 = strongest); the card offers the same value.
 DEFAULT_PRIORITY: Final = 10
-DEFAULT_DEBOUNCE_MIN: Final = 2
 
 # Verify and retry (spec § 5.8): a successful call is checked once after a settle delay.
 VERIFY_SETTLE_S: Final = 8  # seconds the device gets to show the requested attribute

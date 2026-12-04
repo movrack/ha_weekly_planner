@@ -2,7 +2,7 @@ Français
 
 # Les priorités : quel programme commande l’appareil
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** comprendre ce qui se passe quand **deux programmes visent le même appareil**, et choisir
 lequel passe en premier.
@@ -20,8 +20,8 @@ lequel passe en premier.
   S’il est sur **Laisser tel quel**, rien n’est envoyé : l’appareil garde son dernier réglage.
 
 Un programme **en pause** ne commande plus rien : ses appareils sont libres pour les autres
-([Pause, saut et suspension](GUIDE_PAUSE_SAUT.fr.md)). Un programme dont les **conditions** ne sont pas vraies ne
-commande pas non plus : il laisse la main à l’autre ([Lexique](LEXIQUE.fr.md#conditions)). Une action **À cette
+([Pause, saut et suspension](GUIDE_PAUSE_SAUT.fr.md)). Un horaire dont les **conditions** ne sont pas vraies à son début est sauté
+ce jour-là : le programme ne commande pas à ce moment-là et laisse la main à l’autre ([Les conditions](GUIDE_CONDITIONS.fr.md)). Une action **À cette
 heure seulement** (sans heure de fin) d’un programme de rang plus bas est ignorée tant qu’un horaire d’un
 programme de rang plus haut est en cours.
 
@@ -33,8 +33,8 @@ journée, sans toucher à ce programme.
 
 1. Créer un second programme, **Télétravail**, sur le **même thermostat** : un réglage **Bureau** (21 °C), un horaire
    **Bureau** de 9 h à 18 h en semaine, et **Éco** comme **Le reste du temps**.
-2. Dans l’onglet **Général** de **Télétravail**, sous **Conditions du programme**, ajouter la condition : l’interrupteur
-   `input_boolean.teletravail` **est** `on`.
+2. Dans l’onglet **Général** de **Télétravail**, sous **Conditions du programme**, toucher **Modifier les conditions** et ajouter une
+   condition de type **État** : l’interrupteur `input_boolean.teletravail`, l’état `on`.
 3. Placer **Télétravail** au rang 1 ([Changer l’ordre](#changer-lordre)).
 
 Un jour de télétravail, le thermostat reçoit :
@@ -48,7 +48,7 @@ Un jour de télétravail, le thermostat reçoit :
 | 18 h – 22 h 30 | Chauffage du salon, dont l’horaire de 17 h est encore en cours | 19 °C |
 | après 22 h 30 | le reste du temps | 16 °C |
 
-Les jours sans télétravail, la condition est fausse et seul **Chauffage du salon** commande.
+Les jours sans télétravail, la condition est fausse au début de l’horaire (lue une seule fois) et seul **Chauffage du salon** commande.
 
 **Pourquoi Éco aussi dans Télétravail :** « le reste du temps » qui s’applique est celui du programme de rang 1,
 même quand ses conditions sont fausses. Avec **Laisser tel quel** dans **Télétravail**, le thermostat resterait à

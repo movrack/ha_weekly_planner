@@ -21,6 +21,9 @@ This project was developed with the assistance of AI agents.
 - **A week for each device**: schedules with a start, an optional end and the days they apply to.
 - **Shared settings**: name a setting once (“Comfort”, “Closed”) with its Home Assistant action or
   scene, and reuse it in every program.
+- **Conditions as in Home Assistant**: a program and each schedule can carry the same conditions as an
+  automation (state, number, template, time, sun…), read once when the schedule starts; a false condition skips
+  that schedule for the day. Only administrators write them.
 - **The rest of the time**: an optional default setting for each device outside its schedules.
 - **Sun and random delay**: start or end at sunrise or sunset, with an offset, earliest and latest
   limits, and an optional random delay.
@@ -33,6 +36,8 @@ This project was developed with the assistance of AI agents.
 - **Everyday controls**: skip the next change, pause a program for hours or days, suspend all programs,
   resynchronise the devices after an outage.
 - **Text configuration**: a YAML file mirrors the programs and can be edited by hand.
+- **Edit in YAML**: every setting, schedule, day, mode and program has a ⋮ menu with Home Assistant’s YAML editor,
+  as for an automation; users who may not manage read and copy the text.
 
 ## Use cases
 
@@ -46,6 +51,21 @@ This project was developed with the assistance of AI agents.
 There is no catalogue of brands or devices. Weekly Planner works with existing Home Assistant entities:
 it reads the actions each entity accepts, their fields and the entity attributes from Home Assistant,
 and you choose which actions a program may use. Scenes are supported as well.
+
+### Heating anticipation (optional)
+
+Weekly Planner can send a thermostat setting **earlier**, so the room is at the right temperature when the
+schedule says. It works with:
+
+- **[Versatile Thermostat](https://github.com/jmcollin78/versatile_thermostat)** (tested with 10.6.6): its
+  presets (Eco, Comfort…) and `preset_temperatures` are read to know the target temperature.
+- **[Intelligent Heating Pilot](https://github.com/RastaChaum/Intelligent-Heating-Pilot)** (IHP, tested with 0.8.0):
+  it only **calculates** the start time (it learns each room's heating speed); Weekly Planner stays the only one
+  that sends the setting. Create one IHP device per Versatile Thermostat, with **no scheduler that commands the thermostat and no wake-up source** (a native Home Assistant `schedule.*` helper is fine if **Drive Native Schedules** stays off: IHP then only calculates and fills its own sensors).
+
+Without IHP, a **fixed anticipation** (for example 30 minutes) works with any `climate` thermostat. The feature is
+off until you turn it on in the panel (**Heating anticipation**). See the French wiki recipe
+[Anticipation du chauffage](https://github.com/movrack/ha_weekly_planner/wiki/Recette-anticipation-chauffage).
 
 ## Requirements
 
@@ -108,7 +128,6 @@ shows every step with screenshots.
 | Send the current setting again after a restart or a change | on | Starting value of the **Send the current setting again after a restart or a change** box for every new program. |
 | Show the Weekly Planner link in the sidebar | on | Off hides the sidebar link; the panel stays reachable from the options menu. |
 | Alert when a device has been unavailable for | 30 min | Delay before the notification, 1 to 1440 minutes. |
-| Wait before applying a change of condition | 2 min | Stability delay of the program conditions, 0 to 60 minutes. |
 | Mode selector (optional) | none | An `input_select` or `select` entity whose state is the mode of the house; a default mode is asked next. |
 | Holiday or day off (optional) | none | A `binary_sensor`, `input_boolean`, `switch` or `calendar` entity that says whether today is a day off. |
 | This entity is on during working days, not on days off | off | Tick it only for an entity that is on on working days, such as a Workday sensor. |
@@ -251,6 +270,21 @@ data:
 More, in French: [recipes](https://github.com/movrack/ha_weekly_planner/wiki/Recettes)
 and [setting actions](https://github.com/movrack/ha_weekly_planner/wiki/Actions-generiques).
 
+## Share the times with other integrations
+
+For a device, switch on **Share this device’s times** (**Program settings → Devices**). Weekly Planner then
+keeps a read-only `schedule.weekly_<device>` entity, for example `schedule.weekly_climate_office`, that other
+integrations such as Intelligent Heating Pilot can read. Weekly Planner stays the one in charge: it keeps sending
+the commands and remains the only place where times are changed.
+
+- **Also share the rest of the time** is off by default: moments without a time stay empty, so the other integration
+  can anticipate.
+- Home Assistant must load the `packages` folder (`packages: !include_dir_named packages` under `homeassistant:`).
+  If it does not, Repairs shows the one line to add; `configuration.yaml` is never edited.
+- Home Assistant shows these times read-only. If the other integration stops, Weekly Planner keeps applying the times.
+
+A real case, in French: [the office thermostat read by Intelligent Heating Pilot](https://github.com/movrack/ha_weekly_planner/wiki/Recette-planning-publie).
+
 ## How it runs
 
 Everything is computed locally in Home Assistant; no device is polled and no cloud service is used. The
@@ -269,7 +303,7 @@ restart Home Assistant. An open card reloads by itself once idle when its bundle
 - A manual change on a device is not detected or undone; it may be shown on the chart. It stays until the next schedule boundary, where the planner takes control back. Example: 18 °C from 10:00 to 20:00, then 17 °C from 20:00 to 21:00; a change to 20 °C at 12:00 stays until 20:00, then 17 °C is sent.
 - A schedule that has no end is sent once and is not replayed after its time has passed.
 - The room filter of the card matches the room given to a program, not the Home Assistant rooms of its devices.
-- Schedules cannot have their own conditions in the form; conditions are set for the whole program.
+- A condition is read once, when the schedule starts: if it turns false later the schedule keeps running, and if it was false at the start the schedule is skipped for that day. Writing conditions is reserved to administrators. Devices cited inside a template or targeted by zone, label or device are not watched live (the light refreshes every minute).
 - The recorded part of the chart depends on the Home Assistant history.
 - `/config/www/weekly_planner.yml` is served **without authentication** at
   `http://<your-ha>/local/weekly_planner.yml`. The schedules, day-off times included, reveal when the

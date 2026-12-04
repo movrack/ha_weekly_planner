@@ -2,7 +2,7 @@ Français
 
 # Suivre le soleil
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** ouvrir le volet du salon au lever du soleil, sans que ce soit avant 7 h, et le fermer à la
 tombée du jour, sans que ce soit après 21 h 30 en été. L’heure change chaque jour avec le soleil ; vous n’avez
@@ -29,7 +29,7 @@ rien à refaire.
 5. Sous **Durée**, choisir **À cette heure seulement** : l’action est envoyée une seule fois, à l’heure du coucher.
 6. Sous **Réglage**, choisir **Fermé**, puis toucher **Enregistrer**.
 
-<!-- CAPTURE: guide-soleil-debut | Le formulaire d’horaire : Début sur Coucher du soleil, Options avancées ouvertes, la case de limite cochée avec Au plus tard à 21:30 | démo : programme « Volet du salon », réglages Ouvert et Fermé -->
+<a href="images/guide/s09-solar-slot.png"><img src="images/guide/s09-solar-slot.png" width="320" alt="Le formulaire d’un horaire au coucher du soleil, Options avancées ouvertes, limite Au plus tard à 21:30." /></a>
 
 ### Ouvrir au lever du soleil
 

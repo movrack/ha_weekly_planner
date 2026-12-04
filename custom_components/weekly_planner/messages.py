@@ -32,6 +32,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "resync_reason_unavailable": "unavailable",
         "resync_reason_duplicate": "same command already sent to this device",
         "resync_reason_other_program": "driven by another program",
+        "schedule_name": "Weekly Planner: {device}",
     },
     "fr": {
         "unavailable": "{entity} est indisponible : son action planifiée est toujours en attente.",
@@ -54,6 +55,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "resync_reason_unavailable": "indisponible",
         "resync_reason_duplicate": "même commande déjà envoyée à cet appareil",
         "resync_reason_other_program": "piloté par un autre programme",
+        "schedule_name": "Weekly Planner : {device}",
     },
 }
 
@@ -69,6 +71,31 @@ def validation_error(key: str, /, **placeholders: str) -> ServiceValidationError
     """A user-facing error translated by Home Assistant (``exceptions.<key>`` in translations/*.json)."""
     return ServiceValidationError(
         translation_domain=DOMAIN, translation_key=key, translation_placeholders=placeholders or None)
+
+
+CONDITION_CODES = ("too_many_conditions", "conditions_too_deep", "trigger_condition", "invalid_condition")
+
+
+def condition_error(code: str) -> ServiceValidationError | None:
+    """The translated error of a condition code raised by validation, or None for any other code.
+
+    ``invalid_condition:<where>:<number>:<HA message>`` names the program's own list (``program``) or a slot's list
+    (its id) and the position of the condition (from 1): a plain sentence in the user's language says which rule to
+    check, then HA's own message. A code read
+    from a schema error (``too_many_conditions @ data['conditions']``) is recognised too.
+    """
+    key, _, rest = code.partition(":")
+    key = key.split(" ")[0]  # a code has no space; voluptuous adds `` @ data[...]`` or `` at '...'``
+    if key not in CONDITION_CODES:
+        return None
+    if key == "invalid_condition" and rest:
+        where, _, error = rest.partition(":")
+        number, _, detail = error.partition(":")
+        if not number.isdigit():  # no position given
+            number, detail = "?", error
+        key = "invalid_program_condition" if where == "program" else "invalid_slot_condition"
+        return validation_error(key, number=number, error=detail)
+    return validation_error(key)
 
 
 async def async_reason(hass: HomeAssistant, err: HomeAssistantError) -> str:

@@ -2,7 +2,7 @@ Français
 
 # Volets : lever et coucher du soleil, grasse matinée le week-end
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** les trois volets du rez-de-chaussée (salon, cuisine, bureau) s’ouvrent au lever du soleil, mais
 pas avant 7 h en semaine ni avant 9 h le week-end, et se ferment 15 minutes après le coucher du soleil, mais pas
@@ -35,7 +35,7 @@ après 21 h 30. Les heures suivent les saisons toutes seules.
 
 Chaque jour, les trois volets se ferment 15 minutes après le coucher du soleil, au plus tard à 21 h 30 (en été,
 quand le soleil se couche très tard). Ils s’ouvrent au lever du soleil, mais pas avant 7 h du lundi au vendredi, ni
-avant 9 h le samedi et le dimanche. Sous le formulaire, une phrase donne l’heure du jour.
+avant 9 h le samedi et le dimanche. Dans le formulaire, sous les limites, une phrase dit l’heure réelle ; tant que le soleil ne s’est pas encore levé (ou couché) ce jour-là, elle donne aussi l’heure d’aujourd’hui.
 
 ## À savoir
 

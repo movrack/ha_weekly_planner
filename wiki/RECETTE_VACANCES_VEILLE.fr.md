@@ -2,7 +2,7 @@ Français
 
 # Vacances : la maison en veille
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** pendant un voyage de quelques semaines, le chauffage tient hors gel (8 °C), les volets restent
 fermés et deux lampes s’allument le soir à des heures un peu différentes chaque jour, pour que la maison ait l’air
@@ -27,14 +27,14 @@ Pour chaque programme, sur la carte : **Modifier**, ouvrir **Mode**, choisir **V
 ([Des horaires selon le mode](GUIDE_MODES.fr.md)). Le mode **Maison** garde ses horaires habituels.
 
 1. **Chauffage** : un horaire **Tous les jours**, **Début** 00:00, **Durée** **Jusqu’à une heure**, **Fin** 00:00
-   (minuit : toute la journée), **Réglage** **Hors gel**. Cocher les deux thermostats sous **Aussi pour :**.
+   (minuit : toute la journée), **Réglage** **Hors gel**. Toucher le second thermostat sous **Aussi pour :**.
 2. **Volets** : le même horaire de 00:00 à 00:00, **Réglage** **Fermé**, pour les deux volets.
 3. **Lumières de présence** : deux horaires **Tous les jours**, avec **À cette heure seulement** :
    - **Début** 18:30, **Réglage** **Présence** ; sous **Début**, **Options avancées**, cocher **Délai aléatoire
      (quelques minutes au hasard)** et saisir **30** sous **Délai maximum (minutes)** ;
    - **Début** 23:00, **Réglage** **Éteinte**, avec le même délai aléatoire de 30 minutes.
 
-   Pour chacun, cocher les deux lampes sous **Aussi pour :**. Laisser **Le reste du temps** sur **Laisser tel quel**.
+   Pour chacun, toucher la seconde lampe sous **Aussi pour :**. Laisser **Le reste du temps** sur **Laisser tel quel**.
 4. Le jour du départ, passer le sélecteur sur **Vacances** (par exemple avec une carte « Entités » du tableau de
    bord). Au retour, le remettre sur **Maison**.
 

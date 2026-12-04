@@ -21,6 +21,8 @@ programs:
     name: Living room
     enabled: true
     priority: 10          # 1-100; the highest priority wins when two programs target a device
+    conditions: []        # Home Assistant automation conditions (same YAML), read once at the start of each schedule; a false one skips
+                          # that schedule for the day. Example: [{condition: numeric_state, entity_id: sensor.rain_24h, below: 2}]
     entities:             # 1-100 devices; any entity that has a service the label calls
       - entity_id: climate.living_room   # use a real entity of your Home Assistant
         default_label: eco                # applied "the rest of the time"
@@ -35,6 +37,8 @@ programs:
         thu: *workday
         fri: *workday
         sat: [{id: weekend-day, start: {time: "08:00"}, end: {time: "23:00"}, label: comfort}]
+        # A schedule can have its own conditions too (all of them, and the program's, must be true at its start):
+        # {id: sun-day, ..., conditions: [{condition: state, entity_id: input_boolean.guests, state: "on"}]}
         sun: [{id: sun-day, start: {time: "08:00"}, end: {time: "23:00"}, label: comfort}]
         # Solar times: start: {sun: sunset, offset: -30, earliest: "17:00", latest: "21:00"}
       Away:               # a day left out (or []) has no schedule

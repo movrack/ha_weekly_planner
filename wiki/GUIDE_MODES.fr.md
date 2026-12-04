@@ -2,7 +2,7 @@ Français
 
 # Des horaires selon le mode
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** chauffer et ouvrir les volets autrement quand la maison est en mode **Maison**, **Absent**
 ou **Vacances**. Un **mode** est l’état de toute la maison : le même pour tous les programmes. Chaque programme a
@@ -39,7 +39,7 @@ capteur. Sur la carte, la ligne **Mode : Maison** indique le mode actif ; ce n�
 3. Choisir le mode voulu. **Horaires** s’ouvre sur les horaires de ce mode : les ajouter ou les modifier comme
    d’habitude ([Régler le matin et le soir](GUIDE_MATIN_ET_SOIR.fr.md)).
 
-<!-- CAPTURE: guide-mode-panneau | La partie Mode de la fenêtre des horaires : la liste Mode avec « Maison (Actif) » et un autre mode, et l’avis « Ce mode n’est pas actif » | démo : programme « Chauffage du salon », modes Maison (actif) et Absent -->
+<a href="images/guide/guide-mode-panneau.png"><img src="images/guide/guide-mode-panneau.png" width="320" alt="La partie Mode ouverte sur Absent, avec l’avis Ce mode n’est pas actif." /></a>
 
 - Pour un autre mode que l’actif, l’écran dit **Ce mode n’est pas actif**. Modifier ses horaires ne l’active pas
   et n’envoie aucune commande aux appareils ; l’interrupteur **Programme en marche** et les réglages sont

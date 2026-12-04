@@ -2,7 +2,7 @@ Français
 
 # Chambre d’enfant : une veilleuse la nuit
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** la lampe de la chambre d’enfant s’allume à 10 % chaque soir à 20 h, et s’éteint le matin : à
 7 h les jours d’école, à 8 h le week-end.
