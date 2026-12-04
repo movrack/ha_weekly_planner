@@ -396,7 +396,7 @@ export class WpSlotForm extends LitElement {
               @click=${() => this._setKind(kind)}>${t(lang, key)}</button>`;
           })}
         </div>
-        ${slot.end ? html`${this._timeBlock("end", t(lang, "end"))}${this._advFold("end", t(lang, "end"))}` : nothing}
+        ${slot.end ? html`<h4 class="end-title">${t(lang, "end")}</h4>${this._timeBlock("end", t(lang, "end"))}${this._advFold("end", t(lang, "end"))}` : nothing}
       </section>
       <section>
         <h4>${t(lang, "action")}</h4>
@@ -449,6 +449,7 @@ export class WpSlotForm extends LitElement {
     section { margin: 0 0 14px; }
     .src { color: var(--secondary-text-color); }
     h4 { margin: 0 0 6px; font-size: 0.875rem; font-weight: 600; color: var(--secondary-text-color); }
+    h4.end-title { margin-top: 12px; }
     /* One field: [ − | time | + ], the steps (15 min) are part of the field. */
     .time {
       display: flex; align-items: stretch; margin-bottom: 8px; min-height: 56px; overflow: hidden;

@@ -26,6 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Third kind of schedule, **With an end setting** (#93), after "At this time only" and "Until a time": one setting is sent at the start and another one at the end (for example start, then stop, a car's climatization), instead of the rest of the time. Same time rules as a schedule with an end (fixed or sun time, random delay, next day, minimum length, no overlap). Conditions and a pause block the start only; once the start went out, the end is committed, stored (it survives a restart) and goes out at its time even after a mode change, an edit or switching the program off. The bar shows one segment in the two colours, named "Start → End". New optional slot key `end_label`; existing schedules are unchanged. EN and FR.
 
 ### Fixed
+- Schedule form: the end time has a visible label (“End”), like the start time.
 - Removing a device from a program, deleting one device’s schedules, the counts shown before it and the commands taken off a device now also cover the own schedules of a day off, as the server does; a duplicated program gives them new ids.
 - Leaving a program with unsaved changes in the programs panel now asks first (“Abandon the changes of this program?”).
 - The day-off schedule form no longer overwrites a change made elsewhere: Save is greyed with the reason (“Nothing was saved…”) and the input is kept.
