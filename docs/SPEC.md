@@ -1003,6 +1003,7 @@ Ces trois demandes sont **non implémentées**. Chaque point ci-dessous reste un
 - [x] Bouton « Mettre en pause » avec trois durées : 1 jour, 7 jours, un nombre de jours libre (1 à 365), plus « Indéterminé » (backend et interface de la carte faits).
 - Comportement décidé (2026-11-07, `engine.async_pause`) :
   - Portée : un seul programme ; la pause est l’état « suspendu » existant (`enabled: false`, défaut appliqué une fois aux appareils libérés) plus `paused_until` (UTC ISO, dans la configuration, miroir YAML compris). Les autres programmes, le mode Vacances et l’interrupteur global ne sont pas touchés.
+  - Reprise (fin de pause, reprise manuelle ou programme réactivé) : un ponctuel, ou le début d’un horaire avec réglage de fin, dont l’heure est passée pendant la suspension n’est jamais rejoué ; ceux dont l’heure arrive à partir de la reprise partent normalement. Un bouton, un `input_button` ou une scène à l’état `unknown` (jamais activé) est activé.
   - Début : maintenant ; fin : exactement 1, 2, 7 ou 14 × 24 h plus tard ; toute autre durée est refusée. Pauser un programme déjà suspendu change seulement l’échéance.
   - Reprise automatique à l’échéance (un minuteur par programme), même après un redémarrage (échéance passée : reprise à la fin de la stabilisation) ; chemin identique à une activation manuelle, l’état voulu est réappliqué.
   - Activer ou désactiver à la main (interrupteur, carte, `set_enabled`) efface l’échéance ; annuler = activer. Une désactivation manuelle est une pause sans fin.

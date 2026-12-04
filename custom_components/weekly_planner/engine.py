@@ -96,6 +96,15 @@ RESYNC_CALL_TIMEOUT_S = 30.0  # longest wait for one command before moving on
 CONDITION_POLL = timedelta(minutes=1)  # re-read of the conditions HA cannot follow (time, sun, template, ``for:``)
 RETRY_STEPS = (1, 2, 5, 10, 15)  # minutes after a failed service call, then give up
 UNAVAILABLE = ("unavailable", "unknown")
+# Their state is the time of the last activation: ``unknown`` until the first one, and they can be activated.
+STATELESS_DOMAINS = ("button", "input_button", "scene")
+
+
+def blocking_states(action: dict, target: str) -> tuple[str, ...]:
+    """States of the actual target that keep a command from being sent."""
+    if action.get("target_entity_id") or target.split(".")[0] in STATELESS_DOMAINS:
+        return ("unavailable",)
+    return UNAVAILABLE
 CONDITION_GAP = timedelta(seconds=1)  # condition changes are read at most this often (a chatty sensor, spec § 21)
 CONDITION_WAIT_MAX = timedelta(minutes=10)  # longest startup wait of a first condition read (spec § 5.6)
 FOR_MARGIN = timedelta(seconds=1)
@@ -993,7 +1002,7 @@ class PlannerEngine:
             rt = self.rt(owner)
             action = rt.get("target") or {}
             explicit = action.get("target_entity_id")
-            unavailable = ("unavailable",) if explicit else UNAVAILABLE
+            unavailable = blocking_states(action, explicit or owner)
             if (
                 (explicit or owner) == entity_id and rt.get("pending")
                 and new.state not in unavailable
@@ -1217,9 +1226,13 @@ class PlannerEngine:
                            "at": occ.end.isoformat(), "label": slot["end_label"], "action": end_action}
             due.append((moment, eid, action, end))
 
+        resumed = {pid: self.store.parse(at) for pid, at in (self.store.runtime.get("resumed") or {}).items()}
+
         def events(program: dict, occ, slot: dict, after: datetime, starts: bool) -> list[tuple[datetime, str]]:
             if not occ.runs or ctx.gates.skipped(program, slot, occ):
                 return []
+            if (since_resume := resumed.get(program["id"])) and occ.start < since_resume:
+                starts = False
             found = []
             overdue = (late and occ.start <= now and (occ.end is None or occ.end > now)
                        and ctx.gates.key(program, slot, occ.start) in late)
@@ -1255,6 +1268,8 @@ class PlannerEngine:
                 for moment, _index, eid, slot, event, occ in found:
                     due_for(program, eid, slot, moment, event, occ)
         await self._send_due(due)
+        for pid in [pid for pid in resumed if pid not in excluded]:
+            self.store.runtime["resumed"].pop(pid, None)
         for prt in self.store.runtime["programs"].values():
             if prt.pop("skip_consumed", False):
                 prt.pop("skip_at", None)
@@ -1353,7 +1368,7 @@ class PlannerEngine:
         self._cancel_task(entity_id)
         target_entity_id = action.get("target_entity_id", entity_id)
         state = self.hass.states.get(target_entity_id)
-        unavailable = ("unavailable",) if action.get("target_entity_id") else UNAVAILABLE
+        unavailable = blocking_states(action, target_entity_id)
         if state is None or state.state in unavailable:
             if not oneshot:
                 rt["pending"] = True
@@ -1640,7 +1655,7 @@ class PlannerEngine:
                                 start=expected.start.isoformat() if expected.start else None)
                     target = expected.action.get("target_entity_id", eid)
                     state = self.hass.states.get(target)
-                    unavailable = ("unavailable",) if expected.action.get("target_entity_id") else UNAVAILABLE
+                    unavailable = blocking_states(expected.action, target)
                     if program_id is not None and expected.program_id != program_id:
                         item["reason"] = "other_program"
                     elif state is None or state.state in unavailable:
@@ -1709,7 +1724,8 @@ class PlannerEngine:
         program = self.store.program(program_id)
         if not program:
             return
-        paused = program.get("paused_until") is not None
+        program_paused_until = program.get("paused_until")
+        paused = program_paused_until is not None
         if not keep_pause:
             program.pop("paused_until", None)
         if program.get("enabled", True) == enabled:
@@ -1721,6 +1737,10 @@ class PlannerEngine:
         entities = [e["entity_id"] for e in program["entities"]]
         defaults = {eid: self.resolve(program, eid, default_label(program, eid)) for eid in entities}
         program["enabled"] = enabled
+        if enabled:  # one-shots missed while suspended are never replayed: starts count from the resume on
+            now = dt_util.utcnow()
+            until = dt_util.parse_datetime(program_paused_until) if program_paused_until else None
+            self.store.runtime.setdefault("resumed", {})[program_id] = min(until or now, now).isoformat()
         self.store.save_config()
         self._sync_pauses()
         if not self._ready:

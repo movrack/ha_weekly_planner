@@ -279,3 +279,25 @@ async def test_start_stop_end_is_the_next_action_after_the_start(hass, hass_stor
     assert status["next_actions"][CLIMATE]["label"] == "t19"
     assert status["committed_ends"] == [{"entity_id": CLIMATE, "at": local(26, 11, 0).astimezone(dt_util.UTC).isoformat(),
                                          "label": "t19", "slot_id": "car"}]
+
+
+async def test_a_one_shot_missed_during_a_timed_pause_is_not_run_at_resume(hass, hass_storage, freezer):
+    rec = Recorder(hass)
+    one = program(slots=[slot("shot", "10:30", None, "t21")], default=None)
+    engine = await setup(hass, hass_storage, freezer, [one], local(26, 10, 0))
+    await engine.async_pause("office", None, 1)
+    await go_to(hass, freezer, local(26, 11, 0))
+    assert _temps(rec) == []
+    await go_to(hass, freezer, local(27, 10, 30))
+    assert _temps(rec) == [21]  # the next occurrence runs
+
+
+async def test_a_one_shot_missed_while_suspended_is_not_run_when_switched_on_again(hass, hass_storage, freezer):
+    rec = Recorder(hass)
+    one = program(slots=[slot("shot", "10:30", None, "t21")], default=None)
+    engine = await setup(hass, hass_storage, freezer, [one], local(26, 10, 0))
+    await engine.async_set_enabled("office", False)
+    await go_to(hass, freezer, local(26, 11, 0))
+    await engine.async_set_enabled("office", True)
+    await hass.async_block_till_done()
+    assert _temps(rec) == []
