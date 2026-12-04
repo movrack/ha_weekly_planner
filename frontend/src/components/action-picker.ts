@@ -48,8 +48,13 @@ export class WpActionPicker extends LitElement {
   }
 
   private _setTarget(target?: string): void {
-    if (this.action?.kind === "service" && this.action.target_entity_id === target) return;
-    this._emit({ kind: "service", service: "", ...(target !== undefined ? { target_entity_id: target } : {}) });
+    const current = this.action?.kind === "service" ? this.action : undefined;
+    if (current && current.target_entity_id === target) return;
+    // the chosen action stays while the new target may still take it (not picked yet, or of the same domain)
+    const to = target === undefined ? this.entityId : target;
+    const keeps = Boolean(current?.service) && (to === "" || current!.service.split(".")[0] === to.split(".")[0]);
+    const { target_entity_id: _old, ...rest } = current ?? { kind: "service" as const, service: "" };
+    this._emit({ ...(keeps ? rest : { kind: "service" as const, service: "" }), ...(target !== undefined ? { target_entity_id: target } : {}) });
   }
 
   updated(): void {

@@ -1,11 +1,23 @@
 // Shared fixtures of the "Edit in YAML" tests: a house with two thermostats and a cover, its settings, and the program of
 // the example shared with Python (tests/fixtures/yaml_formats.json).
-import shared from "../../../../tests/fixtures/yaml_formats.json";
+// @ts-ignore: no Node types in the card; tests run under Node
+import { existsSync, readFileSync } from "node:fs";
+// @ts-ignore: idem
+import { dirname, join } from "node:path";
 import type { HomeAssistant, Label, Program, Slot } from "../../types";
 import type { Converted, YamlContext } from "../../yaml-forms";
 import { ids, sl } from "./edits";
 
-export const formats = shared;
+// Looked up from here upwards: the mutation runner copies the card alone into a sandbox, one level deeper.
+// @ts-ignore: idem
+function sharedFile(from: string = process.cwd()): string {
+  const file = join(from, "tests", "fixtures", "yaml_formats.json");
+  if (existsSync(file)) return file;
+  if (dirname(from) === from) throw new Error("tests/fixtures/yaml_formats.json not found");
+  return sharedFile(dirname(from));
+}
+
+export const formats = JSON.parse(readFileSync(sharedFile(), "utf-8"));
 
 const climate = (id: string) => ({ entity_id: id, state: "heat", attributes: {}, last_changed: "" });
 

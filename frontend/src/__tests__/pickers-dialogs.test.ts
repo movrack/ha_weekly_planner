@@ -98,7 +98,7 @@ describe("wp-action-picker", () => {
     expect(flat(el.render())).not.toContain("wp-collapse open");
     find(el.render(), "click", "opts").fn();
     find(el.render(), "change", "action-target-mode").fn({ target: { value: "other" } });
-    expect(seen[0]).toEqual({ kind: "service", service: "", target_entity_id: "" });
+    expect(seen[0]).toEqual({ kind: "service", service: "climate.turn_off", target_entity_id: "" });
     const ext = picker({ action: { kind: "service", service: "climate.turn_off", target_entity_id: "climate.t" } });
     const r = ext.el.render();
     expect(flat(r)).toContain("wp-entity-picker");
@@ -107,7 +107,7 @@ describe("wp-action-picker", () => {
     find(r, "wp-change", "wp-entity-picker").fn({ stopPropagation() {}, detail: "climate.x" });
     expect(ext.seen[0].target_entity_id).toBe("climate.x");
     find(r, "change", "action-target-mode").fn({ target: { value: "device" } });
-    expect(ext.seen[1]).toEqual({ kind: "service", service: "" });
+    expect(ext.seen[1]).toEqual({ kind: "service", service: "climate.turn_off" });
   });
   it("edits service data with the plain field and drops empty values", () => {
     const { el, seen } = picker({ action: { kind: "service", service: "climate.set_temperature", data: { temperature: 20, label: "x" } } });

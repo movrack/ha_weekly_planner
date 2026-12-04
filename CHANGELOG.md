@@ -26,6 +26,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Third kind of schedule, **With an end setting** (#93), after "At this time only" and "Until a time": one setting is sent at the start and another one at the end (for example start, then stop, a car's climatization), instead of the rest of the time. Same time rules as a schedule with an end (fixed or sun time, random delay, next day, minimum length, no overlap). Conditions and a pause block the start only; once the start went out, the end is committed, stored (it survives a restart) and goes out at its time even after a mode change, an edit or switching the program off. The bar shows one segment in the two colours, named "Start → End". New optional slot key `end_label`; existing schedules are unchanged. EN and FR.
 
 ### Fixed
+
+- Development only: security updates of Pillow (forced to 13.0.0), cross-spawn, qs and minimatch; the card mutation tests start again.
+- Setting form: choosing another entity of the same kind keeps the chosen action.
+- Day chart: time labels no longer overlap on a narrow screen.
+- French: the card picker description is translated and condition sentences read “name : state”.
+- Compare view: names are no longer cut down to “de la chambre”.
+- Resend screen: actions are shown with their Home Assistant name.
 - A button, input button or scene that has never been activated is now activated by its schedule.
 - A one-time action missed during a pause, or while the program was off, no longer runs when the program resumes.
 - Schedule form: today's heating anticipation is shown for a schedule repeated on several days.

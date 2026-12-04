@@ -197,7 +197,8 @@ describe("rendering when zoomed", () => {
     c._zoom = { from: 480, to: 600 };
     const html = flat(tpl(c));
     expect(html).toContain("08:00");
-    expect(html).toContain("08:15");
+    expect(html).toContain("08:30");
+    expect(html).not.toContain("08:15"); // 320 px: fewer labels, none touching
     expect(html).toContain('clipPath id="plot"');
     expect(html).toContain("url(#plot)");
     const full = flat(tpl(chart()));

@@ -183,7 +183,7 @@ précédente** et **Période suivante** déplacent d’une fenêtre, sans change
 30 minutes. La page défile toujours verticalement. Un simple toucher qui ne termine pas un geste ouvre l’historique de
 Home Assistant pour l’appareil.
 
-<a href="images/guide/carte-graphique-zoom.png"><img src="images/guide/carte-graphique-zoom.png" width="320" alt="Le graphique de la veille zoomé de 6 h à 10 h, avec le bouton Revenir au jour sélectionné." /></a>
+<a href="images/guide/carte-graphique-zoom.png"><img src="images/guide/carte-graphique-zoom.png" width="320" alt="Le graphique du jour zoomé de 6 h à 10 h, avec le bouton Revenir au jour sélectionné." /></a>
 
 ### Les conditions sur les barres
 

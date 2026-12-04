@@ -64,7 +64,8 @@ export function commonWordPrefix(names: string[]): (name: string) => string {
   while (unique.length > 1 && words.every((w) => w.length > n + 1 && w[n].toLowerCase() === words[0][n].toLowerCase())) n++;
   if (!n) return (name) => name;
   const cut = (name: string) => name.split(/\s+/).slice(n).join(" ");
-  return new Set(unique.map(cut)).size === unique.length ? cut : (name) => name;
+  const dangling = (name: string) => /^(de|du|des|d[’']|à|au|aux|la|le|les|l[’']|of|the)(\s|$|(?<=[’']))/i.test(cut(name));
+  return new Set(unique.map(cut)).size === unique.length && !unique.some(dangling) ? cut : (name) => name;
 }
 
 @customElement("weekly-planner-card")

@@ -26,5 +26,9 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.0.5"
+  },
+  "overrides": {
+    "qs": "^6.16.1",
+    "minimatch": "^11.0.8"
   }
 }

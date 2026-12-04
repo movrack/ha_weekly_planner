@@ -374,4 +374,39 @@ export default {
     if (await confirm.count()) { await confirm.first().click(); await wait(3000); }
     await snap();
   },
+
+  's29-program-conditions': async ({ page, snap }) => {
+    const conditions = [{ condition: 'state', entity_id: 'binary_sensor.fenetre_du_salon', state: 'off' },
+      { condition: 'numeric_state', entity_id: 'sensor.temperature_exterieure', below: 18 }];
+    await withProgram(page, SALON, (p) => { p.conditions = conditions; }, async () => {
+      await openSheet(page, SALON);
+      await scrollTo(page.getByRole('heading', { name: 'Conditions du programme' }), 'center');
+      await snap();
+    });
+  },
+
+  'carte-graphique-zoom': async ({ page, snap }) => {
+    // This morning, from 6 h to 10 h, with a temperature curve and the window of the room (run after 10 h).
+    // Not yesterday: Home Assistant answers nothing for days older than its start, even with injected history.
+    await withProgram(page, SALON, (p) => {
+      p.entities[0].chart_sources = [{ entity_id: 'sensor.temperature_du_salon', kind: 'numeric' },
+        { entity_id: 'binary_sensor.fenetre_du_salon', kind: 'states' }];
+    }, async () => {
+      await salonCard(page);
+      const chart = page.getByRole('button', { name: /^Graphique du jour/ }).first();
+      await chart.click(); await wait(3000);
+      await page.evaluate(() => {
+        const find = (root) => { for (const e of root.querySelectorAll('*')) {
+          if (typeof e._setZoom === 'function') return e;
+          const inner = e.shadowRoot && find(e.shadowRoot);
+          if (inner) return inner;
+        } return null; };
+        find(document)._setZoom({ from: 360, to: 600 }); // minutes from midnight
+      });
+      await wait(6000);
+      await page.evaluate(() => document.activeElement?.blur());
+      await scrollTo(chart, 'center');
+      await snap();
+    });
+  },
 };

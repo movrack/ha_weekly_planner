@@ -329,7 +329,7 @@ async def test_options_step_lists_the_plan_then_sends_on_validation(hass, hass_s
     result = await flow.async_configure(result["flow_id"], {"next_step_id": "resync"})
     assert result["type"] is FlowResultType.FORM and result["step_id"] == "resync"
     plan = result["description_placeholders"]["plan"]
-    assert "cover.s1" in plan and "cover.s2" in plan and "cover.close_cover" in plan
+    assert "cover.s1" in plan and "cover.s2" in plan and "Close cover" in plan
     await hass.async_block_till_done()
     assert rec.calls == []  # nothing sent before the confirmation
     result = await flow.async_configure(result["flow_id"], {})
@@ -884,3 +884,9 @@ async def test_apply_now_does_not_read_a_decided_slot_a_second_time(hass, hass_s
     hass.states.async_set(HOME, "on")
     plan = await engine.async_plan_resync()
     assert decision_of(engine) == "skipped" and not sent_slot(plan)
+
+
+async def test_action_names_are_empty_without_anything_to_send(hass):
+    from custom_components.weekly_planner.messages import async_action_names
+    assert await async_action_names(hass, []) == {}
+    assert await async_action_names(hass, [{"send": True, "action": {"kind": "scene", "scene": "scene.a"}}]) == {}
