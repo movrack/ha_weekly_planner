@@ -16,7 +16,7 @@ from .store import PlannerStore
 ISSUE = "conditions_migrated"
 INVALID_ISSUE = "invalid_conditions"
 SHOWN = "conditions_notice_shown"  # runtime flag
-WIKI_URL = "https://github.com/movrack/ha_weekly_planner/wiki"
+WIKI_URL = "https://github.com/movrack/ha_weekly_planner/wiki/Guide-conditions"
 NONE = "—"
 
 
