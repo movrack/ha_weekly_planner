@@ -54,8 +54,6 @@ Dans l’horaire, **Anticipation aujourd’hui** donne la phrase du jour (« Auj
 
 ## À savoir
 
-- Pour un horaire répété sur plusieurs jours, **Anticipation aujourd’hui** peut manquer dans le formulaire : la barre
-  du jour et le **Graphique du jour** montrent alors l’anticipation.
 - Le **dégradé plein** n’apparaît que dans l’heure qui précède l’horaire (la durée de **Anticipation maximale**), et
   seulement si la pièce est plus froide que la température demandée. Pièce déjà chaude : pas d’avance, donc pas de dégradé, mais un **repère** arrondi au début de l’horaire (légende : **Petit repère arrondi : pas d’avance nécessaire (la pièce est déjà assez chaude)**) ; il est creux, en pointillés, quand c’est une estimation. Le graphique du jour montre le même repère, et le formulaire de l’horaire dit « Aucune avance nécessaire : la pièce est déjà assez chaude pour… ».
 - Avant cela, les barres montrent un **dégradé pâle** en pointillés : une estimation d’IHP pour les 24 prochaines heures, recalculée
