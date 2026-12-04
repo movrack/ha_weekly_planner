@@ -5,7 +5,7 @@ export const DASHBOARD = 'maison-demo';
 
 export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function openPage(browser, { width, height }) {
+export async function openPage(browser, { width, height }, token = TOKEN) {
   const context = await browser.newContext({
     viewport: { width, height }, colorScheme: 'dark', deviceScaleFactor: 1,
     locale: 'fr-FR', timezoneId: 'Europe/Brussels', reducedMotion: 'reduce',
@@ -14,7 +14,7 @@ export async function openPage(browser, { width, height }) {
     localStorage.setItem('hassTokens', JSON.stringify({ access_token: token, token_type: 'Bearer', expires_in: 1e9,
       hassUrl: base, clientId: base + '/', expires: Date.now() + 1e12, refresh_token: '' }));
     localStorage.setItem('selectedLanguage', '"fr"');
-  }, [TOKEN, BASE]);
+  }, [token, BASE]);
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   return { context, page };
@@ -29,14 +29,29 @@ export async function go(page, url, ms = 4000) {
 export const ws = (page, message) =>
   page.evaluate((m) => document.querySelector('home-assistant').hass.callWS(m), message);
 
-export async function rest(path, body) {
+export async function rest(path, body, method = body ? 'POST' : 'GET') {
   const response = await fetch(BASE + path, {
-    method: body ? 'POST' : 'GET',
+    method,
     headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
     body: body && JSON.stringify(body),
   });
   if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
   return response.json();
+}
+
+// Access token of another user of the throwaway instance.
+export async function login(username, password) {
+  const client = `${BASE}/`;
+  const post = async (path, body, form = false) => {
+    const response = await fetch(BASE + path, { method: 'POST',
+      headers: { 'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json' },
+      body: form ? new URLSearchParams(body).toString() : JSON.stringify(body) });
+    if (!response.ok) throw new Error(`${path}: ${response.status}`);
+    return response.json();
+  };
+  const flow = await post('/auth/login_flow', { client_id: client, handler: ['homeassistant', null], redirect_uri: client });
+  const { result } = await post(`/auth/login_flow/${flow.flow_id}`, { client_id: client, username, password });
+  return (await post('/auth/token', { grant_type: 'authorization_code', code: result, client_id: client }, true)).access_token;
 }
 
 export const data = (page) => ws(page, { type: 'weekly_planner/get' });

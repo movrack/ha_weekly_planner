@@ -3,7 +3,7 @@ import { DASHBOARD, data, go, rest, save, slot, wait, week, ws } from './lib.mjs
 
 const call = (service, values = {}) => ({ kind: 'service', service, data: values });
 
-async function setIntegrationOptions() {
+export async function setIntegrationOptions(extra = {}) {
   const entry = (await rest('/api/config/config_entries/entry')).find((e) => e.domain === 'weekly_planner');
   const flow = (await rest('/api/config/config_entries/options/flow', { handler: entry.entry_id })).flow_id;
   const path = `/api/config/config_entries/options/flow/${flow}`;
@@ -15,6 +15,7 @@ async function setIntegrationOptions() {
     else if (field.default !== undefined) values[field.name] = field.default;
   }
   values[section] = { mode_selector: 'input_select.mode_maison', holiday_entity: 'input_boolean.jour_ferie', holiday_invert: false };
+  Object.assign(values, extra);
   let result = await rest(path, values);
   if (result.step_id === 'default_mode') result = await rest(path, { default_mode: 'Maison' });
   if (result.type !== 'create_entry') throw new Error(`options flow: ${JSON.stringify(result)}`);

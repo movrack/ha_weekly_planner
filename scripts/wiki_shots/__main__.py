@@ -24,6 +24,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 import check  # sibling module: this folder is run as a script
+import history
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -144,6 +145,7 @@ def shoot(names: list[str], out: Path, hass: str) -> int:
                 wait_until_up(onboard, process)
                 env = {**os.environ, "WIKI_SHOTS_URL": base,
                        "WIKI_SHOTS_TOKEN": onboard_instance(onboard)}
+                history.inject(config)
                 return subprocess.run(
                     ["node", str(HERE / "shoot.mjs"), str(out), json.dumps(names)],
                     env=env, check=False).returncode

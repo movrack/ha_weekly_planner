@@ -29,7 +29,8 @@ try {
     const { context, page } = await openPage(browser, { ...REFERENCE, ...entry });
     try {
       await go(page, '/profile', 500);
-      await shots[name]({ page, snap: () => page.screenshot({ path: join(out, `${name}.png`) }) });
+      const path = join(out, `${name}.png`);
+      await shots[name]({ page, snap: Object.assign(() => page.screenshot({ path }), { path }) });
       console.log(`shot ${name}`);
     } catch (error) {
       failed.push(name);
