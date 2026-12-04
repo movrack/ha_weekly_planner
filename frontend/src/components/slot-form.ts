@@ -427,7 +427,9 @@ export class WpSlotForm extends LitElement {
     const ids = this.entityIds.length ? this.entityIds : devicesOf(this.program);
     if (!hasThermostat(ids)) return nothing;
     const view = this.data.anticipation;
-    const planned = earlyPredictions(slotPredictions(view?.predictions, slot.id, ids));
+    // a schedule repeated on several days has one slot per day: today's prediction may belong to any of them
+    const slotIds = [...new Set([slot.id, ...Object.values(this.group.ids)])];
+    const planned = earlyPredictions(slotIds.flatMap((id) => slotPredictions(view?.predictions, id, ids)));
     const zone = this.hass.config?.time_zone ?? "UTC";
     return html`<section class="ant">
       <wp-anticipation-choice uid="ant-slot" inherit="program" .program=${this.program} .hass=${this.hass} .view=${view} .value=${slot.anticipation} ?disabled=${this.disabled} .reason=${this.reason}
