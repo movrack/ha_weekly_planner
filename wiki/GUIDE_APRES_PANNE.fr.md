@@ -2,7 +2,7 @@ Français
 
 # Après une panne
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0.
 
 **À quoi ça sert :** après une coupure de courant, un redémarrage ou une panne du réseau des appareils, remettre
 chaque appareil dans l’état que ses programmes prévoient maintenant. Exemple : les volets sont restés ouverts

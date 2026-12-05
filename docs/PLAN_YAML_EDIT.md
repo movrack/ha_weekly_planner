@@ -1,8 +1,6 @@
 # Plan — « Modifier en YAML » (#132)
 
-État (2026-12-03) : T0 à T8 faits sur `feat/132-yaml-edit` (non commité), relectures c3po, mamy, ally corrigées ;
-décisions 8 et 9 appliquées ; reste : revue finale, commit. Branche partie de
-`feat/62-ha-conditions`.
+État (2026-12-05) : livré avec la version 0.31.0 ; restent les essais humains (mobile, lecteur d’écran), suivis dans #132.
 
 ## Décisions du mainteneur
 

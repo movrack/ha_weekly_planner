@@ -2,7 +2,7 @@ Français
 
 # Vacances scolaires
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0.
 
 **À quoi ça sert :** pendant les vacances scolaires, tous les programmes passent sur leurs horaires « Vacances
 scolaires » (volets ouverts plus tard, chauffage de la journée…), et reviennent à « Jour travaillé » ensuite.

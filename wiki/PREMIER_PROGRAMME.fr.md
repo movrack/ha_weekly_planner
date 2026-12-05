@@ -2,7 +2,7 @@ Français
 
 # Premier programme
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0.
 
 Pour suivre cette page, Weekly Planner est installé, l’entrée **Weekly Planner** est dans la barre latérale et
 sa carte est sur un tableau de bord ([Installer et mettre à jour](INSTALLER_METTRE_A_JOUR.fr.md)). Par défaut,

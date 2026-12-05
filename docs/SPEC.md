@@ -1020,7 +1020,7 @@ Vocabulaire : voir `GLOSSARY.md` (« mode » seulement ; « profil » et « sais
 - [x] **Carte** : le mode actif s'affiche **une seule fois en haut**, en texte non touchable (une fois aussi dans une liste) ; rien s'il n'y a qu'un mode. « Aucun horaire pour ce mode » sous un programme concerné. Plus de choix de mode sur la carte.
 - [x] **Écran des horaires** : ouvre sur le mode actif ; choix de mode en haut ; « Ce mode n'est pas actif » pour un autre mode ; « Reprendre les horaires d’un autre mode » (confirmation si le mode ouvert a déjà des horaires). Plus d'ajout, copie ni renommage de mode dans les réglages du programme.
 - [x] **Fichier de configuration** (code et documentation faits) : `mode_selector` (global) et option par défaut ; par programme `modes: {nom: [...]}`. Mettre à jour `AI_GUIDE.md`, `example.yml`, `llms.txt`, les README et le wiki (MODES.md, GUIDE.fr.md).
-- [ ] Mêmes droits que l'interrupteur de programme (tous, sauf option `admin_only`). **Non fait** : le choix du sélecteur et du mode par défaut, la résolution d'un mode « sans option » et le défaire d'un renommage sont réservés aux administrateurs (`websocket.py`, `ws_set_mode`, `ws_resolve_mode`, `ws_undo_mode_rename`) ; l'enregistrement des horaires d'un mode suit `admin_only`. Écart à trancher par le propriétaire (voir DECISIONS).
+- [x] Mêmes droits que l'enregistrement d'un programme (tout le monde, sauf option `admin_only`) pour le sélecteur, le mode par défaut et le suivi des renommages (décision du 2026-11-09, `websocket.py`, `_editor_engine`).
 - [x] **Un mode suit un autre** (ADR 0002) : par programme et par mode, `follows: <mode>` (renvoi dynamique, un seul cran, ni chaîne, ni boucle, pas soi-même ; un mode qui suit n'a pas d'horaires propres). Commande `weekly_planner/program/mode_follow {program_id, mode, follows|null}` (`null` = arrêter de suivre avec copie). Écran des horaires : champ « Ce mode suit », « suit <source> » sur l'onglet, confirmation avant de supprimer des horaires propres, choix « Modifier <source> » ou « Arrêter de suivre » à l'édition ; barres de la carte en lecture seule pour un mode actif qui suit. Source supprimée : copie des derniers horaires + avertissement (`mode.follow_lost`) ; renommage : les `follows` suivent. Fichier : `modes: {nom: {follows: autre}}`.
 - [x] **Écran des horaires, onglets de mode** : vrai tab (`tablist`/`tab`, état sélectionné souligné, plus de coche), pastille « Actif » sur le mode actif, bandeau d'avertissement « Ce mode n'est pas actif » avec le pourquoi (mode actif, sélecteur, mode édité).
 - Hors périmètre : calendrier automatique de saisons (une bascule automatique passe par une automatisation sur le sélecteur).
@@ -1211,7 +1211,7 @@ et passage de ces tests. Weekly n'appelle jamais IHP et applique toujours ses tr
 
 ## 40. Anticipation du chauffage (#95)
 
-Contrat approuvé et liste d’avancement : `docs/PLAN_HEATING_ANTICIPATION.md` tant que le travail est en cours ; décisions durables dans DECISIONS (2026-11-25).
+Décisions durables dans DECISIONS (2026-11-25).
 
 - [x] Calcul IHP facultatif et correspondance thermostat → appareil ; aucune dépendance obligatoire, aucune écriture extérieure.
 - [x] Activation globale (automatique), anticipation maximale, choix par programme et par horaire (automatique, fixe, désactivée) avec héritage.
@@ -1231,7 +1231,7 @@ L’anticipation est une exception explicite au §5.3 : un changement extérieur
 
 ## 41. Conditions au format Home Assistant (#62)
 
-Contrat : § 5.6. Plan de travail : `docs/PLAN_HA_CONDITIONS.md` tant que le travail est en cours ; décisions durables dans DECISIONS (2026-12-01 et suite).
+Contrat : § 5.6. Décisions durables dans DECISIONS (2026-12-01 et suite).
 
 - [x] Convertisseur de l'ancien format, sauvegarde, version mineure 5 du stockage, import du miroir YAML, avis Réparations unique, option `debounce_min` retirée.
 - [x] Livre des décisions du jour (clé programme, horaire, date locale), purge après 2 jours, héritage des morceaux d'un horaire coupé ou découpé.

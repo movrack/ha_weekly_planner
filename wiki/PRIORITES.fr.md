@@ -2,7 +2,7 @@ Français
 
 # Les priorités : quel programme commande l’appareil
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0.
 
 **À quoi ça sert :** comprendre ce qui se passe quand **deux programmes visent le même appareil**, et choisir
 lequel passe en premier.

@@ -2,7 +2,7 @@ Français
 
 # Configuration
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0.
 
 Cette page est la référence des réglages : chaque option est décrite **ici, une seule fois**. Pour la faire
 pas à pas, les pages du [Guide](GUIDE.fr.md) disent comment.

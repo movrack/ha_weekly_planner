@@ -2,7 +2,7 @@ Français
 
 # Les réglages et leurs actions
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0.
 
 Un **réglage** donne un nom à ce que l’appareil doit faire : **Confort = 20 °C**, **Ouvert**, **Éco**… Les horaires
 disent seulement *quand* l’utiliser. Cette page explique comment créer un réglage et choisir ce qu’il commande, puis

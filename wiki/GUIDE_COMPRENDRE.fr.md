@@ -2,7 +2,7 @@ Français
 
 # Comprendre ce qui s’est passé
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0.
 
 **À quoi ça sert :** savoir ce que Weekly Planner a demandé à un appareil, ce qui était prévu, et ce que
 l’appareil a vraiment fait. Exemple : le salon était froid hier soir, pourquoi ?
@@ -70,7 +70,7 @@ fenêtre et le capteur de température de la pièce au graphique du thermostat.
 5. Pour une entité à états (fenêtre, porte, présence), cocher les **États à mettre en évidence**, par exemple
    **Ouvert** : chaque état coché a sa couleur et les autres restent neutres.
 
-<a href="images/guide/guide-graphique-sources.png"><img src="images/guide/guide-graphique-sources.png" width="320" alt="La fenêtre des horaires à deux colonnes : le graphique avec la température, la bande de la fenêtre ouverte et les Options du graphique." /></a>
+<a href="images/guide/guide-graphique-sources.png"><img src="images/guide/guide-graphique-sources.png" width="320" alt="La fenêtre des horaires à deux colonnes : le graphique avec la température, la bande de la fenêtre et les Options du graphique." /></a>
 
 Les choix s’enregistrent tout seuls (« Enregistrement… » puis « Enregistré ») et valent pour cet appareil dans ce
 programme, sur la carte comme dans la fenêtre. La croix **Retirer … du graphique** retire seulement la source du
