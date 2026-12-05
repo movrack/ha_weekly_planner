@@ -5,9 +5,9 @@ export const DASHBOARD = 'maison-demo';
 
 export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function openPage(browser, { width, height }, token = TOKEN) {
+export async function openPage(browser, { width, height, scale = 1 }, token = TOKEN) {
   const context = await browser.newContext({
-    viewport: { width, height }, colorScheme: 'dark', deviceScaleFactor: 1,
+    viewport: { width, height }, colorScheme: 'dark', deviceScaleFactor: scale,
     locale: 'fr-FR', timezoneId: 'Europe/Brussels', reducedMotion: 'reduce',
   });
   await context.addInitScript(([token, base]) => {
@@ -26,8 +26,9 @@ export async function go(page, url, ms = 4000) {
   await wait(ms);
 }
 
-export const ws = (page, message) =>
-  page.evaluate((m) => document.querySelector('home-assistant').hass.callWS(m), message);
+export const ws = (page, message) => page.evaluate((m) => document.querySelector('home-assistant').hass.callWS(m)
+  // A refused command rejects with a plain object, which would only print « Object ».
+  .catch((error) => { throw new Error(`${m.type}: ${JSON.stringify(error)}`); }), message);
 
 export async function rest(path, body, method = body ? 'POST' : 'GET') {
   const response = await fetch(BASE + path, {

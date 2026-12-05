@@ -41,6 +41,12 @@ input_number:
     max: 100
     step: 0.1
     initial: 0
+input_button:
+  position_salon:
+    name: Favori salon
+  position_cuisine:
+    name: Favori cuisine
+
 input_boolean:
   chaudiere_salon:
     name: sim chaudiere_salon

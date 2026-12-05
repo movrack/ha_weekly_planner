@@ -39,7 +39,7 @@ def test_images_not_yet_ported_do_not_fail_the_check() -> None:
 def test_manifest_matches_the_shot_functions() -> None:
     manifest = check.load_manifest()
     names = [entry["name"] for entry in manifest]
-    source = (SHOTS / "shots.mjs").read_text()
+    source = "".join((SHOTS / name).read_text() for name in ("shots.mjs", "shots-screens.mjs"))
     assert len(names) == len(set(names))
     assert set(names) == set(re.findall(r"^  '([\w-]+)': async", source, re.MULTILINE))
-    assert all(set(entry) <= {"name", "width", "height"} for entry in manifest), json.dumps(manifest)
+    assert all(set(entry) <= {"name", "width", "height", "scale"} for entry in manifest), json.dumps(manifest)
