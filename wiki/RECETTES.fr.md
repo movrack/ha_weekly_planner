@@ -2,7 +2,7 @@ Français
 
 # Recettes
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 Des exemples de maison réelle, à recopier : une recette par page, avec ses étapes dans l’ordre. Les noms d’entités
 (`climate.salon`, `sensor.pluviometre_24h`…) sont des exemples : mettez ceux de votre installation.
@@ -16,6 +16,10 @@ Des exemples de maison réelle, à recopier : une recette par page, avec ses ét
 - [Chauffe-eau en heures creuses](RECETTE_CHAUFFE_EAU.fr.md)
 - [Arrosage du jardin](RECETTE_ARROSAGE.fr.md) : trois matins par semaine, pas les jours de pluie.
 - [Chambre d’enfant : une veilleuse la nuit](RECETTE_VEILLEUSE_ENFANT.fr.md)
+- [Voiture préchauffée le samedi avant le club](RECETTE_VOITURE_CHAUFFEE.fr.md) : à 10 h 30, sous 10 °C dehors.
+- [Anticipation du chauffage pour être à la bonne température à l’heure](RECETTE_ANTICIPATION_CHAUFFAGE.fr.md) : IHP calcule l’avance.
+- [Le thermostat du bureau lu par Intelligent Heating Pilot](RECETTE_PLANNING_PUBLIE.fr.md) : IHP calcule l’avance,
+  Weekly Planner reste l’exécutant.
 
 ## Le mode de la maison
 

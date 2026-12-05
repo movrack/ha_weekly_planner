@@ -1,0 +1,180 @@
+input_number:
+  temp_salon:
+    name: sim temp_salon
+    min: -20
+    max: 100
+    step: 0.1
+    initial: 19.4
+  temp_bureau:
+    name: sim temp_bureau
+    min: -20
+    max: 100
+    step: 0.1
+    initial: 16.2
+  temp_ext:
+    name: sim temp_ext
+    min: -20
+    max: 100
+    step: 0.1
+    initial: 6.5
+  pluie:
+    name: sim pluie
+    min: -20
+    max: 100
+    step: 0.1
+    initial: 0.8
+  pos_volet_salon:
+    name: sim pos_volet_salon
+    min: -20
+    max: 100
+    step: 0.1
+    initial: 100
+  pos_volet_cuisine:
+    name: sim pos_volet_cuisine
+    min: -20
+    max: 100
+    step: 0.1
+    initial: 100
+  pos_volet_chambre:
+    name: sim pos_volet_chambre
+    min: -20
+    max: 100
+    step: 0.1
+    initial: 0
+input_boolean:
+  chaudiere_salon:
+    name: sim chaudiere_salon
+    initial: false
+  chaudiere_bureau:
+    name: sim chaudiere_bureau
+    initial: false
+  vanne:
+    name: sim vanne
+    initial: false
+  fenetre_salon:
+    name: sim fenetre_salon
+    initial: false
+  jour_ferie:
+    name: Jour férié
+    initial: false
+input_select:
+  mode_maison:
+    name: Mode maison
+    options: [Maison, Absent, Vacances]
+    initial: Maison
+
+climate:
+  - platform: generic_thermostat
+    name: Thermostat du salon
+    unique_id: th_salon
+    heater: input_boolean.chaudiere_salon
+    target_sensor: sensor.temperature_du_salon
+    min_temp: 7
+    max_temp: 30
+    target_temp: 17
+    initial_hvac_mode: heat
+    target_temp_step: 0.5
+    comfort_temp: 20
+    eco_temp: 17
+  - platform: generic_thermostat
+    name: Thermostat du bureau
+    unique_id: th_bureau
+    heater: input_boolean.chaudiere_bureau
+    target_sensor: sensor.temperature_du_bureau
+    min_temp: 7
+    max_temp: 30
+    target_temp: 17
+    initial_hvac_mode: heat
+    target_temp_step: 0.5
+    comfort_temp: 20
+    eco_temp: 17
+
+template:
+  - sensor:
+      - name: Température du salon
+        unique_id: t_salon
+        unit_of_measurement: '°C'
+        device_class: temperature
+        state_class: measurement
+        state: "{{ states('input_number.temp_salon') }}"
+      - name: Température du bureau
+        unique_id: t_bureau
+        unit_of_measurement: '°C'
+        device_class: temperature
+        state_class: measurement
+        state: "{{ states('input_number.temp_bureau') }}"
+      - name: Température extérieure
+        unique_id: t_ext
+        unit_of_measurement: '°C'
+        device_class: temperature
+        state_class: measurement
+        state: "{{ states('input_number.temp_ext') }}"
+      - name: Pluviomètre 24h
+        unique_id: pluie24
+        unit_of_measurement: 'mm'
+        device_class: precipitation
+        state: "{{ states('input_number.pluie') }}"
+  - binary_sensor:
+      - name: Fenêtre du salon
+        unique_id: fen_salon
+        device_class: window
+        state: "{{ is_state('input_boolean.fenetre_salon','on') }}"
+  - switch:
+      - name: Électrovanne du jardin
+        unique_id: vanne_jardin
+        state: "{{ is_state('input_boolean.vanne','on') }}"
+        turn_on:
+          - action: input_boolean.turn_on
+            target: {entity_id: input_boolean.vanne}
+        turn_off:
+          - action: input_boolean.turn_off
+            target: {entity_id: input_boolean.vanne}
+  - cover:
+      - name: Volet du salon
+        unique_id: volet_salon
+        device_class: shutter
+        position: "{{ states('input_number.pos_volet_salon') | int(0) }}"
+        open_cover:
+          - action: input_number.set_value
+            target: {entity_id: input_number.pos_volet_salon}
+            data: {value: 100}
+        close_cover:
+          - action: input_number.set_value
+            target: {entity_id: input_number.pos_volet_salon}
+            data: {value: 0}
+        set_cover_position:
+          - action: input_number.set_value
+            target: {entity_id: input_number.pos_volet_salon}
+            data: {value: "{{ position }}"}
+      - name: Volet de la cuisine
+        unique_id: volet_cuisine
+        device_class: shutter
+        position: "{{ states('input_number.pos_volet_cuisine') | int(0) }}"
+        open_cover:
+          - action: input_number.set_value
+            target: {entity_id: input_number.pos_volet_cuisine}
+            data: {value: 100}
+        close_cover:
+          - action: input_number.set_value
+            target: {entity_id: input_number.pos_volet_cuisine}
+            data: {value: 0}
+        set_cover_position:
+          - action: input_number.set_value
+            target: {entity_id: input_number.pos_volet_cuisine}
+            data: {value: "{{ position }}"}
+      - name: Volet de la chambre
+        unique_id: volet_chambre
+        device_class: shutter
+        position: "{{ states('input_number.pos_volet_chambre') | int(0) }}"
+        open_cover:
+          - action: input_number.set_value
+            target: {entity_id: input_number.pos_volet_chambre}
+            data: {value: 100}
+        close_cover:
+          - action: input_number.set_value
+            target: {entity_id: input_number.pos_volet_chambre}
+            data: {value: 0}
+        set_cover_position:
+          - action: input_number.set_value
+            target: {entity_id: input_number.pos_volet_chambre}
+            data: {value: "{{ position }}"}

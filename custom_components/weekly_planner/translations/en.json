@@ -17,7 +17,8 @@
         "description": "## [Open the Weekly Planner panel]({panel_url})\n\nCreate, edit and delete your programs there.\n\nOr choose:",
         "menu_options": {
           "settings": "Settings",
-          "resync": "Send the state to the devices again"
+          "resync": "Send the state to the devices again",
+          "anticipation": "Heating anticipation"
         }
       },
       "settings": {
@@ -26,12 +27,10 @@
           "admin_only": "Only administrators can edit programs",
           "reapply_default": "Send the current setting again after a restart or a change (default for new programs)",
           "show_sidebar": "Show the Weekly Planner link in the sidebar",
-          "notify_delay_min": "Alert when a device has been unavailable for",
-          "debounce_min": "Wait before applying a change of condition"
+          "notify_delay_min": "Alert when a device has been unavailable for"
         },
         "data_description": {
-          "notify_delay_min": "If a device driven by a schedule stays unavailable longer than this, Home Assistant shows a notification. The setting is sent again by itself when the device comes back.",
-          "debounce_min": "A program can have conditions that you add yourself, for example “someone is home” or “temperature > 24 °C”. When one of them changes, Weekly Planner waits this long before acting, to ignore brief flickers. 0 = immediately."
+          "notify_delay_min": "If a device driven by a schedule stays unavailable longer than this, Home Assistant shows a notification. The setting is sent again by itself when the device comes back."
         },
         "sections": {
           "mode_and_day_off": {
@@ -62,6 +61,14 @@
         },
         "data_description": {
           "default_mode": "The Mode used when the selector has no usable choice. Pick it among the options of the selector. Weekly Planner only reads the selector and never changes it."
+        }
+      },
+      "anticipation": {
+        "title": "Heating anticipation",
+        "description": "IHP calculates the anticipation; Weekly Planner applies the setting. Without IHP, choose a fixed anticipation in the program.",
+        "data": {
+          "enabled": "Use IHP",
+          "max_lead_minutes": "Maximum IHP anticipation"
         }
       }
     },
@@ -166,6 +173,22 @@
     "holiday_entity_missing": {
       "title": "Weekly Planner: day off entity missing",
       "description": "The holiday or day off entity {entity} does not exist. Day off settings are kept but every day is a normal day. Choose another entity in the Weekly Planner settings, or restore it."
+    },
+    "schedule_packages_missing": {
+      "title": "Weekly Planner: native schedules not loaded",
+      "description": "The published schedules are written to {path}, but Home Assistant does not load this folder. Add this line under `homeassistant:` in configuration.yaml, then restart Home Assistant: `{line}`. Weekly Planner never edits configuration.yaml."
+    },
+    "schedule_package_foreign": {
+      "title": "Weekly Planner: schedules file in the way",
+      "description": "{path} was not written by Weekly Planner (or is a link), so it is left untouched and no schedule is published. Move or rename it; publication resumes at the next change."
+    },
+    "conditions_migrated": {
+      "title": "Weekly Planner: conditions converted",
+      "description": "Program and schedule conditions now use Home Assistant's own automation conditions; your old conditions were converted by themselves. What changes: a condition is read once, at the start of the schedule; an unavailable device makes it false, except an “is not” condition, which is then true; the old wait before acting is kept only on “equals” conditions. Programs converted: {converted}. Wait dropped: {debounce_dropped}. Kept as they were because they could not be converted (their schedules are skipped until you fix them): {invalid}. More in the wiki: {wiki}"
+    },
+    "invalid_conditions": {
+      "title": "Weekly Planner: conditions to fix",
+      "description": "Some conditions no longer work, for example because a device or an entity was removed. Their schedules are skipped until you fix them, and nothing else changes. To fix: open the program or the schedule, then change or delete the condition. Concerned: {lists}"
     }
   },
   "exceptions": {
@@ -210,6 +233,27 @@
     },
     "source_invalid": {
       "message": "Invalid value source for {key}"
+    },
+    "too_many_conditions": {
+      "message": "A list holds at most 10 conditions"
+    },
+    "conditions_too_deep": {
+      "message": "Conditions can be nested at most 3 levels deep (and, or, not)"
+    },
+    "trigger_condition": {
+      "message": "The trigger condition cannot be used here"
+    },
+    "conditions_admin_only": {
+      "message": "Only an administrator can add or change conditions"
+    },
+    "invalid_condition": {
+      "message": "A condition is not written correctly"
+    },
+    "invalid_program_condition": {
+      "message": "Home Assistant refuses a rule of this program. Check condition {number} of the program: {error}"
+    },
+    "invalid_slot_condition": {
+      "message": "Home Assistant refuses a rule of a schedule. Check condition {number} of this schedule: {error}"
     }
   }
 }

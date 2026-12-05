@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import probatio
 import voluptuous as vol
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import condition as ha_condition
 from homeassistant.helpers import config_validation as cv
 
 from .const import (
@@ -112,20 +117,138 @@ LABEL = vol.Schema({
     vol.Optional("show_value"): bool,  # the card adds the preset's temperature to the name (display only)
 })
 
-CONDITION = vol.Schema({
-    vol.Required("entity_id"): cv.entity_id,
-    vol.Optional("attribute"): vol.Any(None, str),
-    vol.Optional("op", default="eq"): vol.In(("eq", "ne", "lt", "gt")),
-    vol.Required("value"): vol.Any(str, int, float, bool),
+MAX_CONDITIONS = 10  # per list: the program's own list and each slot's list (spec § 5.6)
+MAX_CONDITION_DEPTH = 3  # levels of nested and / or / not
+_COMBINATORS = ("and", "or", "not")
+
+
+def _combinator(item: dict) -> tuple[str, Any] | None:
+    """``(kind, children)`` of an and / or / not condition, written in full or in HA's shorthand (``or: [...]``)."""
+    kind = item.get("condition")
+    if kind in _COMBINATORS:
+        return kind, item.get("conditions")
+    if kind is None and len(item) == 1 and (key := next(iter(item))) in _COMBINATORS:
+        return key, item[key]
+    return None
+
+
+def _condition_depth(items: Any) -> int:
+    """Deepest and / or / not nesting of a list; refuses anything but dicts and the ``trigger`` condition."""
+    if not isinstance(items, list):
+        raise vol.Invalid("invalid_condition")
+    depth = 0
+    for item in items:
+        if not isinstance(item, dict):
+            raise vol.Invalid("invalid_condition")
+        if item.get("condition") == "trigger":
+            raise vol.Invalid("trigger_condition")  # Weekly Planner has no trigger to test
+        if (found := _combinator(item)) is not None:
+            children = found[1] if isinstance(found[1], list) else [found[1]]
+            depth = max(depth, 1 + _condition_depth(children))
+    return depth
+
+
+def HA_CONDITIONS(value: Any) -> list:
+    """Shape of a list of Home Assistant automation conditions (spec § 5.6), without Home Assistant.
+
+    At most 10 conditions, at most 3 levels of and / or / not, dicts only, no ``trigger``. The list is
+    returned unchanged: the raw YAML is what is stored; Home Assistant checks the content
+    (``async_check_conditions``).
+    """
+    if value is None:
+        return []
+    if isinstance(value, list) and len(value) > MAX_CONDITIONS:
+        raise vol.Invalid("too_many_conditions")
+    if _condition_depth(value) > MAX_CONDITION_DEPTH:
+        raise vol.Invalid("conditions_too_deep")
+    return value
+
+
+class InvalidCondition(Exception):
+    """Home Assistant refused one condition of a list: its position, its type and HA's own message."""
+
+    def __init__(self, index: int, kind: str | None, message: str) -> None:
+        super().__init__(message)
+        self.index, self.kind, self.message = index, kind, message
+
+
+def _at_index(text: str, index: int) -> str:
+    """HA's message names the path inside the one-condition list it was given (``[0]``): the real position."""
+    return text.replace("'[0]", f"'[{index}]").replace("data[0]", f"data[{index}]")
+
+
+async def async_validate_conditions(hass: Any, conditions: list) -> list:
+    """Home Assistant's validation of a list of conditions, on a deep copy (it rewrites its input and
+    returns objects that are not JSON): ``cv.CONDITIONS_SCHEMA`` then ``async_validate_conditions_config``,
+    as automations do. Raises ``InvalidCondition`` on the first condition refused."""
+    validated = []
+    for index, item in enumerate(deepcopy(conditions)):
+        kind = item.get("condition") if isinstance(item, dict) else None
+        try:
+            checked = await ha_condition.async_validate_conditions_config(hass, cv.CONDITIONS_SCHEMA([item]))
+        except (vol.Invalid, probatio.Invalid, HomeAssistantError) as err:
+            raise InvalidCondition(index, kind, _at_index(str(err), index)) from err
+        validated.extend(checked)
+    return validated
+
+
+def condition_lists(program: dict) -> Iterator[tuple[str | None, list]]:
+    """``(slot id, conditions)`` of every non-empty list: the program's own (slot id None), then each slot of
+    every mode."""
+    if program.get("conditions"):
+        yield None, program["conditions"]
+    for profile in program.get("profiles") or ():
+        for slot in profile_slots(profile):
+            if slot.get("conditions"):
+                yield slot.get("id"), slot["conditions"]
+
+
+async def async_check_conditions(hass: Any, program: dict) -> None:
+    """Every condition list of a program passes the shape rules and Home Assistant's validation.
+
+    Raises ``ProgramError`` with the shape code, or ``invalid_condition:<where>:<number>:<HA message>`` where
+    ``<where>`` is ``program`` or the slot id and ``<number>`` the position of the condition (from 1). The program and its raw lists are left unchanged.
+    """
+    for slot_id, conditions in condition_lists(program):
+        where = "program" if slot_id is None else slot_id
+        try:
+            HA_CONDITIONS(conditions)
+        except vol.Invalid as err:
+            raise ProgramError(err.msg) from err
+        try:
+            await async_validate_conditions(hass, conditions)
+        except InvalidCondition as err:
+            raise ProgramError(f"invalid_condition:{where}:{err.index + 1}:{err.message}") from err
+
+
+def _lead_minutes(value: Any) -> int:
+    if type(value) is not int or not 0 <= value <= 1440:
+        raise vol.Invalid("invalid_anticipation_minutes")
+    return value
+
+
+ANTICIPATION = vol.Schema({
+    vol.Required("mode"): vol.In(("automatic", "fixed", "disabled")),
+    vol.Optional("minutes"): _lead_minutes,
 })
+
+ANTICIPATION_CONFIG = vol.Schema({
+    vol.Optional("enabled", default=False): bool,
+    vol.Optional("max_lead_minutes", default=60): vol.All(_lead_minutes, vol.Range(min=1)),
+    vol.Optional("ihp_devices", default=dict): {cv.entity_id: vol.Any(None, cv.entity_id)},
+})
+
 
 SLOT = vol.Schema({
     vol.Required("id"): str,
     vol.Required("start"): TIME_SPEC,
+    vol.Optional("anticipation"): ANTICIPATION,
     vol.Optional("end"): vol.Any(None, TIME_SPEC),
-    vol.Optional("conditions", default=list): vol.All([CONDITION], vol.Length(max=10)),
+    vol.Optional("conditions", default=list): HA_CONDITIONS,
     vol.Optional("color"): vol.Any(None, str),
     vol.Required("label"): str,
+    # Start / stop slot (issue #93): another setting sent at the end instead of the rest of the time.
+    vol.Optional("end_label"): vol.Any(None, str),
     vol.Optional("entities"): [cv.entity_id],
     vol.Optional("seed"): vol.All(str, vol.Length(min=1, max=255)),
 })
@@ -201,13 +324,14 @@ PROGRAM = vol.Schema({
     vol.Optional("revision", default=0): int,
     vol.Optional("created_at"): str,
     vol.Required("name"): vol.All(str, vol.Length(min=1, max=60)),
+    vol.Optional("anticipation"): ANTICIPATION,
     vol.Optional("icon"): vol.Any(None, str),
     vol.Optional("area"): vol.Any(None, str),
     vol.Optional("priority", default=DEFAULT_PRIORITY): vol.All(int, vol.Range(min=1)),
     vol.Optional("enabled", default=True): bool,
     vol.Optional("paused_until"): vol.Any(None, _utc_datetime),
     vol.Optional("reapply", default=True): bool,
-    vol.Optional("conditions", default=list): [CONDITION],
+    vol.Optional("conditions", default=list): HA_CONDITIONS,
     vol.Required("entities"): vol.All([ENTITY], vol.Length(min=1, max=100)),
     # Per-program modes are gone (docs/adr/0001). The previous card still sends these two keys: they are
     # accepted and dropped by check_program.
@@ -283,6 +407,20 @@ def keep_pause(existing: dict | None, program: dict, *, keep_enabled: bool) -> d
             keep_enabled or program.get("enabled") is False):
         program = {**program, "paused_until": existing["paused_until"], "enabled": False}
     return program
+
+
+_PUBLISHED_SCHEDULES = vol.All(
+    vol.Schema({cv.entity_id: vol.Schema({vol.Optional("include_rest", default=False): bool})}),
+    vol.Length(max=200),
+)
+
+
+def check_published_schedules(value: Any) -> dict[str, dict[str, bool]]:
+    """Validate opt-in native schedules without restricting domains or requiring live entities."""
+    try:
+        return _PUBLISHED_SCHEDULES(value)
+    except vol.Invalid as err:
+        raise ProgramError("invalid_published_schedules") from err
 
 
 def check_mode_config(selector: Any, default_mode: Any, hass: Any = None, options: list[str] | None = None) -> dict:
@@ -397,6 +535,7 @@ def check_program(program: dict, labels: dict[str, dict], hass: Any = None, desc
         for slot in profile_slots(profile):
             if slot["label"] not in labels:
                 raise ProgramError(f"unknown_label:{slot['label']}")
+            _check_end_label(slot, labels)
             _check_slot_entities(slot, device_ids)
         if has_lists:
             _check_week_overlaps_scoped(profile["days"], list(device_ids))
@@ -407,6 +546,17 @@ def check_program(program: dict, labels: dict[str, dict], hass: Any = None, desc
             # A day off is a whole day (issue #54): it is checked alone, never against its neighbours.
             _check_day_overlaps(own, list(device_ids) if has_lists else None)
     return program
+
+
+def _check_end_label(slot: dict, labels: dict[str, dict]) -> None:
+    """A start / stop slot (issue #93) names a known label and has an end; an empty one is dropped."""
+    if slot.get("end_label") is None:
+        slot.pop("end_label", None)
+        return
+    if not slot.get("end"):
+        raise ProgramError(f"end_label_without_end:{slot['id']}")
+    if slot["end_label"] not in labels:
+        raise ProgramError(f"unknown_label:{slot['end_label']}")
 
 
 def _check_slot_entities(slot: dict, device_ids: dict) -> None:
@@ -522,7 +672,8 @@ def label_users(programs: list[dict], label_id: str) -> list[str]:
     for program in programs:
         used = any(e.get("default_label") == label_id or label_id in (e.get("label_overrides") or {})
                    for e in program["entities"])
-        used = used or any(s.get("label") == label_id for p in program["profiles"] for s in profile_slots(p))
+        used = used or any(label_id in (s.get("label"), s.get("end_label"))
+                           for p in program["profiles"] for s in profile_slots(p))
         if used:
             users.append(program["name"])
     return users

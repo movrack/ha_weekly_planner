@@ -2,7 +2,7 @@ Français
 
 # Configuration
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 Cette page est la référence des réglages : chaque option est décrite **ici, une seule fois**. Pour la faire
 pas à pas, les pages du [Guide](GUIDE.fr.md) disent comment.
@@ -104,7 +104,7 @@ fenêtre des horaires, **Options du graphique**, et sont enregistrées pour le p
 l’état aux appareils** ([Après une panne](GUIDE_APRES_PANNE.fr.md)), avec en tête le lien vers le panneau
 **Weekly Planner**. Cet écran est réservé aux administrateurs de Home Assistant. **Réglages** contient :
 
-<!-- CAPTURE: config-options-integration | La fenêtre Réglages de l’intégration : les cinq premiers réglages et la section « Mode et jour férié » | 1440 ; démo : instance de démonstration, un sélecteur de mode choisi -->
+<a href="images/guide/s35-integration-options.png"><img src="images/guide/s35-integration-options.png" width="320" alt="La fenêtre Réglages de l’intégration : les quatre premiers réglages et la section Mode et jour férié." /></a>
 
 | Réglage | Défaut | Ce que ça fait |
 |---|---|---|
@@ -112,10 +112,9 @@ l’état aux appareils** ([Après une panne](GUIDE_APRES_PANNE.fr.md)), avec en
 | **Renvoyer le réglage en cours après un redémarrage ou un changement (valeur par défaut des nouveaux programmes)** | coché | Donne la valeur de départ de la case de la fiche de chaque **nouveau** programme ; les programmes existants ne changent pas ([Renvoyer, vérifier, réessayer](REGLAGES.fr.md#renvoyer-vérifier-réessayer)). |
 | **Afficher le lien Weekly Planner dans la barre latérale** | coché | Décoché, le lien de la barre latérale disparaît. Le panneau reste ouvert depuis le lien en tête du menu de l’intégration. |
 | **Alerte si un appareil est indisponible depuis** | 30 min | De 1 à 1440 minutes. Au-delà, une notification dit que l’action planifiée attend ; le réglage est renvoyé tout seul au retour de l’appareil. |
-| **Attendre avant d’appliquer un changement de condition** | 2 min | De 0 à 60 minutes (0 : tout de suite). Quand une condition d’un programme change, Weekly Planner attend ce délai pour ignorer les oscillations brèves. |
 | **Mode et jour férié → Sélecteur de mode (facultatif)** | aucun | Voir [Le sélecteur de mode](#le-sélecteur-de-mode). Après l’avoir choisi, l’écran demande le **Mode par défaut**. |
 | **Mode et jour férié → Jour férié ou congé (facultatif)** | aucun | Une entité de la maison, `binary_sensor`, `input_boolean`, `switch` ou `calendar`, allumée un jour férié ou de congé ([Les jours fériés](GUIDE_JOUR_FERIE.fr.md)). Les entités de Weekly Planner et celles qu’un programme commande sont refusées. |
-| **Mode et jour férié → Cette entité est allumée les jours travaillés, pas les jours fériés** | décoché | À cocher seulement pour un capteur Jour ouvré ; avec lui, les week-ends comptent aussi comme jours fériés : un calendrier des jours fériés convient mieux. |
+| **Mode et jour férié → Cette entité est allumée les jours travaillés, pas les jours fériés** | décoché | À cocher seulement pour un capteur de l’intégration Jour de travail ; avec lui, les week-ends comptent aussi comme jours fériés : un calendrier des jours fériés convient mieux. |
 
 Le mode est prioritaire sur le jour férié, qui ne s’applique qu’au mode actuel : quand le mode change, le nouveau
 mode applique son propre réglage de jour férié.
@@ -150,7 +149,7 @@ data:
   option: Absent
 ```
 
-Des automatisations complètes (capteur Jour ouvré, vacances scolaires, maison vide) sont dans les
+Des automatisations complètes (capteur Jour de travail, vacances scolaires, maison vide) sont dans les
 [Recettes](RECETTES.fr.md).
 
 ## Qui peut modifier quoi
@@ -234,7 +233,7 @@ ne change pas quand on renomme le programme.
 2. Chercher l’interrupteur du programme (il porte le nom du programme).
 3. Lire l’attribut **`program_id`**.
 
-<!-- CAPTURE: config-trouver-program-id | Outils de développement → États : l’interrupteur d’un programme et ses attributs, `program_id` en tête | 1440 ; démo : programme « Volet du salon » -->
+<a href="images/guide/config-trouver-program-id.png"><img src="images/guide/config-trouver-program-id.png" width="320" alt="Outils, onglet États : l’interrupteur du programme Volet du salon et ses attributs, program_id en tête." /></a>
 
 Pour une carte, `program` et `filter.programs` acceptent aussi le **nom** du programme.
 

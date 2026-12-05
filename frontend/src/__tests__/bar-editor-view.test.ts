@@ -408,3 +408,16 @@ describe("tooltip while the day bar is not drawn", () => {
     el._tipMove({ ...move, clientY: 75 }); expect(el._tip).toBeNull();
   });
 });
+
+describe("the light of a conditional slot on the editable bar", () => {
+  const light = { state: "skipped", at: "x", reason: { kind: "false", index: 0, type: "state", entity_id: "person.a" } };
+  it("the bubble and the name of the slot say its light; a draft keeps the light of the slot the card drew", () => {
+    const el = mk([A], { spans: [{ start: 525, end: 1020, label: "Open", slotId: "a", color: "#0", light, skipped: true }] });
+    expect(el._spanTip(el.spans[0])).toContain("(Greyed, skipped by its conditions: Skipped today · Rule 1 is not met (person.a))");
+    const [drawn] = el._spansOf(el._day);
+    expect(drawn.light).toBe(light); expect(drawn.skipped).toBe(true);
+    const bare = mk([A], { spans: [{ start: 525, end: 1020, label: "Open", slotId: "a", color: "#0" }] });
+    expect(bare._spansOf(bare._day)[0].light).toBeUndefined();
+    expect(bare._spanTip(bare.spans[0])).not.toContain("(");
+  });
+});

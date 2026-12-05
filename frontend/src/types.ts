@@ -1,6 +1,8 @@
 // Data shapes exchanged with the integration (see docs/SPEC.md § 8).
 
 export interface HomeAssistant {
+  /** Loads a frontend translation fragment ("config": the labels of the condition editor). */
+  loadFragmentTranslation?: (fragment: string) => Promise<unknown>;
   states: Record<string, HassEntity>;
   language: string;
   locale?: { language: string; time_format?: string };
@@ -15,6 +17,7 @@ export interface HomeAssistant {
   loadBackendTranslation?: (category: string, integration?: string | string[], configFlow?: boolean) =>
     Promise<(key: string, ...args: unknown[]) => string>;
   formatEntityState?: (stateObj: HassEntity, state?: string) => string;
+  formatEntityAttributeName?: (stateObj: HassEntity, attribute: string) => string;
   callWS<T>(msg: Record<string, unknown>): Promise<T>;
   callService(domain: string, service: string, data?: Record<string, unknown>): Promise<unknown>;
   connection: {
@@ -54,25 +57,101 @@ export interface Label {
   show_value?: boolean;
 }
 
-export interface Condition {
+/** Heating anticipation (#95): start a thermostat setting early. A slot overrides its program; absent = inherit. */
+export interface Anticipation {
+  mode: "automatic" | "fixed" | "disabled";
+  /** Fixed lead in minutes (mode fixed), or the fallback lead of an automatic choice. */
+  minutes?: number;
+}
+
+/** What the server computed for one anticipated start (`anticipation.predictions` of the snapshot). */
+export interface AnticipationPrediction {
+  id: string;
   entity_id: string;
-  attribute?: string | null;
-  op?: "eq" | "ne" | "lt" | "gt";
-  value: string | number | boolean;
+  program_id?: string;
+  slot_id?: string;
+  label?: string | null;
+  /** Normal start of the slot (ISO). */
+  at: string;
+  /** Anticipated start (ISO), equal to `at` when there is no lead. */
+  start: string;
+  source: "ihp" | "fixed";
+  /** Estimated ahead of the firm window and never applied (IHP has not confirmed it yet). A fixed lead stays firm. */
+  projected?: boolean;
+  /** The anticipation runs now. */
+  active: boolean;
+  /** When the setting was really applied (ISO). */
+  actual_start?: string;
+  /** A manual change keeps the thermostat as it is until this instant (the normal start). */
+  manual_until?: string;
+  completed?: boolean;
+}
+
+/** Global options and live results (`weekly_planner/anticipation`, and the `anticipation` key of the snapshot). */
+export interface AnticipationConfig {
+  enabled?: boolean;
+  max_lead_minutes?: number;
+  /** Thermostat entity id to IHP sensor entity id (null: no IHP device for it). */
+  ihp_devices?: Record<string, string | null>;
+}
+
+export interface AnticipationDevice {
+  entity_id: string;
+  thermostat: string;
+  enabled: boolean;
+  name?: string;
+  conflicting_sources?: boolean;
+}
+
+export interface AnticipationView {
+  config: AnticipationConfig;
+  ihp_available: boolean;
+  devices: AnticipationDevice[];
+  predictions: AnticipationPrediction[];
+}
+
+/** A raw Home Assistant condition (automation format, any type but `trigger`); the card never interprets it beyond its text. */
+export type HaCondition = { condition: string } & Record<string, unknown>;
+
+export type ConditionLightState = "will_start" | "started" | "false_now" | "skipped" | "invalid";
+
+/** First false or invalid condition of a list (server `decisions.reason`). */
+export interface ConditionReason {
+  kind: "false" | "invalid";
+  index: number;
+  type: string;
+  entity_id?: string;
+  detail?: string;
+}
+
+export interface ConditionLight {
+  state: ConditionLightState;
+  reason?: ConditionReason;
+  at: string;
+}
+
+/** Payload of `weekly_planner/conditions/subscribe`. */
+export interface ConditionLightsPayload {
+  date: string;
+  programs: Record<string, { slots: Record<string, ConditionLight> }>;
 }
 
 export interface Slot {
   id: string;
   start: TimeSpec;
   end?: TimeSpec | null;
-  conditions?: Condition[];
+  conditions?: HaCondition[];
   color?: string | null;
   /** Id of the label this slot applies. */
   label: string;
+  /** Start / stop slot (issue #93): the label sent at the end instead of the rest of the time (needs an end). */
+  end_label?: string | null;
   /** Devices this slot targets (absent: every device of the program, also added later; never empty). */
   entities?: string[];
   /** Random-delay seed (default: the slot id); kept when a slot is split so its delay is not redrawn. */
   seed?: string;
+  /** Heating anticipation of this slot (absent: the program's choice). */
+  anticipation?: Anticipation;
 }
 
 /** What a mode does on a day off: a live reference to a weekday, or its own day. */
@@ -120,7 +199,9 @@ export interface Program {
   enabled: boolean;
   paused_until?: string;
   reapply: boolean;
-  conditions: Condition[];
+  conditions: HaCondition[];
+  /** Heating anticipation of the program (absent: the global switch decides). */
+  anticipation?: Anticipation;
   entities: ProgramEntity[];
   profiles: Profile[];
 }
@@ -136,6 +217,8 @@ interface ProgramStatus {
   skip_next: string | null;
   /** Devices whose own timeline changes at the skipped moment, and what they would have received then. */
   skip_next_targets?: { entity_id: string; action: Action | null; label: string | null }[];
+  /** Ends committed by a start that went out (issue #93): they go out at their time whatever the mode. */
+  committed_ends?: { entity_id: string; at: string; label: string; slot_id: string }[];
   next_actions?: Record<string, { at: string; action: Action; label: string | null }>;
 }
 
@@ -162,9 +245,13 @@ export interface PlannerData {
   /** Day-off entity (#54); null: the whole feature is hidden. */
   holiday_entity?: string | null;
   holiday_invert?: boolean;
+  /** Devices published as a Home Assistant schedule (#95), by entity id; absent entity: not published. */
+  published_schedules?: Record<string, { include_rest?: boolean }>;
   /** Today is a day off (the server's value; the card recomputes nothing). */
   holiday_today?: boolean;
   vacation: boolean;
+  /** Heating anticipation: options, IHP availability and predictions (absent on older integrations). */
+  anticipation?: AnticipationView;
   labels: Label[];
   programs: Program[];
   status: Record<string, ProgramStatus>;
@@ -172,6 +259,7 @@ export interface PlannerData {
   read_only: boolean;
   can_edit: boolean;
   is_admin?: boolean;
+  can_edit_conditions?: boolean;
   /** Version (hash) of the card bundle the integration serves now. */
   card_version?: string | null;
   /** Defaults for a new program (absent on older integrations). */

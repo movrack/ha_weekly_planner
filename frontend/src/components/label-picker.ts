@@ -5,12 +5,21 @@ import { ariaDisabled, describedBy, whyNote, whyStyles } from "../reason";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import "./action-picker";
+import "./yaml-edit";
+import { yamlEdited, yamlSession } from "./yaml-edit";
+import type { YamlChange, YamlState } from "./yaml-edit";
 import { actionSummary, actionText, allowedOf, entityAction, hasOverride, labelName, labelOf, labelsFor, labelUsers, nextColor, PALETTE, PALETTE_NAMES, replaceLabel, usesLabel } from "../labels";
 import { t } from "../i18n";
-import { friendlyName } from "../planner";
-import { loadServiceNames, missingFields } from "../services";
+import { friendlyName, newId } from "../planner";
+import { actionProblem, loadServiceNames } from "../services";
+import { stable } from "../actions";
+import { settingFromObject, settingToObject } from "../yaml-forms";
+import type { Converted } from "../yaml-forms";
+import { refusalText } from "../yaml-refusal";
+import { serverRefusal } from "../yaml-server-errors";
 import { editorStyles, langOf } from "../editors/shared";
 import { callout } from "../styles";
+import { confirmAction } from "./confirm";
 import type { Action, HomeAssistant, Label, PlannerData, Program } from "../types";
 
 @customElement("wp-label-picker")
@@ -23,6 +32,8 @@ export class WpLabelPicker extends LitElement {
   /** "The rest of the time": a "Nothing" choice is added. */
   @property({ type: Boolean, attribute: "allow-none" }) allowNone = false;
   @property({ type: Boolean }) disabled = false;
+  /** Why the owner disabled the picker (shown beside the greyed Save of the text; default: reserved for managers). */
+  @property() reason = "";
   /** The strip under a bar: no label creation. */
   @property({ type: Boolean }) compact = false;
   /** Settings can be chosen but not configured: no pencil, no "new setting", no form (the strip under a bar). */
@@ -51,6 +62,12 @@ export class WpLabelPicker extends LitElement {
   @state() private _confirmDel = false;
   @state() private _replaceBy: string | null = null;
   @state() private _delError = "";
+  /** "Edit in YAML": the text shown instead of the form (null: the form). */
+  @state() private _yaml: YamlState | null = null;
+  /** What the form held when the text opened: the text is converted against it. */
+  private _yamlOrigin: Label | null = null;
+  /** The setting as stored when its form opened: a change of it meanwhile refuses a save of the text. */
+  private _opened: Label | null = null;
   private _loaded = "";
 
   private get _lang(): string { return langOf(this.hass); }
@@ -80,6 +97,8 @@ export class WpLabelPicker extends LitElement {
     this._ov = {};
     this._valueFor = null;
     this._error = "";
+    this._yaml = null;
+    this._opened = label ? structuredClone(label) : null;
     this._initialForm = this._snapshot();
   }
 
@@ -89,15 +108,23 @@ export class WpLabelPicker extends LitElement {
 
   /** The form is open and differs from what it was opened with (asked before the dialog closes). */
   get dirty(): boolean {
-    return this._form && this._snapshot() !== this._initialForm;
+    return this._form && (this._snapshot() !== this._initialForm || Boolean(this._yaml?.modified));
   }
 
   firstUpdated(): void {
     if (this.startNew && !this.readonlySettings && !this.disabled && !this._form) this._open(false);
   }
 
+  /** A typed YAML text is never dropped without a question (the pencil, a chip, the new setting, Cancel). */
+  private _leaveText(go: () => void): void {
+    if (!this._yaml?.modified) { go(); return; }
+    const lang = this._lang;
+    void confirmAction(this, t(lang, "setting_discard"), t(lang, "edit_discard_yes"), t(lang, "edit_discard_no")).then((yes) => { if (yes) go(); });
+  }
+
   private _close(): void {
     this._form = false;
+    this._yaml = null;
     this._error = "";
   }
 
@@ -109,14 +136,112 @@ export class WpLabelPicker extends LitElement {
   }
 
   private get _formProblem(): string {
+    return this._problemOf(this._name, this._action);
+  }
+
+  private _problemOf(name: string, action: Action | null): string {
     const lang = this._lang;
-    if (!this._name.trim()) return t(lang, "lb_err_name");
-    if (!this._action) return t(lang, "lb_err_action");
-    if (this._action.kind === "service" && (!this._action.service || this._action.target_entity_id === "")) return t(lang, "lb_err_action");
-    if (this._action.kind === "service" && missingFields(this.hass, this._action.service, this._action.data, this._action.target_entity_id ?? this.entityIds[0], this._action.data_sources).length) {
-      return t(lang, "lb_err_fields");
+    if (!name.trim()) return t(lang, "lb_err_name");
+    if (!action) return t(lang, "lb_err_action");
+    const problem = actionProblem(this.hass, action, this.entityIds[0]);
+    return problem ? t(lang, problem) : "";
+  }
+
+  /* ---- "Edit in YAML" (#132) ---- */
+
+  /** What the form holds, as a setting: the stored one itself while the form changed nothing of it. */
+  private _draftLabel(): Label {
+    const stored = this._opened;
+    const action = this._action ?? { kind: "service", service: "" };
+    const show = this._canShowValue && this._showValue;
+    if (stored && this._name === stored.name && this._color === stored.color && this._showValue === Boolean(stored.show_value)
+      && stable(action) === stable(stored.action)) return structuredClone(stored);
+    const draft: Label = { ...(stored ?? { id: "" }), name: this._name, color: this._color, action: structuredClone(action) };
+    if (show || stored?.show_value !== undefined) draft.show_value = show;
+    return draft;
+  }
+
+  /** The menu: from the form (or the chosen setting) to the text, and back when the text can be taken over. */
+  private _toggleYaml(): void {
+    if (!this._yaml || !this._form) {
+      if (!this._form) this._open(Boolean(labelOf(this.data, this.value)));
+      this._yamlOrigin = this._draftLabel();
+      this._yaml = yamlSession(settingToObject(this._yamlOrigin));
+      this._error = "";
+      return;
     }
-    return "";
+    const result = this._yamlResult();
+    if (!result?.ok || !this._yaml.valid) return;
+    if (result.changed) {
+      const { name, color, action, show_value } = result.value;
+      this._set({ name, color, action, showValue: Boolean(show_value) });
+    }
+    this._yaml = null;
+    this._error = "";
+  }
+
+  private _yamlChange(e: CustomEvent<YamlChange>): void {
+    e.stopPropagation();
+    if (!this._yaml) return;
+    const next = yamlEdited(this._yaml, e.detail);
+    if (next !== this._yaml) this._error = "";
+    this._yaml = next;
+  }
+
+  private _yamlResult(): Converted<Label> | null {
+    if (!this._yaml || !this._yamlOrigin) return null;
+    return settingFromObject(this._yaml.value, { hass: this.hass, labels: this.data.labels, newId, program: this.program, entityIds: this.entityIds }, this._yamlOrigin);
+  }
+
+  /** What is refused in a text that reads well, or "". */
+  private _yamlRefused(): string {
+    if (!this._yaml?.valid) return "";
+    const result = this._yamlResult();
+    return result && !result.ok ? refusalText(this._lang, result.error) : "";
+  }
+
+  /** The text cannot be taken over (invalid or refused): the short reason of the greyed Save and way back. */
+  private get _yamlBlocked(): string {
+    return this._yaml && (!this._yaml.valid || this._yamlRefused()) ? t(this._lang, "yaml_fix") : "";
+  }
+
+  private get _yamlWhy(): string {
+    if (this.disabled) return this.reason || t(this._lang, "ant_need_manager");
+    if (this._yamlBlocked) return this._yamlBlocked;
+    // a new setting whose text is untouched is the form as it is: same rules as the form
+    return !this._editId && this._yaml && !this._yaml.modified ? this._formProblem : "";
+  }
+
+  private async _saveYaml(): Promise<void> {
+    const result = this._yamlResult();
+    if (!result?.ok || this._yamlWhy || this._saving) return;
+    const id = this._editId;
+    if (!result.changed && id && this._snapshot() === this._initialForm) {
+      this._close();
+      return;
+    }
+    const label = result.changed ? result.value : this._yamlOrigin!;
+    const problem = this._problemOf(label.name, label.action);
+    if (problem) {
+      this._error = problem;
+      return;
+    }
+    this._saving = true;
+    try {
+      if (id) {
+        // no revision for a setting: it is read again just before it is written
+        const fresh = await this.hass.callWS<PlannerData>({ type: "weekly_planner/get" });
+        if (stable(fresh.labels.find((l) => l.id === id)) !== stable(this._opened)) {
+          this._error = t(this._lang, "yaml_setting_changed");
+          return;
+        }
+      }
+      await this._write({ ...(id ? { id } : {}), name: label.name.trim(), color: label.color, action: label.action, show_value: Boolean(label.show_value) });
+    } catch (err) {
+      this._error = this._saveError(err);
+    } finally {
+      this._saving = false;
+    }
   }
 
   private _set(patch: { name?: string; color?: string; action?: Action | null; showValue?: boolean }): void {
@@ -164,6 +289,7 @@ export class WpLabelPicker extends LitElement {
   }
 
   private async _save(): Promise<void> {
+    if (this._yaml) return this._saveYaml();
     const problem = this._formProblem;
     if (problem) {
       this._error = problem;
@@ -171,19 +297,27 @@ export class WpLabelPicker extends LitElement {
     }
     this._saving = true;
     try {
-      const res = await this.hass.callWS<{ label: { id: string } }>({
-        type: "weekly_planner/label/save",
-        label: { ...(this._editId ? { id: this._editId } : {}), name: this._name.trim(), color: this._color, action: this._action, show_value: this._canShowValue ? this._showValue : false },
-      });
-      await this._saveOverrides(res.label.id);
-      this._form = false;
-      this._emit("label-change", res.label.id);
+      await this._write({ ...(this._editId ? { id: this._editId } : {}), name: this._name.trim(), color: this._color, action: this._action!, show_value: this._canShowValue ? this._showValue : false });
     } catch (err) {
-      const e = err as { code?: string };
-      this._error = e?.code === "unauthorized" ? t(this._lang, "err_unauthorized") : t(this._lang, "lb_err_save");
+      this._error = this._saveError(err);
     } finally {
       this._saving = false;
     }
+  }
+
+  private async _write(label: Omit<Label, "id"> & { id?: string }): Promise<void> {
+    const res = await this.hass.callWS<{ label: { id: string } }>({ type: "weekly_planner/label/save", label });
+    await this._saveOverrides(res.label.id);
+    this._close();
+    this._emit("label-change", res.label.id);
+  }
+
+  private _saveError(err: unknown): string {
+    const e = err as { code?: string; message?: string };
+    if (e?.code === "unauthorized") return t(this._lang, "err_unauthorized");
+    const refusal = this._yaml && e?.message
+      ? serverRefusal(e.message, { lang: this._lang, labels: this.data.labels, name: (eid) => friendlyName(this.hass, eid) }) : null;
+    return refusal ? refusalText(this._lang, refusal) : t(this._lang, "lb_err_save");
   }
 
   /** Deletes the chosen label for everyone (the server refuses while a program uses it). */
@@ -269,7 +403,7 @@ export class WpLabelPicker extends LitElement {
   private _choose(id: string | null): void {
     this._confirmDel = false;
     this._delError = "";
-    this._form = false;
+    this._close();
     this._emit("label-change", id);
   }
 
@@ -343,7 +477,31 @@ export class WpLabelPicker extends LitElement {
       <div class="btns">
         <button class="btn primary" ?disabled=${this._saving || this.disabled || Boolean(problem)} aria-disabled=${ariaDisabled(Boolean(problem))}
           aria-describedby=${describedBy(Boolean(problem), "why-save-setting")} @click=${() => void this._save()}>${t(lang, "save")}</button>
-        <button class="btn" @click=${() => this._close()}>${t(lang, "cancel")}</button>
+        <button class="btn" @click=${() => this._close()}>${t(lang, this.disabled ? "close" : "cancel")}</button>
+      </div>
+    </div>`;
+  }
+
+  private _renderMenu(yaml: boolean) {
+    const chosen = this._editId ? labelOf(this.data, this._editId) : this._form ? undefined : labelOf(this.data, this.value);
+    const context = chosen ? labelName(this.hass, chosen, this.entityIds[0]) : t(this._lang, "lb_new");
+    return html`<wp-yaml-menu .hass=${this.hass} .yaml=${yaml} .blocked=${yaml ? this._yamlBlocked : ""} .context=${context}
+      @yaml-toggle=${(e: Event) => { e.stopPropagation(); this._toggleYaml(); }}></wp-yaml-menu>`;
+  }
+
+  /** The text of the setting, in place of its form. */
+  private _renderYaml(yaml: YamlState) {
+    const lang = this._lang;
+    const why = this._yamlWhy;
+    return html`<div class="form">
+      <wp-yaml-editor .hass=${this.hass} .state=${yaml} .readOnly=${this.disabled} .error=${this._yamlRefused()} .alert=${this._error}
+        .label=${this._editId ? labelName(this.hass, labelOf(this.data, this._editId) ?? { id: "", name: this._name, color: "", action: { kind: "service", service: "" } }) : t(lang, "lb_new")}
+        @yaml-change=${(e: CustomEvent<YamlChange>) => this._yamlChange(e)}></wp-yaml-editor>
+      ${whyNote("why-save-setting", why, Boolean(why))}
+      <div class="btns">
+        <button class="btn primary" ?disabled=${this._saving || Boolean(why)} aria-disabled=${ariaDisabled(Boolean(why))}
+          aria-describedby=${describedBy(Boolean(why), "why-save-setting")} @click=${() => void this._save()}>${t(lang, "save")}</button>
+        <button class="btn" @click=${() => this._leaveText(() => this._close())}>${t(lang, this.disabled ? "close" : "cancel")}</button>
       </div>
     </div>`;
   }
@@ -363,11 +521,12 @@ export class WpLabelPicker extends LitElement {
           <button class="pen ${this._form ? "on" : ""}" aria-label=${t(lang, "rename_label")} title=${t(lang, "rename_label")}
             aria-pressed=${this._form} ?disabled=${this.disabled || this.readonlySettings} aria-disabled=${ariaDisabled(this.readonlySettings)}
             aria-describedby=${describedBy(this.readonlySettings, "why-manage")}
-            @click=${() => (this._form && this._editId ? this._close() : this._open(true))}><ha-icon icon="mdi:pencil"></ha-icon><span>${t(lang, "lb_edit_short")}</span></button>
+            @click=${() => this._leaveText(() => (this._form && this._editId ? this._close() : this._open(true)))}><ha-icon icon="mdi:pencil"></ha-icon><span>${t(lang, "lb_edit_short")}</span></button>
           <button class="pen ${this._confirmDel ? "on" : ""}" aria-label=${t(lang, "lb_delete")} title=${t(lang, "lb_delete")}
             aria-expanded=${this._confirmDel} ?disabled=${this.disabled || this.readonlySettings} aria-disabled=${ariaDisabled(this.readonlySettings)}
             aria-describedby=${describedBy(this.readonlySettings, "why-manage")}
             @click=${() => { this._confirmDel = !this._confirmDel; this._delError = ""; }}><ha-icon icon="mdi:delete-outline"></ha-icon><span>${t(lang, "lb_delete")}</span></button>
+            ${this.readonlySettings ? nothing : this._renderMenu(Boolean(this._form && this._editId && this._yaml))}
           `}
         </div>
         ${(() => {
@@ -384,7 +543,7 @@ export class WpLabelPicker extends LitElement {
               <span class="what">${actionText(this.hass, lang, own)}</span>
               ${this.entityIds.length > 1 ? html`<span class="who">${friendlyName(this.hass, eid)}</span>` : nothing}</div>` : nothing;
           })}`}
-        ${this._form && this._editId && !this.readonlySettings ? this._renderForm() : nothing}
+        ${this._form && this._editId && !this._yaml && !this.readonlySettings ? this._renderForm() : nothing}
       </div>`;
   }
 
@@ -396,22 +555,24 @@ export class WpLabelPicker extends LitElement {
       .sort((a, b) => labelName(this.hass, a).localeCompare(labelName(this.hass, b), lang, { numeric: true, sensitivity: "base" }));
     const chosen = labelOf(this.data, this.value);
     const chip = (name: string, on: boolean, click: () => void, color?: string) => html`
-      <button class="chip ${on ? "on" : ""}" role="radio" aria-checked=${on} aria-label=${name} ?disabled=${this.disabled} @click=${click}>
+      <button class="chip ${on ? "on" : ""}" role="radio" aria-checked=${on} aria-label=${name} ?disabled=${this.disabled && this.readonlySettings} @click=${click}>
         ${color ? html`<i class="dot" style="background:${color}"></i>` : nothing}<span>${name}</span></button>`;
     return html`
       <div class="chips" role="radiogroup" aria-label=${t(lang, "action")}>
         ${this.allowNone ? chip(t(lang, "rest_none"), this.value === null, () => this._choose(null)) : nothing}
-        ${labels.map((l) => chip(labelName(this.hass, l, this.entityIds[0]), l.id === this.value, () => this._choose(l.id), l.color))}
+        ${labels.map((l) => chip(labelName(this.hass, l, this.entityIds[0]), l.id === this.value, () => this._leaveText(() => this._choose(l.id)), l.color))}
         ${this.value && !chosen ? chip("?", true, () => undefined) : nothing}
         ${this._noSettings ? nothing : html`
         <button class="chip add ${this._form && !this._editId ? "on" : ""}" ?disabled=${this.disabled || this.readonlySettings}
           aria-disabled=${ariaDisabled(this.readonlySettings)} aria-describedby=${describedBy(this.readonlySettings, "why-manage")}
-          @click=${() => (this._form && !this._editId ? this._close() : this._open(false))}>
+          @click=${() => this._leaveText(() => (this._form && !this._editId ? this._close() : this._open(false)))}>
           <ha-icon icon="mdi:plus"></ha-icon><span>${t(lang, "lb_new")}</span></button>`}
       </div>
-      ${whyNote("why-manage", t(lang, "lb_manage_above"), this.readonlySettings && !this._noSettings)}
-      ${this._form && !this._editId && !this.readonlySettings ? this._renderForm() : nothing}
-      ${chosen && !(this._form && !this._editId && !this.readonlySettings) ? this._renderDetails(chosen) : nothing}`;
+      ${whyNote("why-manage", this.disabled ? this.reason || t(lang, "ant_need_manager") : t(lang, "lb_manage_above"), this.readonlySettings && !this._noSettings)}
+      ${this._form && !this._editId && !this.readonlySettings ? html`<div class="newhead">${this._renderMenu(Boolean(this._yaml))}</div>` : nothing}
+      ${this._form && !this._editId && !this._yaml && !this.readonlySettings ? this._renderForm() : nothing}
+      ${chosen && !(this._form && !this._editId && !this.readonlySettings) ? this._renderDetails(chosen) : nothing}
+      ${this._form && this._yaml && !this.readonlySettings ? this._renderYaml(this._yaml) : nothing}`;
   }
 
   static styles = [editorStyles, whyStyles, css`
@@ -425,6 +586,8 @@ export class WpLabelPicker extends LitElement {
     }
     .dhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; }
     .dhead b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    /* wrapped onto its own line at 360 px, the menu stays on the right, so that it opens inside the screen */
+    .dhead wp-yaml-menu { margin-inline-start: auto; }
     .details .k { color: var(--secondary-text-color); }
     .chip {
       display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 24px;
@@ -441,15 +604,20 @@ export class WpLabelPicker extends LitElement {
       cursor: pointer; --mdc-icon-size: 20px; display: inline-flex; align-items: center; justify-content: center; font: inherit; font-size: 0.875rem;
     }
     .pen.on { background: var(--secondary-background-color); color: var(--wp-primary-text); }
-    .pen:hover { background: var(--secondary-background-color); }
+    .pen:hover:not(:disabled) { background: var(--secondary-background-color); }
+    /* greyed for a reader, also when "on": the values beside stay readable */
+    .pen:disabled, .chip.add:disabled { opacity: 0.45; cursor: default; }
+    .pen.on:disabled { background: none; color: var(--secondary-text-color); }
     .shared { display: block; margin: -4px 0 4px; font-size: 0.875rem; color: var(--secondary-text-color); overflow-wrap: anywhere; }
     .dot { width: 14px; height: 14px; border-radius: 7px; flex: none; }
     .form { margin-top: 12px; padding: 12px; border: 1px solid var(--divider-color); border-radius: 12px; }
+    #lb-color-label { display: block; margin-top: 16px; }
     .swatches { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
     .sw { width: 44px; height: 44px; border: 0; background: none; cursor: pointer; padding: 2px; display: inline-flex; align-items: center; justify-content: center; }
     .sw i { display: block; width: 40px; height: 40px; border-radius: 20px; box-sizing: border-box; border: 2px solid transparent; }
     .sw i.on { border-color: var(--primary-text-color); box-shadow: 0 0 0 2px var(--card-background-color) inset; }
     .sw:focus-visible { outline: 2px solid var(--wp-primary-text); outline-offset: 0; border-radius: 22px; }
+    .newhead { display: flex; justify-content: flex-end; }
     .btns { display: flex; gap: 8px; margin-top: 12px; }
     .btns .btn { flex: 1; }
     .delbox p { margin: 4px 0 0; }

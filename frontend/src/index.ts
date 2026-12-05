@@ -10,12 +10,15 @@ declare global {
   }
 }
 
+// no `hass` yet when the card registers: the page language says it
+const french = (globalThis.document?.documentElement?.lang || globalThis.navigator?.language || "en").startsWith("fr");
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "weekly-planner-card")) {
   window.customCards.push({
     type: "weekly-planner-card",
     name: "Weekly Planner",
-    description: "Weekly schedules for thermostats, covers, lights and more.",
+    description: french ? "Horaires de la semaine pour thermostats, volets, lumières et plus."
+      : "Weekly schedules for thermostats, covers, lights and more.",
     preview: false,
   });
 }

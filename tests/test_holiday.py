@@ -34,6 +34,7 @@ from custom_components.weekly_planner.resolver import (
     Holiday,
     OccurrenceCache,
     _cut,
+    always,
     day_slots,
     next_transition,
     occurrences_around,
@@ -203,11 +204,11 @@ def test_priorities_are_unchanged_on_a_day_off():
         return {"label": label_id} if label_id else None
 
     off = Holiday(day=TUE)
-    seg = resolve_entity(CLIMATE, [a, b], resolve, utc(local(27, 9)), TZ, no_sun, lambda c: True, holiday=off)
+    seg = resolve_entity(CLIMATE, [a, b], resolve, utc(local(27, 9)), TZ, no_sun, always, holiday=off)
     assert seg.program_id == "b" and seg.label == "t19"  # B keeps its normal day and drives the device
-    seg = resolve_entity(CLIMATE, [a, b], resolve, utc(local(27, 9)), TZ, no_sun, lambda c: True)
+    seg = resolve_entity(CLIMATE, [a, b], resolve, utc(local(27, 9)), TZ, no_sun, always)
     assert seg.program_id == "a"
-    seg = resolve_entity(CLIMATE, [a, b], resolve, utc(local(27, 13)), TZ, no_sun, lambda c: True, holiday=off)
+    seg = resolve_entity(CLIMATE, [a, b], resolve, utc(local(27, 13)), TZ, no_sun, always, holiday=off)
     assert seg.key == ("default", "a") and seg.label == "t15"  # the default still belongs to the strongest
 
 
@@ -343,7 +344,7 @@ def test_removed_device_leaves_the_day_off_lists():
 
 
 def test_rename_follows_the_day_off_entity_and_its_slots():
-    cond = {"entity_id": "sensor.old", "op": "eq", "value": "on"}
+    cond = {"condition": "state", "entity_id": "sensor.old", "state": "on"}
     prog = with_holiday({"day": [{**slot("a", "08:00", "09:00", conditions=[cond]), "entities": [CLIMATE]}]})
     config = {"labels": [], "programs": [prog], "holiday_entity": "binary_sensor.old"}
     assert rename_entity(config, "binary_sensor.old", "binary_sensor.new")
@@ -433,6 +434,26 @@ async def test_one_shots_of_the_wait_run_once_at_its_end(hass, hass_storage, fre
     assert temperatures(rec) == [15]  # Monday night stopped at midnight: the rest of the time until 00:01
     await go(hass, freezer, local(27, 0, 5))
     assert temperatures(rec) == [15, 25] and rec.services.count("climate.set_preset_mode") == 1
+
+
+async def test_a_conditional_slot_of_a_held_day_off_decides_when_the_midnight_wait_ends(hass, hass_storage, freezer):
+    """Spec § 5.6: the condition is read when the start really applies, after the day-off wait."""
+    rec = Recorder(hass)
+    at_home = {"condition": "state", "entity_id": "input_boolean.home", "state": "on"}
+    prog = program(slots=[slot("n", "00:00", "06:00", "t21", [at_home])])
+    prog["profiles"][0]["holiday"] = {"day": [slot("h", "00:00", "10:00", "t25")]}
+    freezer.move_to(local(26, 21))
+    hass.states.async_set("input_boolean.home", "off")
+    hass.states.async_set(DAY_OFF, "off")
+    engine = await setup(hass, hass_storage, freezer, [prog], local(26, 21), config=CONFIG)
+    rec.calls.clear()
+    await go(hass, freezer, local(27, 0))  # held: the wait begins, nothing is decided yet
+    hass.states.async_set("input_boolean.home", "on")
+    await hass.async_block_till_done()
+    assert "2026-10-27" not in engine.store.runtime.get("condition_decisions", {})
+    await go(hass, freezer, local(27, 0, 3))  # the silent entity: the wait ended after 2 minutes
+    assert temperatures(rec) == [21]
+    assert engine.store.runtime["condition_decisions"]["2026-10-27"]["office"]["n"]["outcome"] == "started"
 
 
 async def test_midnight_silent_entity_waits_at_most_two_minutes(hass, hass_storage, freezer):
@@ -793,7 +814,7 @@ async def test_storage_without_day_off_is_migrated_to_the_new_minor(hass, hass_s
     Recorder(hass)
     engine = await setup(hass, hass_storage, freezer, [program()], local(27, 9))
     await engine.store.async_flush_config()
-    assert hass_storage[DOMAIN]["version"] == 3 and hass_storage[DOMAIN]["minor_version"] == 3
+    assert hass_storage[DOMAIN]["version"] == 3 and hass_storage[DOMAIN]["minor_version"] == 5
     assert engine.store.programs[0]["profiles"][0]["days"][0][0]["id"] == "s1"
     assert engine.holiday_today is False
 

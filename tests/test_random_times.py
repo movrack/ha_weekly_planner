@@ -9,6 +9,7 @@ import pytest
 import voluptuous as vol
 
 from custom_components.weekly_planner.resolver import (
+    always,
     next_transition,
     occurrences_around,
     resolve_entity,
@@ -131,7 +132,7 @@ def test_preview_deadline_and_active_resolution_agree():
     now = datetime(2026, 6, 21, 7, tzinfo=TZ).astimezone(UTC)
     preview = occurrences_around(profile, now, TZ, sun, days=(0,), program_id="program")[0][0]
     assert next_transition([program], now, TZ, sun) == preview.start
-    segment = resolve_entity("light.test", [program], lambda p,e,l: {"kind": "service"}, preview.start, TZ, sun, lambda c: True)
+    segment = resolve_entity("light.test", [program], lambda p,e,l: {"kind": "service"}, preview.start, TZ, sun, always)
     assert segment.start == preview.start and segment.end == preview.end
 
 

@@ -5,7 +5,7 @@
 Les captures montrent des programmes et des appareils de démonstration.
 
 Les captures principales sont prises sur un téléphone de **360 × 780 pixels CSS**,
-en thème clair, sauf la fenêtre agrandie sur ordinateur. Cliquer sur une miniature
+la plupart en thème sombre (quelques écrans en thème clair) ; la fenêtre agrandie est prise sur ordinateur. Cliquer sur une miniature
 permet d’ouvrir l’image complète. Les écrans longs disposent de captures de suite.
 
 ## Création, pièce, filtres et graphique
@@ -14,7 +14,7 @@ permet d’ouvrir l’image complète. Les écrans longs disposent de captures d
 
 ### S37 — Créer un programme
 
-Donner un nom, ajouter un appareil, puis cocher les commandes utiles. Aucune commande n’est sélectionnée au départ.
+Donner un nom, ajouter un appareil, puis cocher les commandes utiles sous **Actions proposées**. Aucune commande n’est sélectionnée au départ.
 
 <a href="images/guide/s37-create-actions.png"><img src="images/guide/s37-create-actions.png" width="320" alt="Créer un programme" /></a>
 
@@ -22,7 +22,7 @@ Donner un nom, ajouter un appareil, puis cocher les commandes utiles. Aucune com
 
 ### S38 — Choisir ou préparer un mode
 
-Le mode se choisit en dehors de Weekly Planner. Les horaires de chaque mode se préparent dans l’écran des horaires, avec la liste **Mode** en haut ; l’onglet **Modes** des réglages du programme y renvoie par **Modifier les horaires de ce mode**.
+Le mode se choisit en dehors de Weekly Planner. Les horaires de chaque mode se préparent dans la fenêtre des horaires : ouvrir le panneau **Mode** et choisir le mode dans la liste.
 
 <a href="images/guide/s38-modes-manual.png"><img src="images/guide/s38-modes-manual.png" width="320" alt="Choisir ou préparer un mode" /></a>
 
@@ -38,7 +38,7 @@ Le sélecteur de mode se règle une fois dans les options de l’intégration ([
 
 ### S40 — Pièce du programme
 
-Choisir la pièce dans la liste de Général (« Pièce du programme » : pièces de Home Assistant, pièces déjà utilisées ou « Autre pièce… ») puis enregistrer. Elle ne vient pas automatiquement des pièces des appareils.
+Choisir la pièce dans la liste de Général (**Pièce (facultative)** : pièces de Home Assistant, pièces déjà utilisées ou « Autre pièce… ») puis enregistrer. Elle ne vient pas automatiquement des pièces des appareils.
 
 <a href="images/guide/s40-program-area.png"><img src="images/guide/s40-program-area.png" width="320" alt="Zone du programme" /></a>
 
@@ -46,7 +46,7 @@ Choisir la pièce dans la liste de Général (« Pièce du programme » : pièce
 
 ### S41 — Filtres et présentation
 
-Choisir les programmes à afficher (dont la pièce) et l’affichage. L’interrupteur « Afficher les horaires » ajoute la liste « Horaires » sous les barres ou le cadran ; il est grisé sur les autres affichages. Le groupe « Graphique » réunit « Bouton Graphique » et, dessous, « Graphique ouvert par défaut » (replié tant que le bouton est désactivé). Le groupe « Semaine » contient « Bouton Semaine » (actif par défaut) : désactivé, la carte n’a plus de bouton Semaine sous les appareils, la fenêtre des horaires garde sa semaine.
+La suite des réglages de la carte, sous le choix des programmes et de l’affichage. L’interrupteur « Afficher les horaires » ajoute la liste « Horaires » sous les barres ou le cadran ; il est grisé sur les autres affichages. Le groupe « Graphique » réunit « Bouton Graphique » et, dessous, « Graphique ouvert par défaut » (replié tant que le bouton est désactivé). Le groupe « Semaine » contient « Bouton Semaine » (actif par défaut) : désactivé, la carte n’a plus de bouton Semaine sous les appareils, la fenêtre des horaires garde sa semaine.
 
 <a href="images/guide/s41-card-filter.png"><img src="images/guide/s41-card-filter.png" width="320" alt="Filtres et présentation" /></a>
 
@@ -54,7 +54,7 @@ Choisir les programmes à afficher (dont la pièce) et l’affichage. L’interr
 
 ### S42 — Appuyer sur un autre bouton
 
-Fragment du réglage d’action. Le bouton de test s’appelle Push ; choisir le vrai bouton de position favorite de son installation. Aucune commande n’a été exécutée.
+Fragment du réglage d’action. **Appliquer l’action à** : **Une autre entité**, puis **Entité à commander**. Ici un bouton de démonstration, « Favori cuisine » ; choisir le vrai bouton de position favorite de son installation. Aucune commande n’a été exécutée.
 
 <a href="images/guide/s42-action-target.png"><img src="images/guide/s42-action-target.png" width="320" alt="Appuyer sur un autre bouton" /></a>
 
@@ -70,9 +70,9 @@ Fragment du réglage d’action. Ici temperature est la consigne du thermostat d
 
 ### S44 — Double cadran de 12 heures
 
-Fragment du cadran. Intérieur : 0–12 h ; extérieur : 12–24 h. Confort : 6 h 30–8 h 30 et 17–22 h. Le gris indique ici qu’aucune action n’est prévue.
+Intérieur : 0–12 h ; extérieur : 12–24 h. Confort : 6 h 30–8 h 30 et 17–22 h. Le gris correspond à **Le reste du temps** (ici Éco).
 
-<a href="images/guide/s44-radial-double.png"><img src="images/guide/s44-radial-double.png" width="320" alt="Double cadran de 12 heures" /></a>
+<a href="images/guide/s03-radial-12h.png"><img src="images/guide/s03-radial-12h.png" width="320" alt="Double cadran de 12 heures" /></a>
 
 <a id="s45"></a>
 
@@ -88,7 +88,7 @@ Fragment du graphique pour une journée future sans horaires. Les messages disti
 
 ## S01 — Vue d’ensemble
 
-Les programmes du salon montrent leur état, leur prochaine action, leur interrupteur et la barre du jour ; le bouton **Graphique du jour** est ouvert sous la lampe.
+Chaque programme montre son interrupteur et la barre du jour ; la ligne **Mode : …**, en haut, indique le mode actif de la maison.
 
 <a href="images/guide/s01-overview.png"><img src="images/guide/s01-overview.png" width="320" alt="S01 — Vue d’ensemble" /></a>
 
@@ -128,7 +128,7 @@ Le bouton Semaine affiche les sept jours. Le nom d’un jour ouvre ses horaires.
 
 ## S06 — Tous les horaires
 
-La fenêtre des horaires rassemble l’interrupteur **Programme actif**, le panneau **Mode** (avec un sélecteur de mode ; replié, son titre montre le mode et s’il est actif), le panneau **Horaires** (la ligne **Le reste du temps** au-dessus de la liste des horaires, puis la section repliable **Jour férié** quand une entité jour férié est réglée) et le schéma de la semaine ; quand le jour férié du mode est activé, une ligne **Férié** y montre ses horaires sous le dimanche.
+La fenêtre des horaires rassemble l’interrupteur **Programme en marche**, le panneau **Mode** (avec un sélecteur de mode ; replié, son titre montre le mode et s’il est actif), le panneau **Réglages**, le panneau **Horaires** (la ligne **Le reste du temps** au-dessus de la liste des horaires, puis la section repliable **Jour férié** quand une entité jour férié est réglée) et le schéma de la semaine ; quand le jour férié du mode est activé, une ligne **Férié** y montre ses horaires sous le dimanche.
 
 <a href="images/guide/s06-schedules.png"><img src="images/guide/s06-schedules.png" width="320" alt="S06 — Tous les horaires" /></a>
 
@@ -136,7 +136,7 @@ La fenêtre des horaires rassemble l’interrupteur **Programme actif**, le pann
 
 ## S07 — Horaires d’un jour
 
-Le jour sélectionné limite la liste affichée. Le retour à la semaine permet de retrouver l’ensemble.
+Le jour sélectionné limite la liste affichée. **Toute la semaine** permet de retrouver l’ensemble.
 
 <a href="images/guide/s07-one-day.png"><img src="images/guide/s07-one-day.png" width="320" alt="S07 — Horaires d’un jour" /></a>
 
@@ -144,7 +144,7 @@ Le jour sélectionné limite la liste affichée. Le retour à la semaine permet 
 
 ## S08 — Modifier un horaire
 
-Le formulaire contient le début, la fin facultative, les jours (avec **En semaine** et **Week-end**), le **Réglage** et le repli **Options avancées**. La suite de la capture montre les contrôles placés plus bas.
+Le formulaire contient les jours (avec **En semaine** et **Week-end**), le **Début** et son repli **Options avancées**, la **Durée**, le **Réglage** et les **Conditions de cet horaire**. La suite de la capture montre les contrôles placés plus bas.
 
 <a href="images/guide/s08-slot-form.png"><img src="images/guide/s08-slot-form.png" width="320" alt="S08 — Modifier un horaire" /></a>
 
@@ -156,7 +156,7 @@ Suite de l’écran :
 
 ## S09 — Utiliser le soleil
 
-Dans **Options avancées**, les choix Lever et Coucher remplacent l’heure fixe par un événement solaire. Les boutons − et + changent son décalage. Les champs facultatifs **Au plus tôt à** et **Au plus tard à** empêchent l’heure de sortir de ces limites ; une phrase dessous donne l’heure réelle (« coucher du soleil + 30 min, mais pas avant 18:00 ni après 19:00 ») et le résultat d’aujourd’hui.
+Dans **Options avancées**, les choix Lever et Coucher remplacent l’heure fixe par un événement solaire. Les boutons − et + changent son décalage. Les champs facultatifs **Au plus tôt à** et **Au plus tard à** empêchent l’heure de sortir de ces limites ; une phrase dessous donne l’heure réelle (« coucher du soleil + 30 min, mais pas avant 18 h ni après 19 h ») et, tant que le soleil ne s’est pas encore levé ou couché ce jour-là, le résultat d’aujourd’hui.
 
 <a href="images/guide/s09-solar-slot.png"><img src="images/guide/s09-solar-slot.png" width="320" alt="S09 — Utiliser le soleil" /></a>
 
@@ -180,7 +180,7 @@ Dans **Options avancées**, les choix Lever et Coucher remplacent l’heure fixe
 
 ## S12 — Modifier un réglage partagé
 
-Dans le panneau **Réglages** ouvert, le crayon ouvre le réglage sélectionné. La mention « Attention : modifier ce réglage modifie aussi… » nomme les autres programmes qu’une modification concernerait. La corbeille voisine supprime le réglage pour tous les appareils après confirmation ; elle est refusée, avec les noms des programmes concernés, tant que le réglage sert.
+Dans le panneau **Réglages** ouvert, le crayon ouvre le réglage sélectionné. La mention « Attention : modifier ce réglage modifie aussi… » nomme les autres programmes qu’une modification concernerait. **Supprimer ce réglage** le supprime après confirmation ; tant qu’il sert, la liste des programmes concernés s’affiche et il faut choisir par quoi **le remplacer partout** (**Remplacer et supprimer**).
 
 <a href="images/guide/s12-edit-shared-label.png"><img src="images/guide/s12-edit-shared-label.png" width="320" alt="S12 — Modifier un réglage partagé" /></a>
 
@@ -188,7 +188,7 @@ Dans le panneau **Réglages** ouvert, le crayon ouvre le réglage sélectionné.
 
 ## S13 — Valeur propre à un appareil
 
-Une valeur propre adapte l’action pour cet appareil. Revenir à la valeur commune supprime cette exception.
+Dans les **Options avancées** d’un réglage, **Valeur pour cet appareil** adapte l’action pour un seul appareil. Revenir à la valeur commune supprime cette exception.
 
 <a href="images/guide/s13-device-value.png"><img src="images/guide/s13-device-value.png" width="320" alt="S13 — Valeur propre à un appareil" /></a>
 
@@ -252,7 +252,7 @@ Les aperçus Avant et Après montrent le résultat. Chaque jour en conflit peut 
 
 ## S21 — Annuler une modification de barre
 
-Après l’enregistrement au relâcher, le bandeau Enregistré · Annuler permet de revenir brièvement en arrière.
+Après l’enregistrement au relâcher, le bandeau **Horaire modifié · Annuler** permet de revenir brièvement en arrière.
 
 <a href="images/guide/s21-bar-undo.png"><img src="images/guide/s21-bar-undo.png" width="320" alt="S21 — Annuler une modification de barre" /></a>
 
@@ -260,7 +260,7 @@ Après l’enregistrement au relâcher, le bandeau Enregistré · Annuler permet
 
 ## S24 — Affichage : liste filtrée
 
-Choix des programmes à afficher (dont la pièce), de l’affichage (liste compacte ou comparateur dès 2 programmes, les autres vues pour un seul) et réglages du graphique.
+La configuration de la carte pour plusieurs programmes : **Programmes à afficher**, **Ordre de la liste** et **Affichage de plusieurs programmes** (ici **Liste compacte**).
 
 <a href="images/guide/s24-card-filter-settings.png"><img src="images/guide/s24-card-filter-settings.png" width="320" alt="S24 — Affichage : liste filtrée" /></a>
 
@@ -268,23 +268,23 @@ Choix des programmes à afficher (dont la pièce), de l’affichage (liste compa
 
 ## S25 — Affichage : un programme
 
-Le programme fixé à la carte peut être présenté en barres, en cadran de 24 heures ou en liste compacte.
+Avec un seul programme choisi, **Affichage d’un programme** propose **Barres**, **Cadran 24 heures**, **Double cadran 12 heures** ou **Horaires du jour**.
 
 <a href="images/guide/s25-card-one-settings.png"><img src="images/guide/s25-card-one-settings.png" width="320" alt="S25 — Affichage : un programme" /></a>
 
 <a id="s26"></a>
 
-## S26 — Choisir le programme à configurer
+## S26 — Choisir les programmes à afficher
 
-Le menu est fermé sur cette capture. Son ordre est Choisir un programme, Nouveau programme, puis les programmes existants, avec des séparateurs.
+**Programmes à afficher** déplié : le choix par **Pièce**, par **Type**, puis programme par programme (**Tous les programmes**). **Gérer les programmes**, en haut, ouvre le panneau.
 
-<a href="images/guide/s26-program-selector.png"><img src="images/guide/s26-program-selector.png" width="320" alt="S26 — Choisir le programme à configurer" /></a>
+<a href="images/guide/s26-program-selector.png"><img src="images/guide/s26-program-selector.png" width="320" alt="S26 — Choisir les programmes à afficher" /></a>
 
 <a id="s27"></a>
 
 ## S27 — Créer un programme
 
-Choisir les appareils avant l’icône. Les réglages ne sont envoyés qu’avec Appliquer au programme.
+Le formulaire vide : donner un **Nom**, puis ajouter les appareils. Rien n’est enregistré avant **Créer le programme**.
 
 <a href="images/guide/s27-new-program.png"><img src="images/guide/s27-new-program.png" width="320" alt="S27 — Créer un programme" /></a>
 
@@ -292,7 +292,7 @@ Choisir les appareils avant l’icône. Les réglages ne sont envoyés qu’avec
 
 ## S28 — Réglages généraux et historique local
 
-Les boutons Annuler la modification et Refaire parcourent le brouillon local. Les avertissements indiquent les autres programmes utilisant les appareils sélectionnés.
+Les boutons **Annuler** et **Rétablir** parcourent le brouillon local ; rien n’est appliqué avant **Enregistrer**.
 
 <a href="images/guide/s28-program-general-history.png"><img src="images/guide/s28-program-general-history.png" width="320" alt="S28 — Réglages généraux et historique local" /></a>
 
@@ -300,7 +300,7 @@ Les boutons Annuler la modification et Refaire parcourent le brouillon local. Le
 
 ## S29 — Conditions du programme
 
-Une condition compare l’état ou un attribut d’une entité. Toutes les conditions du programme doivent être satisfaites pour ses horaires.
+Les conditions sont celles de Home Assistant : une phrase par condition et le bouton **Modifier les conditions**, qui ouvre l’éditeur de Home Assistant dans une fenêtre ([Les conditions](GUIDE_CONDITIONS.fr.md)). Toutes les conditions du programme doivent être vraies au début d’un horaire pour qu’il parte ; un horaire a aussi ses **Conditions de cet horaire**. Seuls les administrateurs les modifient.
 
 <a href="images/guide/s29-program-conditions.png"><img src="images/guide/s29-program-conditions.png" width="320" alt="S29 — Conditions du programme" /></a>
 
@@ -308,7 +308,7 @@ Une condition compare l’état ou un attribut d’une entité. Toutes les condi
 
 ## S30 — Actions proposées par appareil
 
-La liste limite les services proposés pour cet appareil. Toutes signifie que les actions compatibles restent disponibles.
+**Actions proposées** limite les actions offertes pour cet appareil : seules les actions cochées sont proposées dans les réglages.
 
 <a href="images/guide/s30-device-actions.png"><img src="images/guide/s30-device-actions.png" width="320" alt="S30 — Actions proposées par appareil" /></a>
 
@@ -316,7 +316,7 @@ La liste limite les services proposés pour cet appareil. Toutes signifie que le
 
 ## S31 — Gérer les modes
 
-Les modes sont les options du sélecteur. Sous **Options avancées** de l’écran des horaires se trouvent « Reprendre les horaires d’un autre mode » (copie) et « Mêmes horaires que » (le mode suit un autre mode : ses horaires restent partagés jusqu’à **Arrêter de suivre**).
+Les modes sont les options du sélecteur. Sous **Options avancées** du panneau **Mode** se trouvent **Reprendre les horaires d’un autre mode** (copie) et **Mêmes horaires que :** (le mode suit un autre mode : modifier ses horaires propose alors de modifier la source ou d’**Arrêter de suivre**).
 
 <a href="images/guide/s31-season-management.png"><img src="images/guide/s31-season-management.png" width="320" alt="S31 — Gérer les modes" /></a>
 
@@ -324,7 +324,7 @@ Les modes sont les options du sélecteur. Sous **Options avancées** de l’écr
 
 ## S32 — Nom de mode
 
-Un nom de mode ne se saisit pas : il vient de l’option du sélecteur. Un mode qui n’est plus une option est marqué « n’existe plus » ; l’écran des horaires propose alors la nouvelle option (**Est-ce devenu… ?**) ou **Effacer ses horaires**.
+Un nom de mode ne se saisit pas : il vient de l’option du sélecteur. Un mode qui n’est plus une option est marqué « n’existe plus » ; l’écran des horaires propose alors la nouvelle option (**Est-ce devenu… ?**) ou **Supprimer ses horaires**.
 
 <a href="images/guide/s32-season-name-draft.png"><img src="images/guide/s32-season-name-draft.png" width="320" alt="S32 — Nom de mode en cours" /></a>
 
@@ -348,7 +348,7 @@ Les opérations concernées demandent confirmation, avec les boutons **Oui, supp
 
 ## S35 — Options de l’intégration
 
-Ces options Home Assistant concernent l’intégration entière : droits d’édition, sélecteur de mode (puis mode par défaut), réapplication par défaut, notifications et délai des conditions.
+Ces options Home Assistant concernent l’intégration entière : droits d’édition, réapplication par défaut, lien dans la barre latérale, alerte d’appareil indisponible, sélecteur de mode (puis mode par défaut) et jour férié.
 
 <a href="images/guide/s35-integration-options.png"><img src="images/guide/s35-integration-options.png" width="320" alt="S35 — Options de l’intégration" /></a>
 
@@ -368,7 +368,7 @@ Home Assistant refuse une seconde configuration de Weekly Planner. Pour ajouter 
 
 ### S46 — Fenêtre Pause
 
-La fenêtre **Pause** demande **Jusqu’à quand ?** avec deux choix, **Jusqu’à ce que je la reprenne** et **Pour une durée**. Avec **Pour une durée**, vous choisissez **1 heure**, **1 jour** ou **7 jours**, ou vous remplissez les champs **Nombre d’heures** et **Nombre de jours**, puis **Confirmer**.
+La fenêtre **Pause** demande **Jusqu’à quand ?** avec deux choix, **Jusqu’à ce que je la reprenne** et **Pour une durée**. Avec **Pour une durée**, vous choisissez **1 heure**, **1 jour** ou **7 jours**, ou vous remplissez les champs **heure** et **jour**, puis **Confirmer**.
 
 <a href="images/guide/s46-pause-dialog.png"><img src="images/guide/s46-pause-dialog.png" width="320" alt="S46 — Fenêtre Pause" /></a>
 
@@ -406,33 +406,15 @@ L’éditeur d’un réglage (nom, couleur, réglage à appliquer) avec ses **Op
 
 <a id="s51"></a>
 
-### S51 — Les trois sortes de notice côte à côte
+### S51 — Les sortes de notice
 
-Les trois sortes de notice côte à côte (montage de trois fragments, pas un seul écran). Toutes partagent le même aspect : succès (une confirmation, par exemple après une modification), information (**Ce mode n’est pas actif**) et erreur.
-
-<a href="images/guide/s51-notifications.png"><img src="images/guide/s51-notifications.png" width="320" alt="S51 — Les trois sortes de notice côte à côte" /></a>
+Toutes les notices partagent le même aspect et se distinguent par leur couleur et leur pictogramme : avertissement et information sont visibles ensemble sur l’écran [S32](#s32), une erreur sur l’écran [Horaires en lecture seule](#lecture-seule).
 
 <a id="variantes"></a>
 
 ## Variantes utiles
 
 Ces états complètent les mêmes écrans sans ajouter une nouvelle façon de programmer.
-
-### Vue d’ensemble en thème sombre
-
-<a href="images/guide/s01-dark.png"><img src="images/guide/s01-dark.png" width="320" alt="Vue d’ensemble en thème sombre" /></a>
-
-### Cadran en thème sombre
-
-<a href="images/guide/s03-dark.png"><img src="images/guide/s03-dark.png" width="320" alt="Cadran en thème sombre" /></a>
-
-### Formulaire d’horaire en thème sombre
-
-<a href="images/guide/s08-dark.png"><img src="images/guide/s08-dark.png" width="320" alt="Formulaire d’horaire en thème sombre" /></a>
-
-### Graphique en thème sombre
-
-<a href="images/guide/s15-dark.png"><img src="images/guide/s15-dark.png" width="320" alt="Graphique en thème sombre" /></a>
 
 ### Carte sans programme
 
@@ -446,7 +428,11 @@ Ces états complètent les mêmes écrans sans ajouter une nouvelle façon de pr
 
 <a href="images/guide/s01-vacation.png"><img src="images/guide/s01-vacation.png" width="320" alt="Indicateur de suspension" /></a>
 
+<a id="lecture-seule"></a>
+
 ### Horaires en lecture seule
+
+Quand seuls les administrateurs peuvent modifier les programmes, les autres personnes voient la mention **Lecture seule**.
 
 <a href="images/guide/s06-read-only.png"><img src="images/guide/s06-read-only.png" width="320" alt="Horaires en lecture seule" /></a>
 

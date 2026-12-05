@@ -2,7 +2,7 @@ Français
 
 # Installer et mettre à jour
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 Il faut Home Assistant **2026.10.0 ou plus récent**. L’installation se fait en quatre temps : installer les
 fichiers (par HACS ou à la main), ajouter l’intégration, ouvrir le panneau **Weekly Planner**, puis ajouter la
@@ -40,7 +40,7 @@ Rien n’est demandé : valider suffit. Il n’y a qu’une seule intégration W
 elle contient tous les programmes. Si Home Assistant répond « Weekly Planner est déjà configuré. », c’est
 qu’elle est déjà ajoutée : n’en ajoutez pas une seconde pour créer un autre programme.
 
-<!-- CAPTURE: install-ajouter-integration | La fenêtre « Weekly Planner » de Paramètres → Appareils et services → Ajouter une intégration | instance de démonstration, intégration pas encore ajoutée -->
+<a href="images/guide/install-ajouter-integration.png"><img src="images/guide/install-ajouter-integration.png" width="320" alt="La fenêtre Weekly Planner ouverte depuis Ajouter une intégration, avec le bouton Valider." /></a>
 
 ## Ouvrir le panneau Weekly Planner
 
@@ -70,8 +70,9 @@ montrer que certains, utiliser **Programmes à afficher** dans la fenêtre de mo
 Une carte neuve, sans programme, dit **Aucun programme pour l’instant.** et propose **Gérer les programmes**, qui
 ouvre le panneau.
 
-<!-- CAPTURE: install-choisir-carte | La liste « Ajouter une carte » avec Weekly Planner trouvée en tapant son nom | tableau de bord en modification -->
-<!-- CAPTURE: install-carte-vide | La carte Weekly Planner vide : « Aucun programme pour l’instant. » et le lien « Gérer les programmes » | intégration ajoutée, aucun programme -->
+<a href="images/guide/install-choisir-carte.png"><img src="images/guide/install-choisir-carte.png" width="320" alt="La liste des cartes de Home Assistant avec Weekly Planner trouvée en tapant weekly." /></a>
+
+<a href="images/guide/s01-empty.png"><img src="images/guide/s01-empty.png" width="320" alt="La carte Weekly Planner vide : Aucun programme pour l’instant et le lien Gérer les programmes." /></a>
 
 ## Mettre à jour
 

@@ -31,6 +31,15 @@ REPAIRS = {
     "yaml_invalid": "Corriger le fichier `weekly_planner.yml` : il est relu dans les 30 secondes ([Le fichier de configuration YAML](CONFIGURATION.fr.md#le-fichier-de-configuration-yaml)).",
     "mode_option_missing": "Dans l’écran des horaires, rattacher le mode à une option du sélecteur, ou supprimer ses horaires ([Modes, lecture seule et limites](REGLAGES.fr.md#modes-lecture-seule-et-limites)).",
     "holiday_entity_missing": "Choisir une autre entité dans **Configurer → Réglages**, ou remettre celle-ci dans Home Assistant ([Les jours fériés](GUIDE_JOUR_FERIE.fr.md)).",
+    "conditions_migrated": "Lire [Les conditions](GUIDE_CONDITIONS.fr.md#conditions-converties-automatiquement), vérifier les programmes cités, corriger les conditions gardées telles quelles. L’avis ne s’affiche qu’une fois ; le fermer dans Réparations.",
+    "invalid_conditions": "Ouvrir le programme ou l’horaire cité, **Modifier les conditions**, changer ou supprimer la condition. L’avis disparaît tout seul une fois tout corrigé.",
+}
+CONDITION_ERRORS = {
+    "too_many_conditions": "Regrouper ou supprimer des conditions.",
+    "conditions_too_deep": "Simplifier les groupes **Et** / **Ou** / **Non**.",
+    "trigger_condition": "Retirer la condition de type déclencheur.",
+    "conditions_admin_only": "Demander à un administrateur.",
+    "invalid_condition": "Corriger ou supprimer la condition.",
 }
 NOTIFICATIONS = {
     "unavailable": "L’appareil recevra son réglage dès qu’il reviendra. S’il reste indisponible, vérifier l’appareil lui-même.",
@@ -70,7 +79,7 @@ def build() -> str:
         "",
         "# Annexe : messages et réparations",
         "",
-        "Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->",
+        "Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->",
         "",
         (
             "Les messages que Weekly Planner montre dans Home Assistant, tels qu’ils s’écrivent, avec ce qu’il faut faire. "
@@ -81,7 +90,7 @@ def build() -> str:
         "",
         (
             "Sur cette page : [Réglages de l’intégration](#réglages-de-lintégration) · [Réparations](#réparations) · "
-            "[Notifications](#notifications) · [Messages des actions et des valeurs lues](#messages-des-actions-et-des-valeurs-lues)."
+            "[Conditions refusées](#conditions-refusées) · [Notifications](#notifications) · [Messages des actions et des valeurs lues](#messages-des-actions-et-des-valeurs-lues)."
         ),
         "",
         "## Réglages de l’intégration",
@@ -96,6 +105,15 @@ def build() -> str:
         "",
         *table(("Titre et message", "Que faire"),
                [(f"**{FR['issues'][key]['title']}** : {FR['issues'][key]['description']}", todo) for key, todo in REPAIRS.items()]),
+        "",
+        "## Conditions refusées",
+        "",
+        "Affichés à l’enregistrement d’un programme ou d’un horaire (carte, panneau, fichier YAML) ; rien n’est enregistré.",
+        "",
+        *table(("Message", "Que faire"),
+               [(FR["exceptions"][key]["message"], todo) for key, todo in CONDITION_ERRORS.items()]
+               + [(f"{FR['exceptions']['invalid_program_condition']['message']} (ou « …une règle d'un horaire. Vérifiez la condition {{number}} de cet horaire : {{error}} »)",
+                   "Lire l’explication de Home Assistant, puis corriger la condition citée.")]),
         "",
         "## Notifications",
         "",

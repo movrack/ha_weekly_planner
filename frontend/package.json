@@ -1,6 +1,6 @@
 {
   "name": "weekly-planner-card",
-  "version": "0.30.0",
+  "version": "0.31.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -21,10 +21,14 @@
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/typescript-checker": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
-    "@vitest/coverage-v8": "^5.0.5",
-    "knip": "^6.46.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "knip": "^6.49.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5",
+    "vite": "^8.4.0",
     "vitest": "^5.0.5"
+  },
+  "overrides": {
+    "qs": "^6.16.1",
+    "minimatch": "^11.0.8"
   }
 }

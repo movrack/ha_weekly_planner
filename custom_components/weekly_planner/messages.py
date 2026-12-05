@@ -32,6 +32,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "resync_reason_unavailable": "unavailable",
         "resync_reason_duplicate": "same command already sent to this device",
         "resync_reason_other_program": "driven by another program",
+        "schedule_name": "Weekly Planner: {device}",
     },
     "fr": {
         "unavailable": "{entity} est indisponible : son action planifiée est toujours en attente.",
@@ -54,6 +55,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "resync_reason_unavailable": "indisponible",
         "resync_reason_duplicate": "même commande déjà envoyée à cet appareil",
         "resync_reason_other_program": "piloté par un autre programme",
+        "schedule_name": "Weekly Planner : {device}",
     },
 }
 
@@ -69,6 +71,31 @@ def validation_error(key: str, /, **placeholders: str) -> ServiceValidationError
     """A user-facing error translated by Home Assistant (``exceptions.<key>`` in translations/*.json)."""
     return ServiceValidationError(
         translation_domain=DOMAIN, translation_key=key, translation_placeholders=placeholders or None)
+
+
+CONDITION_CODES = ("too_many_conditions", "conditions_too_deep", "trigger_condition", "invalid_condition")
+
+
+def condition_error(code: str) -> ServiceValidationError | None:
+    """The translated error of a condition code raised by validation, or None for any other code.
+
+    ``invalid_condition:<where>:<number>:<HA message>`` names the program's own list (``program``) or a slot's list
+    (its id) and the position of the condition (from 1): a plain sentence in the user's language says which rule to
+    check, then HA's own message. A code read
+    from a schema error (``too_many_conditions @ data['conditions']``) is recognised too.
+    """
+    key, _, rest = code.partition(":")
+    key = key.split(" ")[0]  # a code has no space; voluptuous adds `` @ data[...]`` or `` at '...'``
+    if key not in CONDITION_CODES:
+        return None
+    if key == "invalid_condition" and rest:
+        where, _, error = rest.partition(":")
+        number, _, detail = error.partition(":")
+        if not number.isdigit():  # no position given
+            number, detail = "?", error
+        key = "invalid_program_condition" if where == "program" else "invalid_slot_condition"
+        return validation_error(key, number=number, error=detail)
+    return validation_error(key)
 
 
 async def async_reason(hass: HomeAssistant, err: HomeAssistantError) -> str:
@@ -93,7 +120,19 @@ def _device_name(hass: HomeAssistant, entity_id: str) -> str:
     return str(state.attributes.get("friendly_name")) if state and state.attributes.get("friendly_name") else entity_id
 
 
-def resync_lines(hass: HomeAssistant, plan: list[dict], tz: tzinfo) -> str:
+async def async_action_names(hass: HomeAssistant, plan: list[dict]) -> dict[str, str]:
+    """Home Assistant's names of the actions of a resynchronisation plan, in the instance language."""
+    actions = [item.get("action") or {} for item in plan if item["send"]]
+    services = {action.get("service") for action in actions if action.get("kind") != "scene"} - {None}
+    if not services:
+        return {}
+    language = (getattr(hass.config, "language", None) or "en").split("-")[0]
+    texts = await async_get_translations(hass, language, "services", {s.split(".")[0] for s in services})
+    keys = {s: "component.{}.services.{}.name".format(*s.split(".", 1)) for s in services}
+    return {s: texts[key] for s, key in keys.items() if key in texts}
+
+
+def resync_lines(hass: HomeAssistant, plan: list[dict], tz: tzinfo, names: dict[str, str] | None = None) -> str:
     """The plan of a resynchronisation as text (what will be sent, what is left alone and why)."""
     send, skip = [], []
     for item in plan:
@@ -103,8 +142,10 @@ def resync_lines(hass: HomeAssistant, plan: list[dict], tz: tzinfo) -> str:
             if item.get("start"):
                 local = datetime.fromisoformat(item["start"]).astimezone(tz)
                 since = message(hass, "resync_since", time=local.strftime("%d/%m %H:%M"))
+            command = (_device_name(hass, action.get("scene")) if action.get("kind") == "scene"
+                       else (names or {}).get(action.get("service"), action.get("service")))
             send.append(message(hass, "resync_send", entity=_device_name(hass, item["entity_id"]), since=since,
-                                action=action.get("scene") if action.get("kind") == "scene" else action.get("service")))
+                                action=command))
         else:
             skip.append(message(hass, "resync_skip", entity=_device_name(hass, item["entity_id"]),
                                 reason=message(hass, f"resync_reason_{item['reason']}")))

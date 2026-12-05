@@ -45,6 +45,6 @@ describe("schedule mode isolation", () => {
     p.profiles = p.profiles.filter((profile) => profile.id !== "night");
     await view._saveRow();
     expect(view.hass.callWS).not.toHaveBeenCalled();
-    expect(view._error).toBeTruthy();
+    expect(view._stale).toBe("slot_gone_kept"); // the form stays with its input, Save greyed with this reason (decision 9)
   });
 });

@@ -9,11 +9,16 @@ import "./chart";
 import "./chart-options";
 import type { SourcePoint } from "../chart-sources";
 import "./day-bar";
+import "./zoom-tools";
+import { clampWindow, type BarWindow } from "../bar-zoom";
 import { sunDir, type BarSpan } from "./day-bar";
 import { collectFocusable } from "./dialog";
 import "./label-picker";
 import "./mode-notice";
 import "./slot-form";
+import "./yaml-edit";
+import { yamlEdited, yamlSession } from "./yaml-edit";
+import type { YamlChange, YamlState } from "./yaml-edit";
 import { passesMidnight } from "./holiday-section";
 import { daysText, groupSlots, slotKey, specText, ALL_DAYS } from "../actions";
 import type { SlotGroup } from "../actions";
@@ -21,7 +26,7 @@ import { applyEdit, compareOrigin, dayView, findGroup, freshGroup, groupId, next
 import { devicesOf, dropDeviceSlots, editForDevice, isShared, remergeIdentical } from "../device-edits";
 import type { SlotPatch } from "../device-edits";
 import type { RowEdit } from "../edits";
-import { appliedAction, labelDomains, labelName, labelOf, labelsFor } from "../labels";
+import { appliedAction, labelDomains, labelName, labelOf, labelsFor, startStopSpan } from "../labels";
 import { addDaysIso } from "./chart";
 import { chooseAction, confirmAction, pauseChoice } from "./confirm";
 import { errorText, slotDeviceError, strings, t } from "../i18n";
@@ -30,8 +35,15 @@ import { cloneSlots, effectiveProfile, friendlyName, newId } from "../planner";
 import { deviceDays, fetchPreviewResponse } from "../preview-cache";
 import { DAY, formatPauseEnd, localDateIso, localWeekday, minutesToClock, pauseEnd } from "../time";
 import { dayInText, holidayApplies, holidayChoice, holidayDayToday, holidayOwnSlots, holidayReplaces } from "../holiday";
-import { applicable, applies, normaliseEntities, shiftTimeSpec, specMinutes, sunBoundsInvalid } from "../slots";
+import { applicable, applies, normaliseEntities, sameTimes, shiftTimeSpec, specMinutes, sunBoundsInvalid } from "../slots";
 import { editorStyles, langOf } from "../editors/shared";
+import { conditionError } from "../conditions";
+import { removalText, removesSomething, scheduleFromObject, scheduleToObject, withDaySeeds } from "../yaml-forms";
+import type { Converted, ScheduleDraft, ScheduleOrigin } from "../yaml-forms";
+import { scopeFromObject, scopeSnapshot, scopeToObject } from "../yaml-scope";
+import { isMapping } from "../yaml-read";
+import { refusalText } from "../yaml-refusal";
+import { serverRefusal } from "../yaml-server-errors";
 import { callout, collapse } from "../styles";
 import type { HomeAssistant, PlannerData, PreviewResponse, PreviewSlot, Profile, Program, Slot, TimeSpec } from "../types";
 
@@ -43,6 +55,20 @@ const putProfile = (profiles: Profile[], next: Profile): Profile[] =>
 export type Scope = { kind: "device"; entityId: string } | { kind: "program"; programId: string; entityId?: string };
 
 export const scopeKey = (scope: Scope): string => (scope.kind === "device" ? `d:${scope.entityId}` : `p:${scope.programId}`);
+
+/** What the day or mode text was opened on ("Edit in YAML"); `weekday` null: the whole mode. */
+interface TextScope {
+  programId: string;
+  weekday: number | null;
+  /** The mode opened (null: no mode selector) and the profile shown then, `added` when the program had none yet. */
+  mode: string | null;
+  opened: Profile;
+  added: boolean;
+  /** The device whose schedules the text shows. */
+  entityId: string;
+}
+
+const emptyProfile = (id: string, name: string): Profile => ({ id, name, days: [[], [], [], [], [], [], []] });
 
 /** The panels of the window's accordion, in their order (Mode only with a mode selector). */
 type Panel = "mode" | "settings" | "schedules";
@@ -107,6 +133,17 @@ export class WpSchedule extends LitElement {
   /** Day the screen is focused on (opened from the week list), null for the whole week. */
   @state() private _focus: number | null = null;
   @state() private _note = "";
+  /** The open schedule was changed or deleted elsewhere since its form opened: Save is greyed with this reason, the input
+   * stays (decision 9, as Home Assistant's automation editor never reloads over an edit). */
+  @state() private _stale: "" | "slot_changed_kept" | "slot_gone_kept" = "";
+  /** "Edit in YAML" of the open schedule, day or mode (null: the form or the list). */
+  @state() private _yaml: YamlState | null = null;
+  /** The day or mode whose text is open (`_open` is "scope"); null for the text of one schedule. */
+  @state() private _scope: TextScope | null = null;
+  /** The form's draft as the text opened: the text is converted against it. */
+  private _yamlOrigin: ScheduleOrigin | null = null;
+  /** Random-delay seed of each day, from a text taken over by the form (writing a row copies one day's seed). */
+  private _yamlSeeds: ScheduleDraft["seeds"] | null = null;
   /** The group as it was when opened: a change of it meanwhile is a real conflict. */
   private _origin: SlotGroup | null = null;
   /** The form's group as opened (JSON), to tell unsaved changes from none. */
@@ -239,21 +276,22 @@ export class WpSchedule extends LitElement {
    * The screen shows and edits the slots of the chosen device only: those that target it (`applies`) and whose
    * setting it can take (a slot of an unknown setting stays visible, to be fixed).
    */
-  private _include = (slot: Slot): boolean => {
-    const eid = this._eid;
+  private _include = (slot: Slot): boolean =>
+    this._shows(slot, this._eid, this._programs.find((p) => p.id === this._programId) ?? this._programs[0]);
+
+  private _shows(slot: Slot, eid: string, program: Program | undefined): boolean {
     if (!eid) return true;
     if (!applies(slot, eid)) return false;
     const label = labelOf(this.data, slot.label);
-    const program = this._programs.find((p) => p.id === this._programId) ?? this._programs[0];
     return !label?.action || !program || Boolean(appliedAction(this.hass, program, eid, label, slot));
-  };
+  }
 
   private _minutes = (spec: TimeSpec): number => specMinutes(this.hass, spec);
 
   private _rows(): { program: Program; group: SlotGroup; key: string }[] {
     const out: { program: Program; group: SlotGroup; key: string }[] = [];
     for (const program of this._programs) {
-      const profile = this._open && program.id === this._programId ? this._editProfile(program) : this._modeProfile(program);
+      const profile = this._editProfileId !== null && program.id === this._programId ? this._editProfile(program) : this._modeProfile(program);
       if (!profile) continue;
       for (const group of groupSlots(profile, this._include, this._minutes)) {
         if (this._focus !== null && !group.days.includes(this._focus)) continue;
@@ -282,15 +320,23 @@ export class WpSchedule extends LitElement {
     this._colsRo.observe(cols);
   }
 
+  /** A setting exists for the shown devices. */
+  private get _hasSettings(): boolean {
+    return labelsFor(this.hass, this.data, this._entities, this._programs[0]).length > 0;
+  }
+
   firstUpdated(): void {
     this._loadNames();
     if (this.create && !this.day) {
-      // the empty screen's button leads to the Settings panel, open on the creation of a setting
-      if (!this._rows().length && this._canEdit) this._panel = "settings";
+      // the empty screen's button: straight to a new schedule; without any setting yet, to the creation of one
+      if (!this._rows().length && this._canEdit) {
+        if (this._hasSettings) this._add();
+        else this._panel = "settings";
+      }
       return;
     }
     // no setting yet: the first one has to be created in the Settings panel
-    if (!this.day && this._canEdit && !labelsFor(this.hass, this.data, this._entities, this._programs[0]).length) this._panel = "settings";
+    if (!this.day && this._canEdit && !this._hasSettings) this._panel = "settings";
     if (!this.day) return;
     const { weekday, offset } = this.day;
     if (offset >= -BACK && offset <= AHEAD) this._offset = offset;
@@ -345,7 +391,30 @@ export class WpSchedule extends LitElement {
     return this.data.can_edit && !this.data.read_only;
   }
 
+  /** A typed YAML text is never dropped without a question (another row, the rest of the time, a new schedule…). */
+  private _keepText(): true | Promise<boolean> {
+    if (!this._yaml?.modified) return true;
+    const lang = this._lang;
+    return confirmAction(this, t(lang, "edit_discard"), t(lang, "edit_discard_yes"), t(lang, "edit_discard_no"));
+  }
+
   private _expand(
+    key: string, program: Program, group: SlotGroup | null,
+    opts: { restLabel?: string | null; rest?: SlotGroup | null; dayOnly?: number | null; openId?: string | null; origin?: SlotGroup | null } = {},
+  ): void {
+    const left = this._keepText();
+    if (left === true) this._expandNow(key, program, group, opts);
+    else void left.then((yes) => { if (yes) this._expandNow(key, program, group, opts); });
+  }
+
+  /** Cancel of a form or a text: a typed text is asked about first. */
+  private _cancelAsk(): void {
+    const left = this._keepText();
+    if (left === true) this._cancel();
+    else void left.then((yes) => { if (yes) this._cancel(); });
+  }
+
+  private _expandNow(
     key: string, program: Program, group: SlotGroup | null,
     opts: { restLabel?: string | null; rest?: SlotGroup | null; dayOnly?: number | null; openId?: string | null; origin?: SlotGroup | null } = {},
   ): void {
@@ -366,6 +435,8 @@ export class WpSchedule extends LitElement {
     this._dropBusy = false;
     this._who = null;
     this._shared = Boolean(group && opts.openId && this._eid && isShared(group.slot, devicesOf(program)));
+    this._stale = "";
+    this._dropYaml();
     this._error = "";
     this._note = "";
     // Show the top of the opened row, not the bottom of its form.
@@ -374,8 +445,12 @@ export class WpSchedule extends LitElement {
 
   /** The focus follows the row that turned into an editor: it goes to the editor's first control. */
   private _focusEditor(): void {
+    // a day or mode text: its title, at the top, rather than the end of Home Assistant's editor
+    const title = this._scope ? this.renderRoot.querySelector<HTMLElement>(".editor h4") : null;
+    if (title) { title.focus({ preventScroll: true }); return; }
     const editor = this.renderRoot.querySelector<HTMLElement>(".editor");
-    if (editor) (collectFocusable(editor)[0] ?? editor).focus({ preventScroll: true });
+    // the three-dot menu comes first but is not where editing starts
+    if (editor) (collectFocusable(editor).find((el) => !el.classList.contains("yaml-more")) ?? editor).focus({ preventScroll: true });
   }
 
   /** The editor closed: the focus goes back to the row it replaced (or to "add" for a new one). */
@@ -384,6 +459,14 @@ export class WpSchedule extends LitElement {
       const root = this.renderRoot;
       const row = key && key !== "new" ? Array.from(root.querySelectorAll<HTMLElement>("button.row[data-key]")).find((el) => el.dataset.key === key) : undefined;
       (row ?? root.querySelector<HTMLElement>("button.row.add"))?.focus({ preventScroll: true });
+    }));
+  }
+
+  /** A day or mode text closed: the focus goes back to its menu. */
+  private _focusMenu(weekday: number | null): void {
+    void this.updateComplete.then(() => requestAnimationFrame(() => {
+      const menu = this.renderRoot.querySelector<HTMLElement>(`wp-yaml-menu[data-level="${weekday === null ? "mode" : "day"}"]`);
+      menu?.shadowRoot?.querySelector<HTMLElement>(".yaml-more")?.focus({ preventScroll: true });
     }));
   }
 
@@ -427,7 +510,10 @@ export class WpSchedule extends LitElement {
   /** Closes the open schedule form without saving; `refocus`: the focus goes back to its row. */
   private _cancel(refocus = true): void {
     const closed = this._open;
-    if (closed !== null && refocus) this._focusRow(closed);
+    if (closed !== null && refocus) {
+      if (this._scope) this._focusMenu(this._scope.weekday);
+      else this._focusRow(closed);
+    }
     this._editProfileId = null;
     this._editMode = null;
     this._open = null;
@@ -442,6 +528,8 @@ export class WpSchedule extends LitElement {
     this._shared = false;
     this._restLabel = null;
     this._error = "";
+    this._stale = "";
+    this._dropYaml();
   }
 
   /** A new slot: all days from the full screen, one day when focused (starting after that day's last slot). */
@@ -522,7 +610,9 @@ export class WpSchedule extends LitElement {
     } catch (err) {
       const e = err as { code?: string; message?: string };
       if (e?.code === "conflict") return "conflict";
+      const said = this._yaml ? this._yamlServerText(err, program) : "";
       if (e?.code === "unauthorized") this._error = t(this._lang, "err_unauthorized");
+      else if (said) this._error = said;
       else if (e?.message?.includes("unknown_label")) this._error = t(this._lang, "err_label");
       else if (e?.message?.includes("earliest_after_latest")) this._error = t(this._lang, "err_sun_bounds");
       else if (e?.message?.includes("random_window_too_short")) this._error = t(this._lang, "random_too_short");
@@ -585,21 +675,24 @@ export class WpSchedule extends LitElement {
   }
 
   private _problem(): string {
+    return this._problemOf(this._group);
+  }
+
+  private _problemOf(g: SlotGroup | null): string {
     const lang = this._lang;
-    const g = this._group;
     if (!g) return "";
     if (!g.days.length) return t(lang, "err_days");
     if (sunBoundsInvalid(g.slot.start) || sunBoundsInvalid(g.slot.end)) return t(lang, "err_sun_bounds");
-    if (g.slot.end && JSON.stringify(g.slot.start) === JSON.stringify(g.slot.end)) return t(lang, "w_err_same");
+    if (sameTimes(g.slot)) return t(lang, "w_err_same");
     if (!labelOf(this.data, g.slot.label)) return t(lang, "err_action");
-    if (this._shared && this._who === null && this._contentChanged()) return t(lang, "who_pick");
+    if (g.slot.end_label != null && !labelOf(this.data, g.slot.end_label)) return t(lang, "err_end_action");
+    if (this._shared && this._who === null && this._contentChanged(g)) return t(lang, "who_pick");
     return "";
   }
 
   /** Something other than the devices changed in the open slot (times, days, setting): D1 asks for whom. */
-  private _contentChanged(): boolean {
+  private _contentChanged(g: SlotGroup | null = this._group): boolean {
     const origin = this._origin;
-    const g = this._group;
     if (!origin || !g) return false;
     const strip = (slot: Slot): string => slotKey({ ...slot, entities: undefined, seed: undefined });
     const days = [...(this._dayOnly !== null ? [this._dayOnly] : origin.days)].sort();
@@ -623,7 +716,8 @@ export class WpSchedule extends LitElement {
    * field stays undefined: `editForDevice` drops undefined fields, so it keeps the slot's own value.
    */
   private _patch(slot: Slot): SlotPatch {
-    return { start: slot.start, end: slot.end ?? null, label: slot.label, conditions: slot.conditions, color: slot.color };
+    return { start: slot.start, end: slot.end ?? null, label: slot.label, end_label: slot.end_label ?? null, conditions: slot.conditions, color: slot.color,
+      anticipation: slot.anticipation ?? null };
   }
 
   /**
@@ -654,7 +748,7 @@ export class WpSchedule extends LitElement {
    * The group being edited against the current profile. False: unchanged, or merged when only its other days moved.
    * True: changed meanwhile (then the editor shows the new version, or closes if it is gone).
    */
-  private _originChanged(profile: Profile, program: Program): boolean {
+  private _originChanged(profile: Profile, _program: Program): boolean {
     const origin = this._origin;
     if (!origin || !this._openId) return false;
     const fresh = findGroup(profile, this._include, this._minutes, this._openId);
@@ -665,39 +759,64 @@ export class WpSchedule extends LitElement {
       this._origin = structuredClone(fresh);
       return false;
     }
-    const message = t(this._lang, "ss_changed");
-    if (fresh) {
-      const key = this._open ?? `${program.id}|${groupId(fresh)}`;
-      const profileId = this._editProfileId;
-      this._openRow(key, program, fresh);
-      this._editProfileId = profileId;
-    } else {
-      this._cancel();
+    // what was typed is never replaced nor closed: the save is refused and the input stays (decision 9)
+    if (this._yaml) {
+      this._error = t(this._lang, fresh ? "yaml_slot_changed" : "yaml_slot_gone");
+      return true;
     }
-    this._error = fresh ? message : "";
-    this._note = fresh ? "" : message;
+    this._stale = fresh ? "slot_changed_kept" : "slot_gone_kept";
     return true;
   }
 
+  /** The open form's schedule as it now is elsewhere ("" while it is the one the form opened); no side effect. */
+  private _staleNow(live: Program | undefined): "" | "slot_changed_kept" | "slot_gone_kept" {
+    if (this._stale) return this._stale;
+    if (!live || this._scope || this._yaml || this._open === null || this._open.startsWith("rest:")) return "";
+    const profile = this._editProfile(live);
+    if (!profile) return this._open === "new" ? "" : "slot_gone_kept";
+    const origin = this._origin;
+    if (!origin || !this._openId) return "";
+    const fresh = findGroup(profile, this._include, this._minutes, this._openId);
+    const state = compareOrigin(fresh, origin);
+    if (state === "same" || (state === "days" && fresh && this._dayOnly !== null && fresh.days.includes(this._dayOnly))) return "";
+    return fresh ? "slot_changed_kept" : "slot_gone_kept";
+  }
+
+  /** A save built on fresh data finds the schedule's mode gone: refused, the input stays. */
+  private _goneOnSave(): { changed: true } {
+    this._stale = "slot_gone_kept";
+    return { changed: true };
+  }
+
   private async _saveRow(): Promise<void> {
+    if (this._scope) return this._saveScope();
+    if (this._yaml) return this._saveYaml();
+    await this._writeRow(this._group, this._yamlSeeds);
+  }
+
+  /** Saves a draft of the open schedule; `seeds`: the seed of each day of a draft that came from a text. */
+  private async _writeRow(draft: SlotGroup | null, seeds: ScheduleDraft["seeds"] | null): Promise<void> {
     const live = this._live(this._programId);
-    if (!live || !this._editProfile(live)) { this._error = t(this._lang, "ss_changed"); return; }
-    const draft = this._group;
+    if (!live || !this._editProfile(live)) {
+      if (this._yaml) this._error = t(this._lang, "yaml_slot_gone");
+      else this._stale = "slot_gone_kept";
+      return;
+    }
     const program = this._live(this._programId);
     if (!program || !draft) return;
-    const problem = this._problem();
+    const problem = this._problemOf(draft);
     if (problem) {
       this._error = problem;
       return;
     }
-    if (this._shared && this._who === "one" && this._contentChanged()) {
+    if (this._shared && this._who === "one" && this._contentChanged(draft)) {
       let stale = false;
       const ok = await this._commit(program.id, (live) => {
         const profile = this._editProfile(live);
-        if (!profile) return { error: t(this._lang, "ss_changed") };
+        if (!profile) { stale = true; return this._goneOnSave(); }
         if (this._originChanged(profile, live) || !this._origin) { stale = true; return { changed: true }; }
         const days = this._forDevice(profile.days, this._origin, draft, devicesOf(live));
-        if (!days) return { error: t(this._lang, "ss_changed") };
+        if (!days) { stale = true; this._stale = "slot_changed_kept"; return { changed: true }; }
         const next = { ...profile, days };
         if (overlapPair(next)) return { error: this._overlapText(next) };
         return { program: { ...live, profiles: putProfile(live.profiles, next) } };
@@ -710,7 +829,7 @@ export class WpSchedule extends LitElement {
     let changed = false;
     const saved = await this._commit(program.id, (live) => {
       const profile = this._editProfile(live);
-      if (!profile) return { error: t(this._lang, "ss_changed") };
+      if (!profile) { changed = true; return this._goneOnSave(); }
       if (this._originChanged(profile, live)) {
         changed = true;
         return { changed: true };
@@ -725,7 +844,8 @@ export class WpSchedule extends LitElement {
         group = { ...draft, days: free };
         dropped = busy;
       }
-      const edited = applyEdit(current, include, this._minutes, { openId: this._openId, rest: this._rest, draft: group });
+      const applied = applyEdit(current, include, this._minutes, { openId: this._openId, rest: this._rest, draft: group });
+      const edited = seeds ? withDaySeeds(applied, seeds) : applied;
       // copies that became identical again (other devices) are merged back into one slot (D1)
       const next = { ...edited, days: edited.days.map((d) => remergeIdentical(d, devicesOf(live)).day) };
       if (overlapPair(next)) return { error: this._overlapText(next) };
@@ -735,6 +855,233 @@ export class WpSchedule extends LitElement {
       this._cancel();
       if (dropped.length) this._note = t(this._lang, "w_dropped", { days: dropped.map((d) => strings(this._lang).days_short[d]).join(" ") });
     }
+  }
+
+  /* ---- "Edit in YAML" (#132) ---- */
+
+  private _dropYaml(): void {
+    this._scope = null;
+    this._yaml = null;
+    this._yamlOrigin = null;
+    this._yamlSeeds = null;
+  }
+
+  private _openYaml(): void {
+    const program = this._live(this._programId);
+    const profile = program && this._editProfile(program);
+    if (!profile || !this._group) return;
+    this._yamlOrigin = { group: structuredClone(this._group), profile };
+    this._yaml = yamlSession(scheduleToObject(this._group));
+    this._error = "";
+  }
+
+  /** The menu: from the form to the text, and back when the text can be taken over (nothing is saved). */
+  private _toggleYaml(): void {
+    if (!this._yaml) { this._openYaml(); return; }
+    const draft = this._yamlDraft();
+    if (!draft || "error" in draft) return;
+    this._group = draft.group;
+    if (draft.seeds) this._yamlSeeds = draft.seeds;
+    this._yaml = null;
+    this._error = "";
+  }
+
+  private _yamlChange(e: CustomEvent<YamlChange>): void {
+    e.stopPropagation();
+    if (!this._yaml) return;
+    const next = yamlEdited(this._yaml, e.detail);
+    if (next !== this._yaml) this._error = "";
+    this._yaml = next;
+  }
+
+  /** The form's draft as the text says it, or what is refused ("": the text is invalid, the editor says why). */
+  private _yamlDraft(): { group: SlotGroup; seeds: ScheduleDraft["seeds"] | null } | { error: string } | null {
+    const yaml = this._yaml;
+    let origin = this._yamlOrigin;
+    const program = this._live(this._programId);
+    if (!yaml || !origin || !program || !this._group) return null;
+    if (!yaml.valid) return { error: "" };
+    let found = yaml.value;
+    // a new schedule belongs to the device it is created from: deleting its `entities` line does not give it to all
+    if (this._open === "new" && origin.group.slot.entities && isMapping(found) && found.entities === undefined) {
+      const entities = normaliseEntities([this._eid], devicesOf(program));
+      if (entities) found = { ...found, entities };
+    }
+    // "This device": the devices must stay those of the stored schedule
+    if (this._who === "one" && this._origin) {
+      const { entities: _shown, ...slot } = origin.group.slot;
+      const stored = this._origin.slot.entities;
+      origin = { ...origin, group: { ...origin.group, slot: stored ? { ...slot, entities: stored } : slot } };
+    }
+    const result = scheduleFromObject(found, this._yamlContext(program), origin, { thisDevice: this._who === "one" });
+    if (!result.ok) return { error: refusalText(this._lang, result.error) };
+    return result.changed ? result.value : { group: this._group, seeds: null };
+  }
+
+  private _yamlContext(program: Program) {
+    return { hass: this.hass, labels: this.data.labels, newId, program, canEditConditions: this.data.can_edit_conditions !== false };
+  }
+
+  /** The draft is the schedule as the form opened it. */
+  private _asOpened(group: SlotGroup): boolean {
+    const opened = JSON.parse(this._initialGroup) as SlotGroup;
+    return slotKey(group.slot) === slotKey(opened.slot) && String([...group.days].sort()) === String([...opened.days].sort());
+  }
+
+  private async _saveYaml(): Promise<void> {
+    if (!this._canEdit || this._saving) return;
+    const draft = this._yamlDraft();
+    if (!draft || "error" in draft) return;
+    const { group } = draft;
+    const isNew = this._open === "new";
+    // nothing changed: no save (a save may run the actions again)
+    if (!isNew && this._asOpened(group)) { this._cancel(); return; }
+    // changed elsewhere meanwhile: said before any question
+    const live = this._live(this._programId);
+    const profile = live && this._editProfile(live);
+    if (!isNew && live && profile && this._originChanged(profile, live)) return;
+    const problem = this._problemOf(group);
+    if (problem) {
+      this._error = problem;
+      return;
+    }
+    if (!isNew && this._origin) {
+      const before = this._dayOnly !== null ? [this._dayOnly] : this._origin.days;
+      const gone = before.filter((d) => !group.days.includes(d)).length;
+      if (gone && !(await this._confirmRemoval({ schedules: gone, devices: [], dayOff: [] }))) return;
+    }
+    await this._writeRow(group, draft.seeds ?? this._yamlSeeds);
+  }
+
+  private _confirmRemoval(removed: Parameters<typeof removalText>[1]): Promise<boolean> {
+    const lang = this._lang;
+    return confirmAction(this, removalText(lang, removed, (eid) => friendlyName(this.hass, eid)), t(lang, "save"), t(lang, "cancel"));
+  }
+
+  /* ---- the day and the mode in YAML (#132) ---- */
+
+  /** The menu of a day (`weekday`) or of the mode (null) asks for its text. */
+  private async _openScope(weekday: number | null): Promise<void> {
+    if (this._open !== null) return;
+    if (this._panel !== "schedules") await this._showPanel("schedules");
+    const program = this._programs[0];
+    if (this._panel !== "schedules" || !program) return;
+    // a day of a mode that follows another is its source's: asked as for a row. The mode text shows `follows` itself.
+    if (weekday !== null && this._followOf(program) && this._canEdit) await this._askFollow(program, () => this._openScopeNow(weekday));
+    else this._openScopeNow(weekday);
+  }
+
+  private _openScopeNow(weekday: number | null): void {
+    const program = this._programs[0];
+    const live = program && this._live(program.id);
+    if (!program || !live) return;
+    const mode = this._openMode;
+    const found = this._scopeProfile(live, mode, weekday);
+    const opened = structuredClone(found ?? emptyProfile(newId(), mode ?? ""));
+    const entityId = this._eid;
+    this._expandNow("scope", program, null);
+    this._editProfileId = null;
+    this._editMode = null;
+    this._scope = { programId: program.id, weekday, mode, opened, added: !found, entityId };
+    this._yaml = yamlSession(scopeToObject(opened, weekday, (s) => this._shows(s, entityId, live)));
+  }
+
+  /** The stored mode a text is about: the mode itself, or for a day the one whose schedules it shows. */
+  private _scopeProfile(program: Program, mode: string | null, weekday: number | null): Profile | undefined {
+    const own = mode === null ? program.profiles[0] : program.profiles.find((p) => p.name === mode);
+    return own && weekday !== null ? effectiveProfile(program, own) : own;
+  }
+
+  /** The fresh mode behind the open text; null once what the text shows was changed elsewhere. */
+  private _scopeCurrent(live: Program): Profile | null {
+    const scope = this._scope;
+    if (!scope) return null;
+    const found = this._scopeProfile(live, scope.mode, scope.weekday);
+    if (!found) return scope.added ? scope.opened : null;
+    const include = (s: Slot) => this._shows(s, scope.entityId, live);
+    return found.id === scope.opened.id && scopeSnapshot(found, scope.weekday, include) === scopeSnapshot(scope.opened, scope.weekday, include)
+      ? found : null;
+  }
+
+  /** The text applied to the fresh program (to the mode as opened once it changed elsewhere: only to say what is wrong). */
+  private _scopeResult(live: Program): Converted<Profile> | null {
+    const scope = this._scope;
+    if (!scope || !this._yaml) return null;
+    const current = this._scopeCurrent(live);
+    const profile = current ?? scope.opened;
+    const program = current ? live : { ...live, profiles: putProfile(live.profiles, profile) };
+    // decision 6: a new schedule written without `entities` is for the device shown, as one added with the form
+    return scopeFromObject(this._yaml.value, { ...this._yamlContext(program), device: scope.entityId }, profile, scope.weekday,
+      (s) => this._shows(s, scope.entityId, program));
+  }
+
+  /** Replaces the shown day or mode in the fresh program; refused, with the text kept, once it changed elsewhere. */
+  private async _saveScope(): Promise<void> {
+    const scope = this._scope;
+    if (!scope || !this._yaml?.valid || !this._canEdit || this._saving) return;
+    if (!this._yaml.modified) { this._cancel(); return; }
+    const live = this._live(scope.programId);
+    if (!live || !this._scopeCurrent(live)) { this._error = t(this._lang, "yaml_scope_changed"); return; }
+    const result = this._scopeResult(live);
+    if (!result?.ok) return;
+    if (!result.changed) { this._cancel(); return; }
+    if (removesSomething(result.removed) && !(await this._confirmRemoval(result.removed))) return;
+    let saved = false;
+    const ok = await this._commit(scope.programId, (now) => {
+      if (this._scope !== scope || !this._scopeCurrent(now)) return { error: t(this._lang, "yaml_scope_changed") };
+      const built = this._scopeResult(now);
+      if (!built?.ok) return { error: built ? refusalText(this._lang, built.error) : "" };
+      if (!built.changed) { saved = true; return { changed: true }; }
+      return { program: { ...now, profiles: putProfile(now.profiles, built.value) } };
+    });
+    if ((ok || saved) && this._scope === scope) this._cancel();
+  }
+
+  /** What to do before another part of the window can be used. */
+  private get _finishFirst(): "yaml_save_first" | "finish_schedule_first" {
+    return this._scope ? "yaml_save_first" : "finish_schedule_first";
+  }
+
+  /** The three-dot menu of a day or of the mode: it opens its text, and leads back while the text is untouched. */
+  private _renderScopeMenu(weekday: number | null) {
+    const lang = this._lang;
+    const mine = this._scope !== null && this._scope.weekday === weekday;
+    return html`<wp-yaml-menu data-level=${weekday === null ? "mode" : "day"} .hass=${this.hass} .yaml=${mine}
+      .context=${[weekday === null ? t(lang, "schedules_legend") : strings(lang).days[weekday], this._openMode].filter(Boolean).join(" · ")}
+      .blocked=${mine && this._yaml?.modified ? t(lang, "yaml_save_first") : ""}
+      .unusable=${!mine && this._open !== null ? t(lang, this._finishFirst) : ""}
+      @yaml-toggle=${(e: Event) => { e.stopPropagation(); if (mine) this._cancel(); else void this._openScope(weekday); }}></wp-yaml-menu>`;
+  }
+
+  /** The text of a day or of the mode, in place of its list. */
+  private _renderScope(scope: TextScope) {
+    const lang = this._lang;
+    const live = this._live(scope.programId);
+    const result = live && this._yaml?.valid ? this._scopeResult(live) : null;
+    const refused = result && !result.ok ? refusalText(lang, result.error) : "";
+    // the precise reason, in the sticky bar beside Save (a long text pushes the editor's own message off screen)
+    const why = !this._canEdit ? t(lang, "ant_need_manager")
+      : !this._yaml?.valid ? this._yaml?.errorMsg || t(lang, "yaml_fix") : refused || this._error;
+    const title = [scope.weekday === null ? t(lang, "schedules_legend") : strings(lang).days[scope.weekday], scope.mode].filter(Boolean).join(" · ");
+    return html`<div class="editor"><h4 tabindex="-1">${title}</h4>
+      <wp-yaml-editor .hass=${this.hass} .state=${this._yaml!} .readOnly=${!this._canEdit} .error=${refused} .alert=${this._error} .label=${title}
+        @yaml-change=${(e: CustomEvent<YamlChange>) => this._yamlChange(e)}></wp-yaml-editor>
+      <!-- a long text: Save, Cancel and the short reason of a greyed Save stay in sight -->
+      <div class="btns sticky">
+        <!-- the editor already says it (politely, or as an alert after a save): this visible copy is not read twice -->
+        ${why ? html`<p class="why barwhy ${this._canEdit ? "bad" : ""}" id="why-yaml-save" aria-hidden="true">${why}</p>` : nothing}
+        <button class="btn primary" ?disabled=${this._saving || Boolean(why)} aria-disabled=${ariaDisabled(Boolean(why))}
+          aria-describedby=${describedBy(Boolean(why), "why-yaml-save")} @click=${() => void this._saveRow()}>${t(lang, "save")}</button>
+        <button class="btn" @click=${() => this._cancelAsk()}>${t(lang, this._canEdit ? "cancel" : "close")}</button>
+      </div></div>`;
+  }
+
+  /** A save of the text the server refused: the day, the schedule and the field, or its translated condition message. */
+  private _yamlServerText(err: unknown, program: Program): string {
+    const message = (err as { message?: string })?.message;
+    if (!message) return "";
+    const refusal = serverRefusal(message, { lang: this._lang, program, labels: this.data.labels, name: (eid) => friendlyName(this.hass, eid) });
+    return refusal ? refusalText(this._lang, refusal) : conditionError(err);
   }
 
   private async _deleteRow(): Promise<void> {
@@ -749,20 +1096,21 @@ export class WpSchedule extends LitElement {
     const what = this._group ? this._rowText(this._group).text : "";  // say which schedule goes away
     if (!(await confirmAction(this, `${t(this._lang, "w_confirm_slot")}${what ? ` ${what}` : ""}`, t(this._lang, "slot_delete_yes"), t(this._lang, "slot_delete_no")))) return;
     const one = this._shared && this._who === "one";
+    let refused = false;
     const ok = await this._commit(program.id, (live) => {
       const profile = this._editProfile(live);
-      if (!profile) return { error: t(this._lang, "ss_changed") };
+      if (!profile) { refused = true; return this._goneOnSave(); }
       if (this._originChanged(profile, live)) return { changed: true };
       if (one && this._origin) {
         // "This device": the slot stops for this device only, the other devices keep it (D1)
         const days = this._forDevice(profile.days, this._origin, null, devicesOf(live));
-        if (!days) return { error: t(this._lang, "ss_changed") };
+        if (!days) { this._stale = "slot_changed_kept"; return { changed: true }; }
         return { program: { ...live, profiles: putProfile(live.profiles, { ...profile, days }) } };
       }
       const next = applyEdit(profile, this._include, this._minutes, { openId: this._openId, rest: this._rest, draft: null });
       return { program: { ...live, profiles: putProfile(live.profiles, next) } };
     });
-    if (ok) this._cancel();
+    if (ok && !refused) this._cancel();
   }
 
   private async _saveRest(eid: string): Promise<void> {
@@ -858,7 +1206,7 @@ export class WpSchedule extends LitElement {
    */
   private readonly _guardClose = async (): Promise<boolean> => {
     const lang = this._lang;
-    const slot = this._editDirty;
+    const slot = this._editDirty || this._holidayDirty;
     if (!slot && !this._settingsPicker()?.dirty) return true;
     return confirmAction(this, t(lang, slot ? "edit_discard" : "setting_discard"), t(lang, "edit_discard_yes"), t(lang, "edit_discard_no"));
   };
@@ -868,9 +1216,19 @@ export class WpSchedule extends LitElement {
     return this.renderRoot.querySelector("wp-label-picker:not([readonly-settings])");
   }
 
+  /** The day-off sections of the window. */
+  private _holidayForms(): (HTMLElement & { dirty: boolean; discard(): void })[] {
+    return Array.from(this.renderRoot?.querySelectorAll?.<HTMLElement & { dirty: boolean; discard(): void }>("wp-holiday") ?? []);
+  }
+
+  /** A day-off schedule typed in YAML and not saved. */
+  private get _holidayDirty(): boolean {
+    return this._holidayForms().some((form) => form.dirty);
+  }
+
   /** The question asked before the open panel's form is left (null: it holds no unsaved change). */
   private _leaveQuestion(): "edit_discard" | "setting_discard" | null {
-    if (this._panel === "schedules") return this._editDirty ? "edit_discard" : null;
+    if (this._panel === "schedules") return this._editDirty || this._holidayDirty ? "edit_discard" : null;
     if (this._panel === "mode") return null;   // its choices apply at once: nothing is left unsaved
     return this._settingsPicker()?.dirty ? "setting_discard" : null;
   }
@@ -879,6 +1237,7 @@ export class WpSchedule extends LitElement {
   private _closeForms(): void {
     if (this._open !== null) this._cancel(false);
     this._settingsPicker()?.discard();
+    for (const form of this._holidayForms()) if (form.dirty) form.discard();
   }
 
   /**
@@ -951,7 +1310,7 @@ export class WpSchedule extends LitElement {
     // the other devices this slot also runs for (names from Home Assistant)
     const others = program ? applicable(group.slot, devicesOf(program)).filter((d) => d !== this._eid) : [];
     return {
-      text: [label ? labelName(this.hass, label) : "", this._when(group.slot)].filter(Boolean).join(" · "),
+      text: [label ? startStopSpan(this.hass, this.data, group.slot, label).label ?? labelName(this.hass, label) : "", this._when(group.slot)].filter(Boolean).join(" · "),
       days,
       color: label?.color ?? "var(--disabled-text-color)",
       also: others.length ? t(lang, "also_short", { names: others.map((d) => friendlyName(this.hass, d)).join(", ") }) : "",
@@ -960,7 +1319,6 @@ export class WpSchedule extends LitElement {
 
   private _renderRow(row: { program: Program; group: SlotGroup; key: string }) {
     const { program, group, key } = row;
-    if (this._open === key && this._group) return this._renderEditor(program, key);
     const { text, days, color, also } = this._rowText(group, program);
     return html`<button class="row" data-key=${key} aria-expanded="false" @click=${() => this._openRow(key, program, group)}>
       <span class="dot" style="background:${color}"></span>
@@ -980,11 +1338,23 @@ export class WpSchedule extends LitElement {
     const isNew = key === "new";
     const devices = this._devices(program);
     const count = this._origin ? applicable(this._origin.slot, devices).length : devices.length;
+    const yaml = this._yaml;
+    const draft = yaml ? this._yamlDraft() : null;
+    const refused = draft && "error" in draft ? draft.error : "";
+    const blocked = draft && "error" in draft ? t(lang, "yaml_fix") : "";
+    const stale = this._staleNow(this._live(this._programId));
+    const why = !this._canEdit ? t(lang, "ant_need_manager") : yaml ? blocked : stale ? t(lang, stale) : "";
+    const noDup = isNew || Boolean(yaml);
+    const title = isNew ? t(lang, "w_add") : this._group ? this._rowText(this._group).text : "";
     return html`<div class="editor">
-      <wp-slot-form .hass=${this.hass} .data=${this.data} .program=${program} .group=${this._group!} .entityIds=${[this._eid]}
+      <div class="ehead"><h4 class="etitle">${title}</h4><wp-yaml-menu .hass=${this.hass} .yaml=${Boolean(yaml)} .blocked=${blocked} .context=${title}
+        @yaml-toggle=${(e: Event) => { e.stopPropagation(); this._toggleYaml(); }}></wp-yaml-menu></div>
+      ${yaml ? html`<wp-yaml-editor .hass=${this.hass} .state=${yaml} .readOnly=${!this._canEdit} .error=${refused} .label=${title}
+          @yaml-change=${(e: CustomEvent<YamlChange>) => this._yamlChange(e)}></wp-yaml-editor>`
+      : html`<wp-slot-form .hass=${this.hass} .data=${this.data} .program=${program} .group=${this._group!} .entityIds=${[this._eid]}
         .device=${this._eid} .also=${!this._shared}
-        .dayOnly=${this._dayOnly} ?disabled=${!this._canEdit}
-        @group-change=${(e: CustomEvent<SlotGroup>) => { e.stopPropagation(); this._group = e.detail; this._error = ""; }}></wp-slot-form>
+        .dayOnly=${this._dayOnly} ?disabled=${!this._canEdit} .reason=${this._canEdit ? "" : t(lang, "ant_need_manager")}
+        @group-change=${(e: CustomEvent<SlotGroup>) => { e.stopPropagation(); this._group = e.detail; this._error = ""; }}></wp-slot-form>`}
       ${this._shared && !isNew ? html`<div class="who" role="radiogroup" aria-label=${t(lang, "who_title")}>
         <span>${t(lang, "who_title")}</span>
         <div class="seg">
@@ -994,13 +1364,15 @@ export class WpSchedule extends LitElement {
             @click=${() => this._pickWho("all")}><ha-icon icon="mdi:select-all"></ha-icon>${this._whoAll(count, devices)}</button>
         </div></div>` : nothing}
       ${this._error ? html`${callout("error", "", this._error, { role: "alert" })}` : nothing}
+      ${whyNote("why-yaml-save", why, Boolean(why))}
       <div class="btns">
-        <button class="btn primary" ?disabled=${this._saving || !this._canEdit} @click=${() => void this._saveRow()}>${t(lang, "save")}</button>
-        <button class="btn" @click=${() => this._cancel()}>${t(lang, "cancel")}</button>
+        <button class="btn primary" ?disabled=${this._saving || !this._canEdit || Boolean(why)} aria-disabled=${ariaDisabled(Boolean(why))}
+          aria-describedby=${describedBy(Boolean(why), "why-yaml-save")} @click=${() => void this._saveRow()}>${t(lang, "save")}</button>
+        <button class="btn" @click=${() => this._cancelAsk()}>${t(lang, this._canEdit ? "cancel" : "close")}</button>
       </div>
-      <button class="btn dup" ?disabled=${!this._canEdit || isNew} aria-disabled=${ariaDisabled(isNew)} aria-describedby=${describedBy(isNew, "why-dup")} @click=${() => this._duplicate()}>
+      <button class="btn dup" ?disabled=${!this._canEdit || noDup} aria-disabled=${ariaDisabled(noDup)} aria-describedby=${describedBy(noDup, "why-dup")} @click=${() => this._duplicate()}>
         <ha-icon icon="mdi:content-copy"></ha-icon>${t(lang, "duplicate")}</button>
-      ${whyNote("why-dup", t(lang, "dup_save_first"), isNew)}
+      ${whyNote("why-dup", t(lang, isNew ? "dup_save_first" : "yaml_dup"), noDup)}
       <button class="btn danger-line alone" ?disabled=${this._saving || !this._canEdit} @click=${() => void this._deleteRow()}>
         <ha-icon icon="mdi:delete-outline"></ha-icon>${t(lang, "delete")}</button>
     </div>`;
@@ -1111,7 +1483,7 @@ export class WpSchedule extends LitElement {
 
   /** "Day off" section per program, at the end of the Schedules box, after the list of schedules (a day off can hold several schedules, so it is never shown inside the form of one
    * schedule); hidden without a day-off entity; a mode that follows another shows the source's, read-only. */
-  private _renderHoliday() {
+  private _renderHoliday(blocked = "") {
     if (!this.data.holiday_entity) return nothing;
     return this._programs.map((p) => {
       const base = this._ownProfile(p);
@@ -1120,7 +1492,8 @@ export class WpSchedule extends LitElement {
       const pick = (x: Profile) => live.profiles.find((y) => y.id === x.id) ?? x;
       const own = pick(base);
       const eff = this._modeProfile(p);
-      return html`<wp-holiday .hass=${this.hass} .data=${this.data} .program=${live} .profile=${own} .source=${eff && eff !== base ? pick(eff) : null} ?canEdit=${this._canEdit}
+      return html`<wp-holiday .hass=${this.hass} .data=${this.data} .program=${live} .profile=${own} .source=${eff && eff !== base ? pick(eff) : null} ?canEdit=${this._canEdit} .lockReason=${blocked}
+        .entityId=${devicesOf(live).length > 1 ? this._eid : ""} .include=${(slot: Slot) => this._shows(slot, this._eid, live)}
         @holiday-saved=${(e: CustomEvent<Program>) => { e.stopPropagation(); this._saved[p.id] = e.detail; this.requestUpdate();
           this.dispatchEvent(new CustomEvent("schedule-program-saved", { detail: e.detail, bubbles: true, composed: true })); }}></wp-holiday>`;
     });
@@ -1220,8 +1593,8 @@ export class WpSchedule extends LitElement {
       ${this._panelHeader("settings", t(lang, "settings_legend"), summary, "acc-settings", labels.length ? names.join(", ") : t(lang, "settings_none"))}
       ${collapse(open, html`<div class="acc-body" role="region" aria-labelledby="acc-settings-btn">
         <wp-label-picker .hass=${this.hass} .data=${this.data} .program=${program} .entityIds=${this._entities}
-        ?start-new=${this.create && !this.day && !this._rows().length && this._canEdit}
-        .value=${this._settingId} ?disabled=${!this._canEdit || locked} aria-disabled=${ariaDisabled(locked)} aria-describedby=${describedBy(locked, "why-top")}
+        ?start-new=${this.create && !this.day && !this._rows().length && this._canEdit && !this._hasSettings}
+        .value=${this._settingId} ?disabled=${!this._canEdit || locked} .reason=${locked ? t(lang, "mode_off_why") : ""} aria-disabled=${ariaDisabled(locked)} aria-describedby=${describedBy(locked, "why-top")}
         @label-change=${(e: CustomEvent<string | null>) => { e.stopPropagation(); this._settingId = e.detail; }}></wp-label-picker></div>`, "acc-settings")}
     </section>`;
   }
@@ -1231,27 +1604,33 @@ export class WpSchedule extends LitElement {
     const lang = this._lang;
     const open = this._panel === "schedules";
     const editing = this._open !== null;
+    // the open editor has its own place in the template: schedules arriving above it never rebuild it (a typed text lives in it)
+    const at = rows.findIndex((r) => r.key === this._open);
+    const above = at < 0 ? rows : rows.slice(0, at);
+    const below = at < 0 ? [] : rows.slice(at + 1);
     const first = !rows.length && this._focus === null && !this._modeOnly;
     const summary = rows.length
       ? t(lang, rows.length === 1 ? "sched_count_one" : "sched_count", { n: String(rows.length) })
       : t(lang, "w_none");
     return html`<section class="acc ${open ? "on" : ""}">
-      ${this._panelHeader("schedules", t(lang, "schedules_legend"), summary, controls, summary)}
+      <div class="acc-head">${this._panelHeader("schedules", t(lang, "schedules_legend"), summary, controls, summary)}${this._renderScopeMenu(null)}</div>
       ${collapse(open, html`<div class="acc-body" role="region" aria-labelledby="acc-schedules-btn">
         ${this._renderDevices()}
         <div class="rests">${this._renderRest()}</div>
         ${this._focus !== null ? html`<div class="focus">
           <button class="chip back" ?disabled=${editing} aria-disabled=${ariaDisabled(editing)} aria-describedby=${describedBy(editing, "why-top")} @click=${() => { this._focus = null; this._note = ""; }}>
             <ha-icon icon="mdi:arrow-left"></ha-icon>${t(lang, "w_whole_week")}</button>
-          <h3>${strings(lang).days[this._focus]}</h3></div>` : nothing}
+          <h3>${strings(lang).days[this._focus]}</h3>${this._renderScopeMenu(this._focus)}</div>` : nothing}
         ${this._note ? html`<p class="muted note">${this._note}</p>` : nothing}
         <div class="list">
-          ${rows.length ? rows.map((r) => this._renderRow(r)) : (this._open === "new" ? nothing : html`<p class="muted">${t(lang, "w_none")}</p>`)}
-          ${this._group && (this._open === "new" || (this._open !== null && !rows.some((r) => r.key === this._open))) ? this._renderEditor(this._programs.find((p) => p.id === this._programId) ?? this._programs[0], this._open!) : nothing}
+          ${this._scope ? this._renderScope(this._scope) : html`
+          ${rows.length || this._open === "new" ? above.map((r) => this._renderRow(r)) : html`<p class="muted">${t(lang, "w_none")}</p>`}
+          ${this._group && this._open !== null ? this._renderEditor(this._programs.find((p) => p.id === this._programId) ?? this._programs[0], this._open) : nothing}
+          ${below.map((r) => this._renderRow(r))}`}
           <button class="row add ${first ? "first" : ""}" ?disabled=${!this._canEdit || editing} aria-disabled=${ariaDisabled(editing)} aria-describedby=${describedBy(editing, "why-top")} @click=${() => this._add()}>
             <ha-icon icon="mdi:plus"></ha-icon><span class="txt">${this._focus === null ? t(lang, "w_add") : t(lang, "w_add_day", { day: strings(lang).days[this._focus].toLocaleLowerCase(lang) })}</span></button>
         </div>
-        <div class="holiday-wrap" aria-disabled=${ariaDisabled(editing)} aria-describedby=${describedBy(editing, "why-top")}><div class="holiday-gate" ?inert=${editing}>${this._renderHoliday()}</div></div>
+        <div class="holiday-wrap">${this._renderHoliday(editing ? t(lang, this._finishFirst) : "")}</div>
       </div>`, "acc-schedules")}
     </section>`;
   }
@@ -1271,7 +1650,7 @@ export class WpSchedule extends LitElement {
   private get _editDirty(): boolean {
     if (this._open === null) return false;
     if (this._open.startsWith("rest:")) return this._restLabel !== this._initialRest;
-    return JSON.stringify(this._group) !== this._initialGroup;
+    return Boolean(this._yaml?.modified) || JSON.stringify(this._group) !== this._initialGroup;
   }
 
   /**
@@ -1352,7 +1731,7 @@ export class WpSchedule extends LitElement {
       if (!program.profiles.some((p) => p.name === source)) continue;
       ok = (await this._commit(program.id, (live) => {
         const from = live.profiles.find((p) => p.name === source);
-        if (!from) return { error: t(lang, "ss_changed") };
+        if (!from) return { error: t(lang, "copy_source_gone") };
         const own = live.profiles.find((p) => p.name === target);
         return { program: { ...live, profiles: putProfile(live.profiles, { id: own?.id ?? newId(), name: target, days: from.days.map(cloneSlots) }) } };
       })) && ok;
@@ -1379,7 +1758,7 @@ export class WpSchedule extends LitElement {
 
   /** The profile a program shows in the week schematic (its unsaved edit included); undefined when it has none. */
   private _weekProfile(program: Program): Profile | undefined {
-    let profile = program.id === this._programId && this._open ? this._editProfile(program) : this._modeProfile(program);
+    let profile = program.id === this._programId && this._editProfileId !== null ? this._editProfile(program) : this._modeProfile(program);
     if (!profile) return undefined;
     if (program.id === this._programId && this._group) {
       if (this._base) profile = applyEdit(profile, this._include, this._minutes, this._base);
@@ -1419,7 +1798,7 @@ export class WpSchedule extends LitElement {
           const end = slot.end ? (cut ? DAY : this._minutes(slot.end)) : null;
           spans.push({
             start, end: end ?? start + 10,
-            color: label.color, label: labelName(this.hass, label), marker: end === null,
+            color: label.color, label: labelName(this.hass, label), marker: end === null, ...startStopSpan(this.hass, this.data, slot, label),
             startSun: sunDir(slot.start), endSun: cut ? null : sunDir(slot.end),
             startSpec: slot.start, endSpec: slot.end, ...(program.enabled ? {} : { paused: true }),
           });
@@ -1447,7 +1826,7 @@ export class WpSchedule extends LitElement {
           spans.push({
             start: d === day ? start : 0,
             end: d !== day ? end! : overnight ? DAY : end ?? start + 10,
-            color: label.color, label: labelName(this.hass, label), marker: end === null,
+            color: label.color, label: labelName(this.hass, label), marker: end === null, ...startStopSpan(this.hass, this.data, slot, label),
             startSun: d === day ? sunDir(slot.start) : null,
             endSun: overnight && d === day ? null : sunDir(slot.end),
             startSpec: slot.start, endSpec: slot.end, ...(program.enabled ? {} : { paused: true }),
@@ -1458,17 +1837,25 @@ export class WpSchedule extends LitElement {
     return spans;
   }
 
+  /** Zoom of the week bars (shared by the seven days and the day off; never saved; whole day again for another device or program). */
+  private _weekWin: BarWindow = null;
+  private _weekWinFor = "";
+
   private _renderWeek() {
     const lang = this._lang;
     const eid = this._eid;
     const off = this._weekHasOff(eid);
-    return html`<section class="schematic" aria-label=${t(lang, "week")}>
+    const own = `${this._programId}|${eid}`;
+    if (own !== this._weekWinFor) { this._weekWinFor = own; this._weekWin = null; }
+    const win = this._weekWin;
+    return html`<section class="schematic" aria-label=${t(lang, "week")} @window-change=${(e: CustomEvent<{ window: BarWindow }>) => { e.stopPropagation(); this._weekWin = clampWindow(e.detail?.window); this.requestUpdate(); }}>
       ${strings(lang).days_short.map((name, day) => html`<div class="schema-day ${day === 5 ? "schema-sat" : ""}"><span>${name}</span>
-        <wp-day-bar lang=${lang} notches no-tab ?show-hours=${!off && day === 6} .spans=${this._weekSpans(eid, day)}></wp-day-bar>
+        <wp-day-bar lang=${lang} notches no-tab ?show-hours=${!off && day === 6} .window=${win} zoomable .spans=${this._weekSpans(eid, day)}></wp-day-bar>
       </div>`)}
       ${off ? html`<div class="schema-day schema-off" role="group" aria-label=${t(lang, "holiday_title")}><span>${t(lang, "holiday_row")}</span>
-        <wp-day-bar lang=${lang} notches no-tab show-hours .spans=${this._weekSpans(eid, null)}></wp-day-bar>
+        <wp-day-bar lang=${lang} notches no-tab show-hours .window=${win} zoomable .spans=${this._weekSpans(eid, null)}></wp-day-bar>
       </div>` : nothing}
+      <wp-zoom-tools lang=${lang} .window=${win}></wp-zoom-tools>
     </section>`;
   }
 
@@ -1524,7 +1911,7 @@ export class WpSchedule extends LitElement {
       <wp-dialog open columns heading=${this._title} .beforeClose=${this._guardClose} @escape=${(e: Event) => this._onEscape(e)}>
         <div class="cols">
         <div class="params">
-        ${whyNote("why-top", t(lang, editing ? "finish_schedule_first" : "mode_off_why"), editing || this._modeOnly)}
+        ${whyNote("why-top", t(lang, editing ? this._finishFirst : "mode_off_why"), editing || this._modeOnly)}
         <label class="switch">
           <span class="grow">${t(lang, "schedule_on")}</span>
           ${this._enabled ? nothing : html`<span class="state">${this._stateText()}</span>`}
@@ -1599,6 +1986,9 @@ export class WpSchedule extends LitElement {
     /* The Mode / Settings / Schedules accordion: one panel open at a time, a closed one keeps its header and a summary. */
     .acc { border: 1px solid var(--divider-color); border-radius: 12px; margin: 0 0 12px; min-width: 0; }
     .acc-h { margin: 0; font-size: 0.9375rem; }
+    .acc-head { display: flex; align-items: center; }
+    .acc-head .acc-h { flex: 1; min-width: 0; }
+    .acc-head wp-yaml-menu { flex: none; margin-inline-end: 4px; }
     .acc-btn {
       display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; padding: 4px 12px; border: none; border-radius: 12px;
       background: none; color: var(--primary-text-color); font: inherit; font-weight: 600; cursor: pointer; text-align: left;
@@ -1662,6 +2052,14 @@ export class WpSchedule extends LitElement {
     .btn.alone { width: 100%; margin-top: 32px; }
     .btn.dup { width: 100%; margin-top: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; --mdc-icon-size: 20px; }
     .editor { scroll-margin-top: 8px; }
+    .ehead { display: flex; align-items: center; gap: 8px; margin: -8px -8px 0 0; }
+    .ehead .etitle { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+    .editor h4:focus-visible { outline: 2px solid var(--wp-primary-text); outline-offset: 2px; border-radius: 4px; }
+    .btns.sticky .why { flex-basis: 100%; margin: 0; }
+    /* a long reason wraps and scrolls inside a bounded height, so the bar never covers much of the text */
+    .btns.sticky .barwhy { max-height: 4.5em; overflow-y: auto; overflow-wrap: anywhere; }
+    .btns.sticky .barwhy.bad { color: var(--wp-danger-text, var(--error-color)); }
+    .btns.sticky { position: sticky; bottom: -16px; z-index: 2; margin: 8px -12px -12px; padding: 8px 12px 28px; background: var(--card-background-color, #fff); border-top: 1px solid var(--divider-color); border-radius: 0 0 10px 10px; }
     .btn.danger-line { color: var(--wp-danger-text); border-color: var(--wp-danger-text); }
     .btn.danger { background: var(--wp-danger-fill); border-color: var(--wp-danger-border); color: #fff; }
     .muted { color: var(--secondary-text-color); }
@@ -1669,7 +2067,8 @@ export class WpSchedule extends LitElement {
     .switch:has(input:disabled) { opacity: 0.6; cursor: default; flex-wrap: wrap; }
     .note { margin: 0 0 8px; font-size: 0.875rem; }
     .focus { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-    .focus h3 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+    .focus h3 { margin: 0; font-size: 1.25rem; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+    .focus wp-yaml-menu { margin-inline-start: auto; }
     .chip.back {
       display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 16px; border-radius: 24px; font: inherit; font-size: 0.9375rem;
       border: 1px solid var(--wp-field-border); background: none; color: var(--primary-text-color); cursor: pointer; --mdc-icon-size: 20px;

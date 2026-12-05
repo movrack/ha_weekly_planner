@@ -3,6 +3,9 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import "./label-picker";
+import "./anticipation-section";
+import "./conditions-field";
+import { earlyPredictions, hasThermostat, predictionLines, slotPredictions } from "../anticipation";
 import { ALL_DAYS, WEEKDAYS, WEEKEND, shiftSpec, specText } from "../actions";
 import type { SlotGroup } from "../actions";
 import { strings, t } from "../i18n";
@@ -12,7 +15,7 @@ import { friendlyName } from "../planner";
 import { compatibleDevices, labelOf } from "../labels";
 import { DAY, clockToMinutes, currentTimeFormat, fmtClock, fmtDayEnd, localDateIso, localMinutes, minutesToClock } from "../time";
 import { editorStyles, foldSection, langOf } from "../editors/shared";
-import type { HomeAssistant, PlannerData, Program, TimeSpec } from "../types";
+import type { HaCondition, HomeAssistant, PlannerData, Program, Slot, TimeSpec } from "../types";
 
 type Which = "start" | "end";
 const SUNS = ["sunrise", "sunset"] as const;
@@ -86,7 +89,7 @@ export function randomDelayRangeText(lang: string, spec: TimeSpec, which: Which 
     return `${t(lang, key, { start: clockText(lang, today), end: clockText(lang, Math.max(today, last)) })}.`;
   }
   const offset = spec.offset ?? 0;
-  const base = `${sunWord(lang, spec, false)}${offset ? ` ${offset > 0 ? "+" : "−"} ${duration(offset)}` : ""}`;
+  const base = `${t(lang, `sun_the_${spec.sun}`)}${offset ? ` ${offset > 0 ? "+" : "−"} ${duration(offset)}` : ""}`;
   return `${t(lang, key, { start: base, end: t(lang, "random_later", { n: duration(delay) }) })}${boundsText(lang, spec)}.`;
 }
 
@@ -98,6 +101,10 @@ export class WpSlotForm extends LitElement {
   @property({ attribute: false }) group!: SlotGroup;
   @property({ attribute: false }) entityIds: string[] = [];
   @property({ type: Boolean }) disabled = false;
+  /** Why the form is read-only ("Reserved for managers"), shown beside the anticipation controls. */
+  @property() reason = "";
+  /** What the server refused in the conditions of this schedule (shown under the conditions field). */
+  @property() conditionsError = "";
   /** Device the slot is edited from (always kept in the slot's devices). */
   @property({ attribute: false }) device = "";
   /** Show "Also for: …" (the other devices of the program); off while editing for this device only (D1). */
@@ -302,11 +309,20 @@ export class WpSlotForm extends LitElement {
       ${sunBoundsInvalid(spec) ? html`<small class="bad" role="alert">${t(lang, "err_sun_bounds")}</small>` : nothing}`;
   }
 
-  private _toggleEnd(withEnd: boolean): void {
-    if (!withEnd) return this._update("end", null);
-    const start = this.group.slot.start;
+  /**
+   * The three kinds of schedule: at this time only (no end), until a time (the rest of the time comes back), or with an
+   * end setting (issue #93: `end_label` is sent at the end). Switching keeps the end time and the end setting it can.
+   */
+  private _setKind(kind: "once" | "until" | "stop"): void {
+    const slot = this.group.slot;
+    if (kind === "once") this._limitOpen = { ...this._limitOpen, end: false };
+    const start = slot.start;
     const m = "time" in start ? clockToMinutes(start.time) : 12 * 60;
-    this._update("end", { time: minutesToClock(Math.min(DAY - 5, m + 60)) });
+    const end = kind === "once" ? null : slot.end ?? { time: minutesToClock(Math.min(DAY - 5, m + 60)) };
+    const next: Slot = { ...slot, end };
+    if (kind === "stop") next.end_label = slot.end_label || slot.label;
+    else delete next.end_label;
+    this.dispatchEvent(new CustomEvent("group-change", { detail: { ...this.group, slot: next }, bubbles: true, composed: true }));
   }
 
   /* ---- devices ---- */
@@ -374,12 +390,13 @@ export class WpSlotForm extends LitElement {
       <section>
         <h4>${t(lang, "end_section")}</h4>
         <div class="chips">
-          <button class="chip ${slot.end ? "" : "on"}" aria-pressed=${!slot.end} ?disabled=${this.disabled}
-            @click=${() => this._toggleEnd(false)}>${t(lang, "no_end")}</button>
-          <button class="chip ${slot.end ? "on" : ""}" aria-pressed=${Boolean(slot.end)} ?disabled=${this.disabled}
-            @click=${() => this._toggleEnd(true)}>${t(lang, "with_end")}</button>
+          ${([["once", "no_end"], ["until", "with_end"], ["stop", "with_stop"]] as const).map(([kind, key]) => {
+            const on = kind === (!slot.end ? "once" : slot.end_label ? "stop" : "until");
+            return html`<button class="chip ${on ? "on" : ""}" aria-pressed=${on} ?disabled=${this.disabled}
+              @click=${() => this._setKind(kind)}>${t(lang, key)}</button>`;
+          })}
         </div>
-        ${slot.end ? html`${this._timeBlock("end", t(lang, "end"))}${this._advFold("end", t(lang, "end"))}` : nothing}
+        ${slot.end ? html`<h4 class="end-title">${t(lang, "end")}</h4>${this._timeBlock("end", t(lang, "end"))}${this._advFold("end", t(lang, "end"))}` : nothing}
       </section>
       <section>
         <h4>${t(lang, "action")}</h4>
@@ -387,14 +404,54 @@ export class WpSlotForm extends LitElement {
           .value=${slot.label || null} ?disabled=${this.disabled}
           @label-change=${(e: CustomEvent<string | null>) => { e.stopPropagation(); this._set({ label: e.detail ?? "" }); }}></wp-label-picker>
       </section>
+      ${slot.end && slot.end_label != null ? html`<section class="end-action">
+        <h4>${t(lang, "end_action")}</h4>
+        <wp-label-picker readonly-settings .hass=${this.hass} .data=${this.data} .program=${this.program} .entityIds=${this.entityIds}
+          .value=${slot.end_label || null} ?disabled=${this.disabled}
+          @label-change=${(e: CustomEvent<string | null>) => { e.stopPropagation(); this._set({ end_label: e.detail ?? "" }); }}></wp-label-picker>
+      </section>` : nothing}
+      <section>
+        <h4>${t(lang, "cf_slot_title")}</h4>
+        <p class="hint">${t(lang, "cf_slot_hint")}</p>
+        <wp-conditions-field uid="cf-slot" .hass=${this.hass} .conditions=${slot.conditions ?? []} .error=${this.conditionsError}
+          .canEdit=${this.data?.can_edit_conditions !== false} ?disabled=${this.disabled} .reason=${this.reason}
+          @conditions-change=${(e: CustomEvent<HaCondition[]>) => { e.stopPropagation(); this._set({ conditions: e.detail }); }}></wp-conditions-field>
+      </section>
+      ${this._anticipation(slot)}
       ${this._alsoFor()}`;
+  }
+
+  /** Heating anticipation of the slot (thermostats only): its choice, and today's planned / actual early start. */
+  private _anticipation(slot: Slot) {
+    const lang = this._lang;
+    const ids = this.entityIds.length ? this.entityIds : devicesOf(this.program);
+    if (!hasThermostat(ids)) return nothing;
+    const view = this.data.anticipation;
+    // a schedule repeated on several days has one slot per day: today's prediction may belong to any of them
+    const slotIds = [...new Set([slot.id, ...Object.values(this.group.ids)])];
+    const planned = earlyPredictions(slotIds.flatMap((id) => slotPredictions(view?.predictions, id, ids)));
+    const zone = this.hass.config?.time_zone ?? "UTC";
+    return html`<section class="ant">
+      <wp-anticipation-choice uid="ant-slot" inherit="program" .program=${this.program} .hass=${this.hass} .view=${view} .value=${slot.anticipation} ?disabled=${this.disabled} .reason=${this.reason}
+        @anticipation-change=${(e: CustomEvent<Slot["anticipation"] | null>) => {
+          e.stopPropagation();
+          const { anticipation: _drop, ...rest } = slot;
+          this.dispatchEvent(new CustomEvent("group-change", { detail: { ...this.group, slot: e.detail ? { ...rest, anticipation: e.detail } : rest }, bubbles: true, composed: true }));
+        }}></wp-anticipation-choice>
+      ${planned.length ? html`<h4>${t(lang, "ant_plan_title")}</h4><ul class="plan">${planned.map((p) => {
+        const l = predictionLines(lang, p, zone);
+        return html`<li class=${l.active ? "now" : ""}>${l.active ? html`<ha-icon icon="mdi:radiator" aria-hidden="true"></ha-icon>` : nothing}
+          <span><b>${friendlyName(this.hass, p.entity_id)}</b><br>${l.planned}<br>${l.state}${l.manual ? html`<br>${l.manual}` : nothing}<br><small class="src">${l.source}</small></span></li>`;
+      })}</ul>` : nothing}
+    </section>`;
   }
 
   static styles = [editorStyles, css`
     :host { display: block; }
     section { margin: 0 0 14px; }
-    h5 { margin: 8px 0 6px; font-size: 0.875rem; font-weight: 600; color: var(--secondary-text-color); }
+    .src { color: var(--secondary-text-color); }
     h4 { margin: 0 0 6px; font-size: 0.875rem; font-weight: 600; color: var(--secondary-text-color); }
+    h4.end-title { margin-top: 12px; }
     /* One field: [ − | time | + ], the steps (15 min) are part of the field. */
     .time {
       display: flex; align-items: stretch; margin-bottom: 8px; min-height: 56px; overflow: hidden;
@@ -437,6 +494,9 @@ export class WpSlotForm extends LitElement {
     .random input[type="checkbox"] { width: 20px; height: 20px; }
     .random input[type="number"] { width: 76px; min-height: 44px; box-sizing: border-box; }
     .random small { color: var(--secondary-text-color); }
+    .plan { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .plan li { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--divider-color); border-radius: 8px; --mdc-icon-size: 20px; }
+    .plan li.now { border: 2px solid var(--wp-primary-text); font-weight: 600; }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; }
     .chips + .time { margin-top: 12px; }
     .chip {

@@ -8,6 +8,9 @@ let ids = 0;
 vi.mock("../planner", () => ({ subscribePlanner: (_h: unknown, fn: (d: unknown) => void) => { push = fn; return unsub; }, newId: () => `id${++ids}` }));
 vi.mock("../time", () => ({ setTimeFormat: vi.fn() }));
 
+vi.mock("../components/confirm", () => ({ confirmAction: vi.fn(async () => true) }));
+
+import { confirmAction } from "../components/confirm";
 import { WpProgramsPanel } from "../programs-panel";
 import { t } from "../i18n";
 
@@ -29,10 +32,14 @@ describe("programs panel", () => {
     expect(out).toBe(flat(make({ admin: true, data: data([program("1")]) }).render()));
   });
 
-  it("waits for the data, and says read only when it cannot edit", () => {
+  it("waits for the data, and says once, neutrally, why nothing can be changed", () => {
     expect(flat(make().render())).toContain("…");
-    expect(flat(make({ data: data([], { read_only: true }) }).render())).toContain("Read only");
-    expect(flat(make({ data: data([], { can_edit: false }) }).render())).toContain("Read only");
+    const stored = flat(make({ data: data([], { read_only: true }) }).render());
+    expect(stored.match(new RegExp(t("en", "read_only"), "g"))).toHaveLength(1);
+    const reader = flat(make({ data: data([], { can_edit: false }) }).render());
+    expect(reader.match(new RegExp(t("en", "ant_need_manager"), "g"))).toHaveLength(1);
+    expect(reader).not.toContain(t("en", "read_only"));
+    expect(reader).not.toContain('role="alert"');
   });
 
   it("lists the programs with their device count, a paused one marked, and a way to create one", () => {
@@ -661,3 +668,72 @@ describe("programs panel: overview (Aperçu)", () => {
     expect(flat(make({ data: data([]) })._editor(data([])))).toContain("Choose a program");
   });
 });
+
+describe("leaving a program whose YAML text is not saved", () => {
+  it.each([[false, "1"], [true, "2"]])("asks first (accepted: %s)", async (yes, shown) => {
+    vi.mocked(confirmAction).mockReset().mockResolvedValue(yes);
+    const p = make({ data: data([program("1"), program("2")]) });
+    p.renderRoot = { querySelector: (s: string) => (s === "wp-program-editor" ? { yamlDirty: true } : null) };
+    p._selected = "1";
+    p._open("2");
+    await new Promise((r) => setTimeout(r, 0));
+    expect([vi.mocked(confirmAction).mock.calls[0][1], p._selected]).toEqual([t("en", "edit_discard_program"), shown]);
+  });
+  it("keeps the text on screen when the program disappears elsewhere", () => {
+    const p = make({ data: data([program("1")]) });
+    p.renderRoot = { querySelector: () => ({ yamlDirty: true }) };
+    p._selected = "1";
+    p.render();
+    p._data = data([]);
+    expect(flat(p.render())).toContain("<wp-program-editor");
+  });
+});
+
+describe("leaving a program whose form is not saved (as the YAML text)", () => {
+  it.each([[false, "1"], [true, null]])("asks with the same words before going back (accepted: %s)", async (yes, shown) => {
+    vi.mocked(confirmAction).mockReset().mockResolvedValue(yes);
+    const p = make({ data: data([program("1")]) });
+    p.renderRoot = { querySelector: (s: string) => (s === "wp-program-editor" ? { dirty: true, yamlDirty: false } : null) };
+    p._selected = "1";
+    p._back();
+    await new Promise((r) => setTimeout(r, 0));
+    expect([vi.mocked(confirmAction).mock.calls[0].slice(1), p._selected])
+      .toEqual([[t("en", "edit_discard_program"), t("en", "edit_discard_yes"), t("en", "edit_discard_no")], shown]);
+  });
+  it("asks nothing when the form holds no change", () => {
+    vi.mocked(confirmAction).mockReset();
+    const p = make({ data: data([program("1"), program("2")]) });
+    p.renderRoot = { querySelector: () => ({ dirty: false, yamlDirty: false }) };
+    p._selected = "1";
+    p._open("2");
+    expect([vi.mocked(confirmAction).mock.calls.length, p._selected]).toEqual([0, "2"]);
+  });
+});
+
+describe("a user without the right to manage (decision 4: read and copy, never write)", () => {
+  const reader = () => make({ data: data([program("1")], { can_edit: false }) });
+  it("still lists the programs and opens one to read, with its YAML menu in the editor", () => {
+    const p = reader();
+    const out = flat(p.render());
+    expect(out).toContain(t("en", "ant_need_manager"));
+    expect(out).toContain("Prog 1");
+    p._open("1");
+    expect(flat(p.render())).toContain("<wp-program-editor");
+  });
+  it("keeps the actions that write on screen, greyed, with the visible reason", () => {
+    const out = p_list(reader());
+    for (const mark of ['class="row act new', 'class="row act dup-open', 'class="row act prio-open']) {
+      const at = out.indexOf(mark);
+      expect(out.slice(at, out.indexOf(">", at))).toContain("aria-disabled=true");
+    }
+    expect(out).toContain(t("en", "ant_need_manager"));
+    expect(out).toContain("aria-describedby=why-manage");
+  });
+  it("cannot open the new program form", () => {
+    const p = reader();
+    p._open("new");
+    expect(p._selected).toBeNull();
+  });
+});
+
+const p_list = (p: any): string => flat(p._list(p._data.programs));

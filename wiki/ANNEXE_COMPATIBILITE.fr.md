@@ -2,7 +2,7 @@ Français
 
 # Annexe : compatibilité par type d’appareil
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 Weekly Planner ne connaît ni marque ni modèle. Pour un appareil, **la liste Action d’un réglage montre ce que Home
 Assistant sait faire avec cet appareil** : si votre appareil est dans Home Assistant et qu’il a une action, il peut
@@ -40,5 +40,25 @@ position n’offre que l’ouverture et la fermeture, une lampe sans variateur n
 - **Une action de plusieurs appareils d’un coup** : un horaire envoie une seule action à un appareil. Pour plusieurs
   appareils, les réunir dans un programme ([Plusieurs appareils](GUIDE_PLUSIEURS_APPAREILS.fr.md)) ; pour une suite
   d’actions, un script.
+
+## Anticipation : Versatile Thermostat et Intelligent Heating Pilot
+
+Pour qu’une pièce soit à la bonne température **à l’heure**, Weekly Planner peut envoyer le réglage d’un thermostat
+plus tôt ([Anticipation du chauffage](RECETTE_ANTICIPATION_CHAUFFAGE.fr.md)). Compatibilité :
+
+| Composant | Rôle | À savoir |
+|---|---|---|
+| **Versatile Thermostat** (testé avec la 10.6.6) | Le thermostat (`climate`) qui reçoit le réglage | Ses préréglages (Éco, Confort…) et leurs températures (`preset_temperatures`) donnent la température visée. |
+| **Intelligent Heating Pilot** (IHP, testé avec la 0.8.0) | Calcule l’heure de départ et apprend la vitesse de chauffe de la pièce | **Un appareil IHP par Versatile Thermostat**, créé **sans planificateur qui commande le thermostat ni source de réveil** : Weekly Planner est le seul à envoyer le réglage. IHP n’est pas obligatoire. |
+| Un autre thermostat `climate` | Reçoit le réglage | **Anticipation fixe** seulement (une durée choisie par vous) : pas de calcul. |
+
+- Sans IHP, le choix **Automatique (IHP)** reste affiché, grisé, avec la raison.
+- Un appareil IHP avec un planificateur (autre qu’un planning natif `schedule.*`), une source de réveil ou l’option
+  **Drive Native Schedules** activée est mis de côté par Weekly Planner (deux acteurs sur un même thermostat).
+- Les capteurs d’IHP (**Anticipated Start Time**, **Next Schedule Time**, **Prediction Confidence**) restent
+  **Inconnu** tant qu’IHP n’a pas de planning à suivre : c’est normal. Pour les voir, donnez à IHP un planning natif
+  `schedule.*` qui reprend les horaires du thermostat, avec **Drive Native Schedules** désactivé (IHP calcule, ne
+  commande pas). Ce planning n’est pas mis à jour par Weekly Planner : le refaire si vous changez les horaires.
+- IHP apprend d’abord la vitesse de chauffe : ses premières prévisions sont prudentes.
 
 [← Accueil](ACCUEIL.fr.md) · [Les réglages et leurs actions](REGLAGES.fr.md)

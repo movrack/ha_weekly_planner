@@ -2,7 +2,7 @@ Français
 
 # Désinstaller
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 1. Ouvrir **Paramètres → Appareils et services → Weekly Planner**, puis le menu à trois points et
    **Supprimer**. Les interrupteurs des programmes sont retirés, les programmes enregistrés sont effacés, ainsi
@@ -12,7 +12,7 @@ Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la public
    carte, la supprimer. Sans l’intégration, la carte ne montre plus rien d’utile.
 3. Dans **HACS**, ouvrir **Weekly Planner** et le supprimer, puis redémarrer Home Assistant.
 
-<!-- CAPTURE: desinstall-supprimer | Page de l’intégration Weekly Planner avec le menu à trois points ouvert sur « Supprimer » | instance de démonstration -->
+<a href="images/guide/desinstall-supprimer.png"><img src="images/guide/desinstall-supprimer.png" width="320" alt="La page de l’intégration Weekly Planner avec le menu à trois points ouvert, qui propose Supprimer." /></a>
 
 ## Où sont les données
 

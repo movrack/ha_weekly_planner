@@ -2,7 +2,7 @@ Français
 
 # La carte Weekly Planner
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 La carte est ce qu’on voit sur le tableau de bord : ce que fait chaque appareil, ce qui vient ensuite, et les
 moyens de changer les horaires. Les programmes eux-mêmes (créer, supprimer, appareils, priorités) se règlent dans le
@@ -75,8 +75,9 @@ Les mêmes informations sur un cercle. Le **Double cadran 12 heures** a deux cer
 l’extérieur de 12 à 24 h (« Intérieur : 0–12 h · Extérieur : 12–24 h »). Les repères du soleil montrent le lever et
 le coucher.
 
-<!-- CAPTURE: carte-cadran-24h | Le Cadran 24 heures d’un programme | démo : programme « Chauffage du salon », deux horaires, aujourd’hui au milieu de la journée -->
-<!-- CAPTURE: carte-double-cadran | Le Double cadran 12 heures du même programme | démo : même programme -->
+<a href="images/guide/s03-radial.png"><img src="images/guide/s03-radial.png" width="320" alt="Le Cadran 24 heures du programme Chauffage du salon, avec ses deux horaires Confort." /></a>
+
+<a href="images/guide/s03-radial-12h.png"><img src="images/guide/s03-radial-12h.png" width="320" alt="Le Double cadran 12 heures du même programme : 0–12 h à l’intérieur, 12–24 h à l’extérieur." /></a>
 
 ### Horaires du jour
 
@@ -89,7 +90,7 @@ Quand rien n’est prévu, la liste dit **Rien de prévu aujourd’hui** et rapp
 programme en pause : **En pause : les horaires ne sont pas appliqués.** Cet affichage se lit ; pour changer un
 horaire, toucher **Modifier**.
 
-<!-- CAPTURE: carte-horaires-du-jour | La vue Horaires du jour avec la ligne Maintenant | démo : programme « Chauffage du salon », trois horaires, aujourd’hui au milieu de la journée -->
+<a href="images/guide/s52-times.png"><img src="images/guide/s52-times.png" width="320" alt="La vue Horaires du jour : un horaire terminé, un horaire marqué Maintenant et un horaire à venir." /></a>
 
 ### Liste compacte
 
@@ -98,7 +99,7 @@ Une ligne par programme (rangés comme l’**Ordre de la liste** de la carte) : 
 à plusieurs appareils y montre ses onglets. L’interrupteur et **Modifier** sont sur la ligne. C’est aussi ce que
 montre **Aperçu** dans le panneau.
 
-<!-- CAPTURE: carte-liste-compacte | La Liste compacte avec un programme déplié | démo : trois programmes de types différents, l’un déplié -->
+<a href="images/guide/s04-compact-list.png"><img src="images/guide/s04-compact-list.png" width="320" alt="La Liste compacte avec trois programmes de types différents, Chauffage du salon déplié." /></a>
 
 ### Comparateur
 
@@ -112,7 +113,7 @@ Un jour à la fois pour toute la carte : chaque appareil a sa barre, tous les pr
 - Le bouton **Modifier**, en haut, ouvre la fenêtre des horaires ; avec plusieurs programmes, la question
   **Que voulez-vous modifier ?** demande lequel.
 
-<!-- CAPTURE: carte-comparateur | Le Comparateur sur un jour de semaine avec la rangée de puces | démo : trois programmes de volets, le mercredi choisi -->
+<a href="images/guide/s54-compare.png"><img src="images/guide/s54-compare.png" width="320" alt="Le Comparateur le mercredi : la rangée de puces et une barre pour chacun des trois volets." /></a>
 
 ### L’option « Afficher les horaires »
 
@@ -141,7 +142,7 @@ Sous la barre, quand quelque chose est choisi : **Supprimer** (après confirmati
 ([Modifier ou copier un horaire](GUIDE_MODIFIER_COPIER.fr.md)). Un bouton qui ne peut pas servir est grisé, avec la
 raison écrite dessous (par exemple « Touchez un espace vide ou un horaire dans la barre au-dessus. »).
 
-<!-- CAPTURE: carte-indice-appui-long | Une barre après un simple clic : le message « Gardez le doigt appuyé pour modifier » | démo : programme « Chauffage du salon » -->
+<a href="images/guide/carte-indice-appui-long.png"><img src="images/guide/carte-indice-appui-long.png" width="320" alt="Une barre après un simple clic, avec le message Gardez le doigt appuyé pour modifier." /></a>
 
 Après chaque modification, un message **Horaire modifié**, **Horaire ajouté** ou **Horaire supprimé** reste affiché
 20 secondes avec **Annuler**, qui remet les choses comme avant.
@@ -182,7 +183,50 @@ précédente** et **Période suivante** déplacent d’une fenêtre, sans change
 30 minutes. La page défile toujours verticalement. Un simple toucher qui ne termine pas un geste ouvre l’historique de
 Home Assistant pour l’appareil.
 
-<!-- CAPTURE: carte-graphique-zoom | Le graphique zoomé sur la matinée, avec la fenêtre de 6 h à 10 h et le bouton « Revenir au jour sélectionné » | démo : thermostat du salon, historique de la veille -->
+<a href="images/guide/carte-graphique-zoom.png"><img src="images/guide/carte-graphique-zoom.png" width="320" alt="Le graphique du jour zoomé de 6 h à 10 h, avec le bouton Revenir au jour sélectionné." /></a>
+
+### Les conditions sur les barres
+
+Un horaire qui a des conditions (celles de son programme ou les siennes) porte un **feu**, un rond avec un signe :
+✓ pour **Démarrera** ou **Démarré**, ✗ pour **Condition fausse maintenant**, **Sauté aujourd’hui** ou **Condition
+invalide**. La forme dit le sens, pas seulement la couleur. Un horaire sauté reste sur la barre, **grisé**, et sa
+bulle (lue aussi à voix haute) donne la raison, par exemple « La condition 1 (état, sensor.pluviometre_24h) est
+fausse ». Pour un horaire à venir, la bulle précise que le feu est « selon l’état actuel ; les conditions d’heure et de
+soleil sont lues au début ». Poser et comprendre les conditions : [Les conditions](GUIDE_CONDITIONS.fr.md).
+
+### Zoomer sur les barres et les cadrans
+
+Les barres de la journée (Aujourd’hui, Semaine, Comparateur) et les cadrans se zooment pour lire une plage précise,
+par exemple de 7 h à 11 h. Toutes les barres d’une même vue montrent la même plage ; sur un cadran, la plage prend
+tout le tour.
+
+| Pour… | Téléphone | Ordinateur | Clavier |
+|---|---|---|---|
+| **Zoomer** | Pincer avec deux doigts | **Ctrl** + molette | **+** et **-** sur la barre choisie |
+| **Déplacer** la plage | Glisser un doigt (une fois zoomé) | Glisser avec la souris | **←** et **→** |
+| **Revenir** à la journée | Double appui | Double clic | **0** |
+
+Au-dessus des barres (sous la vue pour Aujourd’hui et Semaine), trois boutons larges font la même chose sans geste :
+**Zoom avant**, **Zoom arrière** et **Revenir à toute la journée**. Aucun ne disparaît : quand il ne peut rien faire, il
+reste affiché, grisé, avec une courte phrase qui dit pourquoi (« Journée entière affichée », « Zoom maximal atteint »).
+Tant qu’on n’a pas zoomé, une phrase d’aide le rappelle une fois (« Pincez la barre ou touchez Zoom avant pour voir plus de
+détails »). Une fois zoomé, la plage s’écrit en toutes lettres (« Vous voyez de 7 h à 14 h », arrondie au quart d’heure) ;
+un lecteur d’écran ne la lit qu’une demi-seconde après la fin du geste. La plage la plus étroite est d’une heure. La page
+défile toujours verticalement, et un pincement n’ouvre jamais la modification.
+
+La **Semaine** a son propre zoom, indépendant de la barre « Aujourd’hui » : il porte le titre **Zoom de la semaine**. Dans le
+Comparateur, les boutons sont juste au-dessus des barres du jour choisi.
+
+Sur un **cadran**, un texte dit ce qu’on voit (« Cadran zoomé : 8 h à 16 h, un tour = 8 heures ») et les heures sont
+écrites à l’extérieur de l’anneau. Quand aucune barre n’a d’élément dans la plage zoomée, le message « Rien de prévu dans
+cette partie de la journée » s’affiche sous la barre ou le cadran.
+
+Au clavier, la barre (ou le cadran) qui a le focus annonce ses touches : **+** **-** zooment, **←** **→** déplacent, **0**
+revient à la journée entière.
+
+Le zoom n’est jamais enregistré : il revient à la journée entière quand on change de vue ou de jour. Pendant la
+modification d’une barre, le zoom est désactivé pour elle (« Zoom désactivé pendant la modification ») : les poignées
+se placent toujours sur la journée entière.
 
 ## La fenêtre des horaires
 
@@ -214,7 +258,7 @@ l’horaire.** le dit.
 Sur un grand écran, la fenêtre se met sur **deux colonnes** : les parties à gauche, la semaine, le graphique et ses
 options à droite. Sur un grand écran aussi, le bouton **Agrandir / réduire** (flèches, à côté de la croix) l’élargit.
 
-<!-- CAPTURE: carte-fenetre-accordeon | La fenêtre des horaires : Programme en marche, les trois parties Mode, Réglages et Horaires dont Horaires ouverte | 360 ; démo : programme « Chauffage du salon », mode Maison actif, deux horaires -->
+<a href="images/guide/s06-schedules.png"><img src="images/guide/s06-schedules.png" width="320" alt="La fenêtre des horaires : Programme en marche, puis Mode, Réglages et Horaires, la partie Horaires ouverte." /></a>
 
 Fermer la fenêtre : la croix **Fermer**, **Échap**, un toucher en dehors d’elle ou, sur téléphone, un balayage vers
 le bas sur son en-tête. S’il reste des changements non enregistrés, une question demande **Oui, les abandonner** ou
@@ -240,7 +284,7 @@ La carte est pensée pour un écran de 360 pixels de large.
 - Les **appuis longs** remplacent le clic pour modifier : ils font vibrer légèrement le téléphone. Un doigt qui
   bouge pendant l’appui annule l’appui : c’est un défilement, pas une modification.
   La page défile toujours verticalement, même sur un graphique ou une barre.
-- Le graphique se parcourt avec un doigt et se zoome en **pinçant**.
+- Le graphique se parcourt avec un doigt et se zoome en **pinçant** ; les barres et les cadrans aussi (une plage à la fois, pour toute la vue).
 - Pas de survol au doigt : les heures d’un horaire s’affichent quand on **choisit** l’horaire (au-dessus de la barre,
   au centre du cadran simple, sous le cercle pour le double cadran), et se mettent à jour pendant le glissé.
 - Dans le panneau **Weekly Planner**, **Liste** et **Aperçu** font passer des lignes à la carte
@@ -256,6 +300,7 @@ Tout ce qui se fait au toucher a un équivalent au clavier ou un bouton.
 | Une **barre** ou un **cadran** | **Tab** pour l’atteindre ; **Entrée** ou **Espace** pour modifier. En modification, **Tab** passe de poignée en poignée ; **←** et **→** déplacent la poignée choisie de 15 minutes (enregistré après un court instant) ; **Échap** quitte. |
 | Une **ligne de liste** ou du **Comparateur** | **Entrée** ou **Espace** ouvre la fenêtre des horaires. |
 | Les **puces de jour** du Comparateur, les **onglets d’appareils** | **←** **→** (ou **↑** **↓**) changent de choix ; **Début** et **Fin** vont au premier et au dernier. |
+| Une **barre** ou un **cadran** (zoom) | **+** et **-** zooment ; **←** et **→** déplacent la plage zoomée ; **0** revient à la journée. |
 | Le **graphique** | **+** et **-** zooment ; **←** et **→** déplacent ; **0** revient à la journée ; **Entrée** ouvre l’historique. |
 | Une **fenêtre** | Le focus reste dans la fenêtre. **Échap** ferme d’abord le formulaire ouvert, puis la fenêtre ; à la fermeture, le focus revient à l’endroit d’où l’on est parti. |
 | La **Fiche du programme** | Les onglets se parcourent aux flèches, avec **Début** et **Fin**. |

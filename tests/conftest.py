@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.weekly_planner import yaml_file
+from custom_components.weekly_planner import publisher, yaml_file
 
 
 @pytest.fixture(autouse=True)
@@ -17,6 +17,25 @@ def yaml_in_tmp(monkeypatch, tmp_path_factory):
     folder = tmp_path_factory.mktemp("www")
     monkeypatch.setattr(yaml_file, "yaml_path", lambda hass: folder / "weekly_planner.yml")
     return folder / "weekly_planner.yml"
+
+
+@pytest.fixture(autouse=True)
+def package_in_tmp(monkeypatch, tmp_path_factory):
+    """The native schedules package (#95) lives in a private ``packages`` folder of each test."""
+    path = tmp_path_factory.mktemp("config") / "packages" / "weekly_planner_schedules.yaml"
+    monkeypatch.setattr(publisher, "package_path", lambda hass: path)
+    return path
+
+
+@pytest.fixture
+def ha_package(hass, tmp_path, monkeypatch):
+    """A real configuration folder whose configuration.yaml loads ``packages/`` (HA's own loader reads it)."""
+    hass.config.config_dir = str(tmp_path)
+    (tmp_path / "configuration.yaml").write_text(
+        "homeassistant:\n  packages: !include_dir_named packages\n", encoding="utf-8")
+    path = tmp_path / "packages" / "weekly_planner_schedules.yaml"
+    monkeypatch.setattr(publisher, "package_path", lambda hass: path)
+    return path
 
 
 @pytest.fixture(autouse=True)

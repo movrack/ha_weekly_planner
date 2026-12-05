@@ -2,7 +2,7 @@ Français
 
 # Modifier ou copier un horaire
 
-Testée avec la version 0.30.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
 
 **À quoi ça sert :** changer l’heure d’un horaire, le recopier sur d’autres jours, l’enlever, ou copier tout un
 programme.
@@ -52,7 +52,7 @@ sur celles de la semaine.
 Un message **Horaire modifié · Annuler** reste affiché pendant 20 secondes : **Annuler** remet l’horaire comme
 avant. Il existe aussi pour **Horaire ajouté** et **Horaire supprimé**.
 
-<!-- CAPTURE: guide-barre-edition | La barre d’un jour en modification : un horaire choisi avec ses poignées et les boutons dessous | démo : programme « Chauffage du salon », un horaire Confort choisi -->
+<a href="images/guide/s18-bar-edit.png"><img src="images/guide/s18-bar-edit.png" width="320" alt="La barre d’un jour en modification : l’horaire de 17 h à 22 h choisi, ses poignées et les boutons dessous." /></a>
 
 Sous la barre, quand quelque chose est choisi, ces boutons agissent sur l’horaire :
 
@@ -86,7 +86,7 @@ Si un jour a déjà un horaire à cet endroit, la fenêtre **Ces jours ont déj�
 
 Puis **Copier** (ou **Annuler** pour tout laisser).
 
-<!-- CAPTURE: guide-copier-jours | La barre en modification avec la rangée de jours de « Copier sur d’autres jours » et le bouton Copier | démo : programme « Chauffage du salon », un horaire Confort choisi, Mar et Mer cochés -->
+<a href="images/guide/s19-copy-days.png"><img src="images/guide/s19-copy-days.png" width="320" alt="La barre en modification avec la rangée de jours, Mar et Mer choisis, et le bouton Copier." /></a>
 
 ## Copier tout un programme
 

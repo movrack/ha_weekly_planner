@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from datetime import timedelta
 
 import pytest
@@ -65,22 +64,6 @@ async def test_stale_action_dropped(hass, hass_storage, freezer):  # S21
     await engine._async_send_call(
         CLIMATE, temp(30), "test", ["slot", "office", "s1", "stale"], False)
     assert len(rec.calls) == count
-
-
-async def test_condition_debounce(hass, hass_storage, freezer):  # S30
-    rec = Recorder(hass)
-    hass.states.async_set("input_boolean.home", "on")
-    cond = [{"entity_id": "input_boolean.home", "op": "eq", "value": "on"}]
-    await setup(hass, hass_storage, freezer, [program(conditions=cond)], local(26, 9, 0), debounce_min=2)
-    assert rec.calls[-1][1] == {"temperature": 21}
-    hass.states.async_set("input_boolean.home", "off")
-    await tick(hass, freezer, timedelta(minutes=1))
-    hass.states.async_set("input_boolean.home", "on")
-    await tick(hass, freezer, timedelta(minutes=3))
-    assert rec.calls[-1][1] == {"temperature": 21}  # bounce ignored
-    hass.states.async_set("input_boolean.home", "off")
-    await tick(hass, freezer, timedelta(minutes=3))
-    assert rec.calls[-1][1] == {"temperature": 15}
 
 
 async def test_rename_entity_follows(hass, hass_storage, freezer):  # S32
@@ -200,37 +183,25 @@ async def test_a_scene_and_a_matching_service_suit_the_entity(hass, hass_storage
     assert engine.accepts(CLIMATE, act("climate.set_temperature", temperature=20))
 
 
-_HOME = {"entity_id": "input_boolean.home", "op": "eq", "value": "on"}
+_HOME = {"condition": "state", "entity_id": "input_boolean.home", "state": "on"}
 
 
-@pytest.mark.parametrize(("reapply", "expected"), [(True, [21]), (False, [])])
-async def test_a_condition_turning_true_inside_a_slot_applies_it_unless_reapply_is_off(
-        hass, hass_storage, freezer, reapply, expected):
+@pytest.mark.parametrize(("conditions", "expected"), [
+    ([_HOME], 21),
+    ([{"condition": "not", "conditions": [_HOME]}], 15),
+    # old format: converted at load with ``for: 2 min`` (the old default debounce), read after the startup wait
+    ([{"entity_id": "input_boolean.home", "op": "eq", "value": "on"}], 21),
+    ([{"condition": "no_such_condition"}], 15),  # Home Assistant refuses it: invalid, counted as false
+])
+async def test_a_slot_runs_while_its_conditions_hold_and_an_invalid_list_counts_as_false(
+        hass, hass_storage, freezer, conditions, expected):
     rec = Recorder(hass)
-    hass.states.async_set("input_boolean.home", "off")
-    prog = program(slots=[slot("s1", "08:00", "12:00", "t21", [_HOME])], reapply=reapply)
-    await setup(hass, hass_storage, freezer, [prog], local(26, 9, 0), debounce_min=0)
-    rec.calls.clear()
+    freezer.move_to(local(26, 9, 0))  # on since the start: a ``for:`` counts from here
     hass.states.async_set("input_boolean.home", "on")
-    await hass.async_block_till_done()
-    assert [data["temperature"] for _, data in rec.calls] == expected
-
-
-async def test_state_changes_arriving_during_a_pass_are_handled_after_it_in_arrival_order(
-        hass, hass_storage, freezer):
-    rec = Recorder(hass)
-    hass.states.async_set("input_boolean.home", "on")
-    prog = program(slots=[slot("s1", "08:00", "12:00", "t21", [_HOME])])
-    engine = await setup(hass, hass_storage, freezer, [prog], local(26, 9, 0), debounce_min=0)
-    rec.calls.clear()
-    async with engine._lock:  # a pass in progress (private: the only way to hold one open)
-        hass.states.async_set("input_boolean.home", "off")
-        hass.states.async_set("input_boolean.home", "on")
-        await asyncio.sleep(0)
-        await asyncio.sleep(0)
-        assert rec.calls == []  # nothing decided while the pass holds the engine
-    await hass.async_block_till_done()
-    assert [data["temperature"] for _, data in rec.calls] == [15, 21]  # off then on, in that order
+    await setup(hass, hass_storage, freezer, [program(slots=[slot("s1", "08:00", "12:00", "t21", conditions)])],
+                local(26, 9, 0))
+    await tick(hass, freezer, timedelta(minutes=3))  # the startup wait of a ``for:`` (sends nothing meanwhile)
+    assert rec.calls[-1][1] == {"temperature": expected}
 
 
 @pytest.mark.parametrize(("keeps_going", "expected"), [(True, [21]), (False, [])])
@@ -269,3 +240,15 @@ async def test_vacation_enters_an_entity_that_has_no_action_without_sending(hass
     await engine.async_set_vacation(True)
     assert rec.calls == []  # no default, nothing to send
     assert engine.store.runtime["entities"][CLIMATE]["segment"] == list(engine.segment(CLIMATE).key)  # entered
+
+
+async def test_an_edited_list_and_a_stopped_engine_unload_their_condition_checkers(hass, hass_storage, freezer):
+    Recorder(hass)
+    engine = await setup(hass, hass_storage, freezer, [program(conditions=[_HOME])], local(26, 9, 0))
+    [first] = engine.conditions.lists()
+    engine.store.programs[0] = {**engine.store.programs[0], "conditions": [{"condition": "not", "conditions": [_HOME]}]}
+    await engine.async_config_changed()
+    [second] = engine.conditions.lists()
+    assert first.unloaded and not second.unloaded
+    await engine.async_stop()
+    assert second.unloaded and engine.conditions.lists() == []

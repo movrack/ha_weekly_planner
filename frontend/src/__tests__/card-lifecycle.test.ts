@@ -4,13 +4,14 @@ import { WeeklyPlannerCard } from "../weekly-planner-card";
 import { currentTimeFormat } from "../time";
 import { listCard, mkHass, simpleProgram as program } from "./helpers/planner-card";
 
-const mocks = vi.hoisted(() => ({ reload: vi.fn(), subscribe: vi.fn(), onNames: vi.fn() }));
+const mocks = vi.hoisted(() => ({ reload: vi.fn(), subscribe: vi.fn(), onNames: vi.fn(), lights: vi.fn() }));
 vi.mock("../update", async (orig) => ({ ...(await orig<any>()), reloadIfOutdated: mocks.reload }));
 vi.mock("../planner", async (orig) => ({ ...(await orig<any>()), subscribePlanner: mocks.subscribe }));
 vi.mock("../services", async (orig) => ({ ...(await orig<any>()), onServiceNames: mocks.onNames }));
 
 const card = (programs: any[], config: any = {}, data: any = {}, hass: any = {}) =>
-  listCard(programs, config, data, mkHass({ callWS: vi.fn(async () => ({ card_version: "9" })), ...hass }));
+  listCard(programs, config, data, mkHass({ callWS: vi.fn(async () => ({ card_version: "9" })),
+    connection: { subscribeMessage: mocks.lights }, ...hass }));
 
 let intervals: { fn: () => void; ms: number }[];
 let doc: any;
@@ -23,6 +24,7 @@ beforeEach(() => {
     localStorage: { getItem: () => null, setItem: () => {} } });
   mocks.onNames.mockReturnValue(vi.fn());
   mocks.subscribe.mockReturnValue(vi.fn());
+  mocks.lights.mockResolvedValue(vi.fn());
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.clearAllMocks(); });
 
@@ -63,6 +65,24 @@ describe("life cycle", () => {
     expect(doc.removeEventListener).toHaveBeenCalledWith("visibilitychange", c._visible);
     const bare = card([]);
     expect(() => bare.disconnectedCallback()).not.toThrow(); // never connected
+  });
+  it("the condition lights are subscribed once, kept for the bars, and unsubscribed when the card leaves", async () => {
+    vi.spyOn(LitElement.prototype, "disconnectedCallback").mockImplementation(() => {});
+    const stop = vi.fn();
+    mocks.lights.mockResolvedValue(stop);
+    const c = card([program("p", "P", ["cover.a"])]);
+    c._loadDomainNames = vi.fn(); c._loadNames = vi.fn(); c._loadPreviews = vi.fn(); c._checkVersion = vi.fn();
+    Object.defineProperty(c, "isConnected", { value: true });
+    c.updated(); c.updated();
+    expect(mocks.lights).toHaveBeenCalledTimes(1);
+    expect(mocks.lights.mock.calls[0][1]).toEqual({ type: "weekly_planner/conditions/subscribe" });
+    const payload = { date: "2026-11-04", programs: {} };
+    mocks.lights.mock.calls[0][0](payload);
+    expect(c._lights).toBe(payload);
+    c.disconnectedCallback();
+    await Promise.resolve();
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(c._unsubLights).toBeUndefined();
   });
   it("the page coming back polls the version, hiding it does not", () => {
     const c = card([]);

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { groupSlots, slotKey } from "../actions";
 import {
   devicesOf, editForDevice, forDevices, isShared, remergeIdentical,
-  removeDeviceFromSlots,
+  commonSlotCount, dropDeviceSlots, ownSlotCount, removeDeviceFromSlots,
 } from "../device-edits";
 import {
   boundaries, compareOrigin, copyConflicts, copyToDays, findGroup, mergeAdjacent, moveBoundary, moveSlotBy, moveToDay,
@@ -216,6 +216,19 @@ describe("device-edits: normalisation and removal (D5)", () => {
     expect(out.profiles[1].days[0]).toEqual([]);
     expect(out.entities.length).toBe(3); // the program's device list is the caller's job
   });
+  it("the own day of a day off is a list like the weekdays (removing, dropping and counting walk it, as the server)", () => {
+    const holiday = { day: [slot("h1", "07:00", "08:00", "a", [B]), slot("h2", "08:00", "09:00", "a", [A, B]), slot("h3", "09:00", "10:00", "a")] };
+    const copyMode: Profile = { id: "c", name: "C", days: week([]), holiday: { copy: 0 } };
+    const prog: Program = { ...program(week([]), DEVICES, [copyMode]), profiles: [{ id: "m", name: "M", days: week([]), holiday }, copyMode] };
+    expect(ownSlotCount(prog, B)).toBe(1);
+    expect(commonSlotCount(prog)).toBe(1);
+    const removed = removeDeviceFromSlots(prog, B);
+    expect(show(removed.profiles[0].holiday!.day!)).toEqual(["08:00-09:00:a[climate.living]", "09:00-10:00:a"]);
+    expect(removed.profiles[1].holiday).toEqual({ copy: 0 });
+    const dropped = dropDeviceSlots(prog, B);
+    expect(show(dropped.profiles[0].holiday!.day!)).toEqual(["08:00-09:00:a[climate.living]", "09:00-10:00:a[climate.living,light.desk]"]);
+    expect(prog.profiles[0].holiday!.day!.length).toBe(3); // input untouched
+  });
 });
 
 describe("device-edits: copy-on-write (D1, D7)", () => {
@@ -228,6 +241,13 @@ describe("device-edits: copy-on-write (D1, D7)", () => {
     expect(copy).toMatchObject({ label: "off", entities: [B], seed: "s" });
     expect(copy.id).not.toBe("s");
     expect(r.id).toBe(copy.id);
+  });
+  it("an end setting is set by a patch and removed by null (start / stop slot, issue #93)", () => {
+    const days = week([slot("s", "07:00", "09:00", "on", [B])]);
+    const set = editForDevice(days, "s", B, { end_label: "off" }, opts())!;
+    expect(set.days[0][0]).toMatchObject({ id: "s", end_label: "off" });
+    const back = editForDevice(set.days, "s", B, { end_label: null }, opts())!;
+    expect("end_label" in back.days[0][0]).toBe(false);
   });
   it("a copy edited back to the original is re-merged into it", () => {
     const days = week([slot("s", "07:00", "09:00", "on")]);

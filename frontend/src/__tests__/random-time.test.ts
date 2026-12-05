@@ -78,13 +78,13 @@ describe("random delay explanation", () => {
   });
   it("describes a solar delay relative to the event when today's sun time is unknown", () => {
     expect(randomDelayRangeText("fr", { sun: "sunset", offset: 30, random_minutes: 15 }))
-      .toBe("Chaque jour, démarre au hasard entre coucher + 30 min et 15 min plus tard.");
+      .toBe("Chaque jour, démarre au hasard entre le coucher + 30 min et 15 min plus tard.");
     expect(randomDelayRangeText("fr", { sun: "sunrise", offset: -15, random_minutes: 30 }, "end"))
-      .toBe("Chaque jour, se termine au hasard entre lever − 15 min et 30 min plus tard.");
+      .toBe("Chaque jour, se termine au hasard entre le lever − 15 min et 30 min plus tard.");
   });
   it("adds the bounds only in the relative wording, once", () => {
     expect(randomDelayRangeText("fr", { sun: "sunset", offset: 30, earliest: "18:00", latest: "19:00", random_minutes: 15 }))
-      .toBe("Chaque jour, démarre au hasard entre coucher + 30 min et 15 min plus tard, mais pas avant 18 h ni après 19 h.");
+      .toBe("Chaque jour, démarre au hasard entre le coucher + 30 min et 15 min plus tard, mais pas avant 18 h ni après 19 h.");
   });
   it("uses the resolved clock times of today, clamped and capped by the latest bound", () => {
     const hass = sunHass(`${today}17:30:00Z`);

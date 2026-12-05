@@ -315,3 +315,70 @@ describe("week list touch targets", () => {
     expect(css).toMatch(/\.wnamebtn \{[^}]*width: 44px/);
   });
 });
+
+describe("start / stop slots on the card bars (issue #93)", () => {
+  const hass: any = { language: "en", config: { time_zone: "UTC" }, states: { "climate.a": { entity_id: "climate.a", state: "heat", attributes: {} } },
+    services: { climate: { set_temperature: { fields: {} } } } };
+  const go = { id: "go", name: "Go", color: "#00ff00", action: { kind: "service", service: "climate.set_temperature", data: { temperature: 21 } } };
+  const stop = { id: "stop", name: "Stop", color: "#ff0000", action: { kind: "service", service: "climate.set_temperature", data: { temperature: 15 } } };
+  const setup = (slots: any[], status: any = {}) => {
+    const program = { id: "p", name: "p", revision: 1, priority: 10, enabled: true, reapply: true, conditions: [],
+      entities: [{ entity_id: "climate.a", default_label: null, label_overrides: {} }],
+      profiles: [{ id: "a", name: "A", days: Array.from({ length: 7 }, () => slots) }] };
+    const c = new WeeklyPlannerCard() as any;
+    c.hass = hass;
+    c._config = {};
+    c._data = { programs: [program], labels: [go, stop], status, can_edit: true, read_only: false };
+    return { c, program };
+  };
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("draws one span with both names and the end colour", () => {
+    const { c, program } = setup([{ id: "car", start: { time: "10:30" }, end: { time: "11:00" }, label: "go", end_label: "stop" }]);
+    const spans = c._spans("climate.a", [program]);
+    expect(spans).toHaveLength(1);
+    expect(spans[0]).toMatchObject({ start: 630, end: 660, color: "#00ff00", endColor: "#ff0000", label: "Go → Stop", endLabelId: "stop" });
+  });
+
+  it("adds a marker for an end still committed that today's schedule does not draw (the mode changed)", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-11T10:45:00Z"));
+    const at = "2026-11-11T11:00:00+00:00";
+    const { c, program } = setup([], { p: { committed_ends: [{ entity_id: "climate.a", at, label: "stop", slot_id: "car" }] } });
+    c._now = new Date();
+    const spans = c._spans("climate.a", [program]);
+    expect(spans).toEqual([expect.objectContaining({ start: 660, marker: true, color: "#ff0000", label: "Stop", slotId: "car" })]);
+    const other = setup([], { p: { committed_ends: [{ entity_id: "climate.b", at, label: "stop", slot_id: "car" }] } });
+    other.c._now = new Date();
+    expect(other.c._spans("climate.a", [other.program])).toEqual([]);
+  });
+});
+
+describe("the light and the skipped state on the bars of today", () => {
+  const cond = [{ condition: "state", entity_id: "person.a", state: "home" }];
+  const light = (state: string, reason?: any) => ({ state, at: "x", ...(reason ? { reason } : {}) });
+  const setup = (lights: any, extra: any = {}, offset = 0) => {
+    const p = program("p1", "Volet", ["cover.a"], { conditions: cond, ...extra });
+    const c = card([p]);
+    c._lights = lights;
+    return { c, p, spans: () => c._spans("cover.a", [p], offset) };
+  };
+  const today = (state: string, reason?: any) => ({ date: "2026-11-04", programs: { p1: { slots: { d: light(state, reason) } } } });
+
+  it.each(["will_start", "started", "false_now", "skipped", "invalid"])("a conditional slot carries its %s light", (state) => {
+    const [span] = setup(today(state)).spans();
+    expect(span.light?.state).toBe(state);
+    expect(Boolean(span.skipped)).toBe(state === "skipped");
+  });
+  it.each([
+    ["the lights are not here yet", undefined, 0],
+    ["the lights are of another day", { ...today("started"), date: "2026-11-03" }, 0],
+    ["the bar is of another day than today", today("started"), 1],
+  ])("a slot has no light when %s", (_n, lights, offset) => {
+    expect(setup(lights, {}, offset as number).spans()[0].light).toBeUndefined();
+  });
+  it("a slot without conditions is unchanged: no light, not skipped", () => {
+    const [span] = setup(today("skipped"), { conditions: [] }).spans();
+    expect(span.light).toBeUndefined(); expect(span.skipped).toBeUndefined();
+  });
+});

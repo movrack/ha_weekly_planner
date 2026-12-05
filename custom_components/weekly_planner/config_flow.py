@@ -27,7 +27,6 @@ from homeassistant.helpers.selector import (
 
 from .const import (
     CONF_ADMIN_ONLY,
-    CONF_DEBOUNCE_MIN,
     CONF_DEFAULT_MODE,
     CONF_HOLIDAY_ENTITY,
     CONF_HOLIDAY_INVERT,
@@ -36,7 +35,6 @@ from .const import (
     CONF_REAPPLY_DEFAULT,
     CONF_SHOW_SIDEBAR,
     DEFAULT_ADMIN_ONLY,
-    DEFAULT_DEBOUNCE_MIN,
     DEFAULT_NOTIFY_DELAY_MIN,
     DEFAULT_REAPPLY,
     DEFAULT_SHOW_SIDEBAR,
@@ -46,7 +44,7 @@ from .const import (
     MODE_SELECTOR_DOMAINS,
 )
 from .frontend import PANEL_URL_PATH
-from .messages import resync_lines
+from .messages import async_action_names, resync_lines
 from .validation import check_holiday_config, check_mode_config, driven_entities
 
 SECTION_MODE_DAY_OFF = "mode_and_day_off"  # sub-section of the settings form: the mode selector and the day off
@@ -88,8 +86,25 @@ class WeeklyPlannerOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         """Menu: the settings, or the resynchronisation of the devices (administrators: the options flow is admin-only)."""
         return self.async_show_menu(
-            step_id="init", menu_options=["settings", "resync"],
+            step_id="init", menu_options=["settings", "anticipation", "resync"],
             description_placeholders={"panel_url": f"/{PANEL_URL_PATH}"})  # the programs are managed in the sidebar panel
+
+    async def async_step_anticipation(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Global IHP switch and maximum anticipation; device mapping is also editable in the card."""
+        config = self._engine.anticipation.config
+        if user_input is not None:
+            self._engine.store.config["anticipation"] = {
+                **config, "enabled": user_input["enabled"],
+                "max_lead_minutes": int(user_input["max_lead_minutes"])}
+            await self._engine.store.async_flush_config()
+            await self._engine.async_config_changed(reapply=False)
+            return self.async_create_entry(data=dict(self.config_entry.options))
+        return self.async_show_form(step_id="anticipation", data_schema=vol.Schema({
+            vol.Required("enabled", default=config.get("enabled", False)): bool,
+            vol.Required("max_lead_minutes", default=config.get("max_lead_minutes", 60)):
+                NumberSelector(NumberSelectorConfig(min=1, max=1440, step=1,
+                    mode=NumberSelectorMode.BOX, unit_of_measurement="min")),
+        }))
 
     async def async_step_resync(
         self, user_input: dict[str, Any] | None = None
@@ -101,7 +116,7 @@ class WeeklyPlannerOptionsFlow(OptionsFlow):
         plan = await self._engine.async_plan_resync()
         if not any(item["send"] for item in plan):
             return self.async_abort(reason="resync_nothing")
-        lines = resync_lines(self.hass, plan, self._engine.tz)
+        lines = resync_lines(self.hass, plan, self._engine.tz, await async_action_names(self.hass, plan))
         return self.async_show_form(
             step_id="resync", data_schema=vol.Schema({}), description_placeholders={"plan": lines})
 
@@ -121,8 +136,7 @@ class WeeklyPlannerOptionsFlow(OptionsFlow):
             selector = group.get(CONF_MODE_SELECTOR) or None
             holiday = group.get(CONF_HOLIDAY_ENTITY) or None
             invert = group.get(CONF_HOLIDAY_INVERT, False)
-            for key in (CONF_NOTIFY_DELAY_MIN, CONF_DEBOUNCE_MIN):  # number selectors give floats (both are required)
-                user_input[key] = int(user_input[key])
+            user_input[CONF_NOTIFY_DELAY_MIN] = int(user_input[CONF_NOTIFY_DELAY_MIN])  # a number selector gives a float
             try:
                 check_mode_config(selector, None, self.hass)
             except vol.Invalid as err:
@@ -168,11 +182,6 @@ class WeeklyPlannerOptionsFlow(OptionsFlow):
                     default=options.get(CONF_NOTIFY_DELAY_MIN, DEFAULT_NOTIFY_DELAY_MIN),
                 ): NumberSelector(NumberSelectorConfig(
                     min=1, max=1440, step=1, mode=NumberSelectorMode.BOX, unit_of_measurement="min")),
-                vol.Required(
-                    CONF_DEBOUNCE_MIN,
-                    default=options.get(CONF_DEBOUNCE_MIN, DEFAULT_DEBOUNCE_MIN),
-                ): NumberSelector(NumberSelectorConfig(
-                    min=0, max=60, step=1, mode=NumberSelectorMode.SLIDER, unit_of_measurement="min")),
                 vol.Required(SECTION_MODE_DAY_OFF): section(
                     vol.Schema(
                         {

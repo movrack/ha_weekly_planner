@@ -66,8 +66,9 @@ async def test_file_created_at_start(hass, hass_storage, freezer, yaml_in_tmp):
     assert text.startswith("# Weekly Planner configuration")
     assert "/local/weekly_planner.yml" in text and "WITHOUT authentication" in text
     doc = _doc(yaml_in_tmp)
-    assert list(doc) == ["version", "vacation", "mode_selector", "default_mode", "holiday_entity", "holiday_invert",
-                         "labels", "programs"]
+    assert list(doc) == ["version", "vacation", "anticipation", "mode_selector", "default_mode", "holiday_entity",
+                         "holiday_invert", "published_schedules", "labels", "programs"]
+    assert doc["published_schedules"] == {}
     assert doc["version"] == 1 and doc["programs"][0]["id"] == "office"
     assert "runtime" not in text and "entities" in doc["programs"][0]
     assert engine.store.runtime["yaml_hash"] == yaml_file.digest(yaml_in_tmp.read_bytes())
@@ -117,6 +118,46 @@ async def test_hand_edit_is_imported_without_rewrite(hass, hass_storage, freezer
     # unchanged afterwards: no further import
     await _later(hass, freezer, 31)
     assert engine.store.programs[0]["revision"] == 2
+
+
+@pytest.mark.parametrize(
+    ("published", "expected"),
+    [(None, {"climate.room": {"include_rest": True}}),
+     ({}, {}),
+     ({"climate.other": {}}, {"climate.other": {"include_rest": False}})],
+)
+async def test_yaml_import_preserves_replaces_or_clears_published_schedules(
+    hass, hass_storage, freezer, yaml_in_tmp, published, expected,
+):
+    stored = {"climate.room": {"include_rest": True}}
+    engine = await _start(hass, hass_storage, freezer, config={"published_schedules": stored})
+    if published is None:
+        _edit(yaml_in_tmp, lambda doc: doc.pop("published_schedules"))
+    else:
+        _edit(yaml_in_tmp, lambda doc: doc.update(published_schedules=published))
+    await _later(hass, freezer, 31)
+    assert engine.store.config["published_schedules"] == expected
+    assert engine.store.config["vacation"] is False
+
+
+@pytest.mark.parametrize("invalid", [
+    None,
+    {"invalid": {}},
+    {"climate.room": {"unknown": True}},
+    {f"climate.room_{index}": {} for index in range(201)},
+])
+async def test_invalid_published_schedules_refuses_the_whole_yaml_import(
+    hass, hass_storage, freezer, yaml_in_tmp, invalid,
+):
+    engine = await _start(
+        hass, hass_storage, freezer,
+        config={"published_schedules": {"climate.room": {"include_rest": True}}},
+    )
+    before = json.loads(json.dumps(engine.store.config))
+    _edit(yaml_in_tmp, lambda doc: doc.update(vacation=True, published_schedules=invalid))
+    await _later(hass, freezer, 31)
+    assert engine.store.config == before
+    assert _error(hass) == "invalid_published_schedules"
 
 
 async def test_hand_edit_adds_and_removes_programs_and_labels(hass, hass_storage, freezer, yaml_in_tmp):
@@ -449,14 +490,17 @@ def test_a_program_of_the_file_becomes_profiles_with_their_day_off_follows_and_k
 
 def test_render_writes_defaults_for_what_is_missing_and_keeps_readable_text():
     doc = yaml.safe_load(render({}).decode())
-    assert doc == {"version": 1, "vacation": False, "mode_selector": None, "default_mode": None, "holiday_entity": None,
-                   "holiday_invert": False, "labels": [], "programs": []}
+    assert doc == {"version": 1, "vacation": False, "anticipation": {}, "mode_selector": None, "default_mode": None,
+                   "holiday_entity": None, "holiday_invert": False, "published_schedules": {}, "labels": [],
+                   "programs": []}
     full = render({"vacation": True, "holiday_invert": True, "holiday_entity": "switch.x", "labels": [{"id": "é"}],
+                   "published_schedules": {"climate.room": {"include_rest": True}},
                    "programs": [{"id": "p", "profiles": []}]}).decode()
     parsed = yaml.safe_load(full)
     assert parsed["vacation"] is True and parsed["holiday_invert"] is True and parsed["labels"] == [{"id": "é"}]
-    assert "é" in full and list(parsed)[:3] == ["version", "vacation", "mode_selector"]  # unicode kept, order kept
+    assert "é" in full and list(parsed)[:4] == ["version", "vacation", "anticipation", "mode_selector"]  # unicode kept, order kept
     assert parsed["programs"] == [{"id": "p", "modes": {}}]
+    assert parsed["published_schedules"] == {"climate.room": {"include_rest": True}}
     assert render({"holiday_invert": 1}).decode().count("holiday_invert: true") == 1
 
 
@@ -585,6 +629,21 @@ async def test_a_refused_file_says_why_in_the_log_and_in_the_repair_issue(hass, 
     assert issue.translation_placeholders == {"error": error} and issue.translation_key == yaml_file.ISSUE
     assert issue.is_fixable is False and issue.severity is ir.IssueSeverity.ERROR
     assert f"Weekly Planner ignored {yaml_in_tmp}, nothing was changed: {error}" in caplog.text
+
+
+@pytest.mark.parametrize(("conditions", "error"), [
+    ([{"condition": "numeric_state", "entity_id": "sensor.t"}],
+     "Home Assistant refuses a rule of this program. Check condition 1 of the program: "),
+    ([{"condition": "trigger", "id": "x"}], "The trigger condition cannot be used here"),
+])
+async def test_a_file_with_a_refused_condition_changes_nothing_and_says_why(hass, hass_storage, freezer, yaml_in_tmp,
+                                                                            conditions, error):
+    engine = await _start(hass, hass_storage, freezer)
+    before = json.dumps(engine.store.config)
+    _edit(yaml_in_tmp, lambda d: d["programs"][0].update(conditions=conditions))
+    await _later(hass, freezer, 31)
+    assert json.dumps(engine.store.config) == before
+    assert _error(hass).startswith(error)
 
 
 async def test_a_long_reason_is_cut_to_500_characters_and_a_refused_file_is_reported_once(hass, hass_storage, freezer, yaml_in_tmp, caplog):
@@ -758,3 +817,80 @@ async def test_a_file_with_a_holiday_off_the_driven_entities_is_refused_with_the
     _edit(yaml_in_tmp, lambda d: d["programs"][0]["entities"][0].update(entity_id="switch.office"))
     await _later(hass, freezer, 31)
     assert _error(hass) == "driven_holiday_entity"
+
+
+async def test_a_file_with_old_conditions_is_imported_converted_and_told_once(hass, hass_storage, freezer, yaml_in_tmp):
+    engine = await _start(hass, hass_storage, freezer)
+    old = {"entity_id": "binary_sensor.window", "value": "off"}
+
+    def mutate(doc):
+        doc["programs"][0]["conditions"] = [old]
+        doc["programs"][0]["modes"]["Base"]["mon"][0]["conditions"] = [{"entity_id": "sensor.t", "op": "lt", "value": 18}]
+
+    _edit(yaml_in_tmp, mutate)
+    await _later(hass, freezer, 31)
+
+    stored = engine.store.programs[0]
+    assert _issue(hass) is None
+    assert stored["conditions"] == [
+        {"condition": "state", "entity_id": "binary_sensor.window", "state": "off", "for": {"minutes": 2}}]
+    assert stored["profiles"][0]["days"][0][0]["conditions"] == [
+        {"condition": "numeric_state", "entity_id": "sensor.t", "below": 18.0}]
+    notice = ir.async_get(hass).async_get_issue(DOMAIN, "conditions_migrated")
+    assert notice.translation_placeholders["converted"] == "office"
+
+    ir.async_get(hass).async_delete(DOMAIN, "conditions_migrated")
+    _edit(yaml_in_tmp, lambda d: d["programs"][0].update(conditions=[{**old, "value": "on"}]))
+    await _later(hass, freezer, 31)
+    assert engine.store.programs[0]["conditions"][0]["state"] == "on"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "conditions_migrated") is None  # shown once only
+
+
+async def test_an_old_condition_that_cannot_be_converted_refuses_the_file(hass, hass_storage, freezer, yaml_in_tmp):
+    engine = await _start(hass, hass_storage, freezer)
+    before = json.dumps(engine.store.config)
+    _edit(yaml_in_tmp, lambda d: d["programs"][0].update(conditions=[{"entity_id": "sensor.t", "op": "lt", "value": "x"}]))
+    await _later(hass, freezer, 31)
+    assert json.dumps(engine.store.config) == before
+    assert _error(hass).startswith("Home Assistant refuses a rule of this program. Check condition 1 of the program: ")
+
+
+# -- the card's "Edit in YAML" form (frontend/src/yaml-forms.ts) shares these examples -------------
+
+CARD_FORMATS = json.loads((Path(__file__).parent / "fixtures" / "yaml_formats.json").read_text())
+
+
+def _card_view(item: dict) -> dict:
+    """The file form of a program without what the card keeps hidden."""
+    hidden = CARD_FORMATS["hidden"]
+
+    def slot_view(found: dict) -> dict:
+        return {key: value for key, value in found.items()
+                if key not in hidden["slot"] and not (key in hidden["slot_when_empty"] and value is None)}
+
+    def mode_view(mode: dict) -> dict:
+        out = {key: [slot_view(s) for s in value] if key in DAYS else value for key, value in mode.items()}
+        if "day" in out.get("holiday", {}):
+            out["holiday"] = {**out["holiday"], "day": [slot_view(s) for s in out["holiday"]["day"]]}
+        return out
+
+    view = {key: value for key, value in item.items() if key not in hidden["program"]}
+    return {**view, "modes": {name: mode_view(mode) for name, mode in item["modes"].items()}}
+
+
+def test_the_shared_example_is_how_the_file_writes_the_program() -> None:
+    assert program_to_file(CARD_FORMATS["stored"]) == CARD_FORMATS["file"]
+
+
+def test_the_card_form_is_the_file_form_without_the_hidden_fields() -> None:
+    assert _card_view(CARD_FORMATS["file"]) == CARD_FORMATS["card"]
+
+
+def test_the_file_import_reads_the_card_form() -> None:
+    stored = CARD_FORMATS["stored"]
+    hidden = {key: stored[key] for key in CARD_FORMATS["hidden"]["program"]}
+    read = program_from_file({**hidden, **CARD_FORMATS["card"]}, stored)
+    assert [p["id"] for p in read["profiles"]] == ["p-home", "p-away", "p-on"]
+    assert read["profiles"][0]["holiday"]["copy"] == 6
+    assert [s["id"] for s in read["profiles"][0]["days"][0]] == ["a1b2c3d4e5f6", "mon-evening"]
+    assert read["profiles"][2]["follows"] == "Home"

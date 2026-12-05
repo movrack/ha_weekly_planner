@@ -93,7 +93,7 @@ async def test_older_storage_gets_ranks_without_changing_the_order(hass, hass_st
     assert await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.LOADED
     assert {p["id"]: p["priority"] for p in entry.runtime_data.store.programs} == {"early": 1, "late": 2}
-    assert hass_storage[DOMAIN]["minor_version"] == 3
+    assert hass_storage[DOMAIN]["minor_version"] == 5
 
 
 # -- WebSocket ---------------------------------------------------------------------

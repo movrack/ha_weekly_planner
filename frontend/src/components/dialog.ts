@@ -266,6 +266,8 @@ export class WpDialog extends LitElement {
     const n = list.length;
     const step = ev.shiftKey ? -1 : 1;
     const at = list.indexOf(deepActive() as HTMLElement);
+    // a title given the focus on purpose (tabindex -1) is inside but not a stop: the browser goes on from there
+    if (at < 0 && ev.composedPath?.().includes(panel)) return;
     let i = at < 0 ? (ev.shiftKey ? n - 1 : 0) : (at + step + n) % n;
     for (let tries = 0; tries < n; tries++, i = (i + step + n) % n) {
       list[i].focus();

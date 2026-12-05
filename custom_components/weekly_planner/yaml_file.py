@@ -24,14 +24,20 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
+from .condition_notice import async_conditions_migrated
 from .const import CONF_HOLIDAY_ENTITY, CONF_HOLIDAY_INVERT, DOMAIN
+from .messages import async_reason, condition_error
+from .migration import convert_programs_conditions, old_debounce_min
 from .slots import normalise_slot_entities, remove_device_from_slots
 from .store import PlannerStore, new_id
 from .validation import (
+    ANTICIPATION_CONFIG,
+    async_check_conditions,
     check_holiday_config,
     check_label,
     check_mode_config,
     check_program,
+    check_published_schedules,
     driven_entities,
     keep_pause,
 )
@@ -161,10 +167,12 @@ def render(config: dict[str, Any]) -> bytes:
     body = {
         "version": YAML_VERSION,
         "vacation": plain.get("vacation", False),
+        "anticipation": plain.get("anticipation", {}),
         "mode_selector": plain.get("mode_selector"),
         "default_mode": plain.get("default_mode"),
         "holiday_entity": plain.get(CONF_HOLIDAY_ENTITY),
         "holiday_invert": bool(plain.get(CONF_HOLIDAY_INVERT, False)),
+        "published_schedules": plain.get("published_schedules", {}),
         "labels": plain.get("labels", []),
         "programs": [program_to_file(p) for p in plain.get("programs", [])],
     }
@@ -256,6 +264,7 @@ class YamlSync:
         self._importing = False
         self._live = False
         self._stopped = False
+        self._converted: dict[str, list[str]] = {}  # programs of the last validated file whose old conditions were converted
 
     # -- lifecycle -------------------------------------------------------------
 
@@ -351,19 +360,21 @@ class YamlSync:
 
     async def _async_import(self, data: bytes, file_hash: str) -> None:
         try:
-            labels, programs, vacation, mode, holiday = await self._async_validate(data)
+            labels, programs, vacation, mode, holiday, published_schedules = await self._async_validate(data)
         except (ValueError, vol.Invalid, TypeError, KeyError, AttributeError) as err:
-            self._reject(file_hash, str(err))
+            error = condition_error(str(err)) if isinstance(err, vol.Invalid) else None
+            self._reject(file_hash, await async_reason(self.hass, error) if error is not None else str(err))
             return
         self._importing = True
         try:
-            await self._async_apply(labels, programs, vacation, mode, holiday)
+            await self._async_apply(labels, programs, vacation, mode, holiday, published_schedules)
         finally:
             self._importing = False
         self._remember(file_hash)
         self._error_hash = None
         ir.async_delete_issue(self.hass, DOMAIN, ISSUE)
         _LOGGER.info("Weekly Planner imported %s", self.path)
+        async_conditions_migrated(self.hass, self.store, self._converted)
 
     def _reject(self, file_hash: str, error: str) -> None:
         if self._error_hash == file_hash:
@@ -375,7 +386,9 @@ class YamlSync:
             translation_key=ISSUE, translation_placeholders={"error": error[:500]},
         )
 
-    async def _async_validate(self, data: bytes) -> tuple[list[dict], list[dict], bool, dict | None, dict | None]:
+    async def _async_validate(
+        self, data: bytes,
+    ) -> tuple[list[dict], list[dict], bool, dict | None, dict | None, dict | None]:
         """Same rules as ``label/save`` and ``program/save``; nothing is modified."""
         raw = await self.hass.async_add_executor_job(_parse, data)  # pure: no Home Assistant state in the thread
         descriptions = await self._descriptions(self.hass)
@@ -390,6 +403,8 @@ class YamlSync:
             await asyncio.sleep(0)  # let the event loop breathe: the checks stay on the loop (they read hass)
         programs: list[dict] = []
         seen: set[str] = set()
+        debounce = old_debounce_min(self.engine.options)
+        self._converted = {}
         for item in raw["programs"]:
             if not isinstance(item, dict):
                 raise TypeError("every program must be a mapping")
@@ -402,9 +417,14 @@ class YamlSync:
             seen.add(program["id"])
             existing = self.store.program(program["id"])
             program = program_from_file(program, existing)
+            # an old-format condition is converted by the storage migration rule (spec § 5.6 "Migration", #62)
+            [program], converted = convert_programs_conditions([program], debounce)
+            for key, names in converted.items():
+                self._converted.setdefault(key, []).extend(names)
             program = keep_pause(existing, self._clean_slot_entities(existing, program), keep_enabled=False)
-            programs.append(check_program(program, labels, self.hass, descriptions,
-                                          self.engine.reapply_default))
+            program = check_program(program, labels, self.hass, descriptions, self.engine.reapply_default)
+            await async_check_conditions(self.hass, program)  # Home Assistant's own rules (spec § 5.6)
+            programs.append(program)
             await asyncio.sleep(0)
         mode = None
         if "mode_selector" in raw or "default_mode" in raw:  # a file without them leaves the settings alone
@@ -418,7 +438,13 @@ class YamlSync:
             entity = raw.get(CONF_HOLIDAY_ENTITY) if CONF_HOLIDAY_ENTITY in raw else config.get(CONF_HOLIDAY_ENTITY)
             invert = raw[CONF_HOLIDAY_INVERT] if CONF_HOLIDAY_INVERT in raw else bool(config.get(CONF_HOLIDAY_INVERT))
             holiday = check_holiday_config(entity or None, invert, self.hass, driven_entities(programs, labels, self.hass))
-        return list(labels.values()), programs, raw.get("vacation", False), mode, holiday
+        if "anticipation" in raw:
+            holiday = {**(holiday or {}), "anticipation": ANTICIPATION_CONFIG(raw["anticipation"])}
+        published_schedules = (
+            check_published_schedules(raw["published_schedules"])
+            if "published_schedules" in raw else None
+        )
+        return list(labels.values()), programs, raw.get("vacation", False), mode, holiday, published_schedules
 
     @staticmethod
     def _clean_slot_entities(existing: dict | None, program: dict) -> dict:
@@ -434,7 +460,8 @@ class YamlSync:
             return program
 
     async def _async_apply(self, labels: list[dict], programs: list[dict], vacation: bool,
-                           mode: dict | None = None, holiday: dict | None = None) -> None:
+                           mode: dict | None = None, holiday: dict | None = None,
+                           published_schedules: dict[str, dict[str, bool]] | None = None) -> None:
         store = self.store
         new_ids = {p["id"] for p in programs}
         removed = [p for p in store.programs if p["id"] not in new_ids]
@@ -467,6 +494,8 @@ class YamlSync:
             store.config.update(mode)
         if holiday is not None:
             store.config.update(holiday)  # the engine reads the new entity on the change below
+        if published_schedules is not None:
+            store.config["published_schedules"] = published_schedules
         store.save_config(mirror=False)
         for program in removed:
             await self.engine.async_remove_program_entities(program)

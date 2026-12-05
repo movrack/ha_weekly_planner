@@ -43,6 +43,13 @@ describe("sun tip and day bar", () => {
     expect(bar([base])._name()).not.toContain(t("en", "compare_paused"));
     expect(String((WpDayBar as any).styles.cssText ?? (WpDayBar as any).styles)).toMatch(/\.span\.paused[^}]*repeating-linear-gradient\(45deg/);
   });
+  it("a start / stop span is one segment in two colours, the start setting's then the end setting's (issue #93)", () => {
+    const html = flat(bar([{ ...base, endColor: "#f00" }]).render()).replace(/\s+/g, " ");
+    expect(html).toContain('class="span pair"');
+    expect(html).toContain("--c2:#f00");
+    expect(html.match(/class="span /g)).toHaveLength(1);
+    expect(String((WpDayBar as any).styles.cssText ?? (WpDayBar as any).styles)).toMatch(/\.span\.pair::after[^}]*right: 0[^}]*background: var\(--c2\)/);
+  });
   it("sun icons: start and end sides, positions, tip text with the base and the label of a one-shot", () => {
     const el = bar([{ ...base, startSun: "up", startSpec: { sun: "sunrise", random_minutes: 10 }, startBase: 470, endSun: "down", endSpec: { sun: "sunset" } },
       { start: 720, end: 730, color: "#0f0", label: "Shot", marker: true, startSun: "down", startSpec: { sun: "sunset" } }]);
@@ -123,7 +130,7 @@ describe("sun tip and day bar", () => {
   });
   it("hours row only when asked: five times, 24 h at the right end", () => {
     const html = flat(bar([], { showHours: true }).render());
-    expect([...html.matchAll(/<span style="left:([\d.]+)%">([^<]*)</g)].map((m) => [m[1], m[2]])).toEqual([["0", "12 am"], ["25", "6 am"], ["50", "12 pm"], ["75", "6 pm"], ["100", "24 h"]]);
+    expect([...html.matchAll(/<span class=z[lmr] style="left:([\d.]+)%">([^<]*)</g)].map((m) => [m[1], m[2]])).toEqual([["0", "12 am"], ["25", "6 am"], ["50", "12 pm"], ["75", "6 pm"], ["100", "24 h"]]);
     expect(flat(bar([]).render())).not.toContain('class="hours"');
   });
   it("visible text lists the names that fit, announced once per change", () => {
@@ -320,5 +327,101 @@ describe("boundaries between visible schedules", () => {
     expect(line![0]).toContain('aria-hidden="true"');
     expect(Number(/left:([^%;]+)/.exec(line![0])![1])).toBeCloseTo(89.5833);
     expect(line![0]).not.toMatch(/tabindex|role=/);
+  });
+});
+
+describe("wp-day-bar: the light of a conditional slot and the skipped slot", () => {
+  beforeEach(() => vi.stubGlobal("ResizeObserver", undefined));
+  const reason = { kind: "false", index: 0, type: "state", entity_id: "person.a" };
+  const bar = (spans: any[], props: Record<string, unknown> = {}, width = 0) => {
+    const el = new WpDayBar() as any;
+    Object.assign(el, { lang: "en", spans, ...props });
+    el._width = width;
+    return el;
+  };
+  const span = (light?: any, extra: any = {}) => ({ start: 480, end: 720, color: "#0a0", label: "Open", ...(light ? { light } : {}), ...extra });
+  const L = (state: string, r?: any) => ({ state, at: "x", ...(r ? { reason: r } : {}) });
+
+  it.each([
+    ["will_start", "check-outline", "✓", "--secondary-text-color"],
+    ["started", "check-solid", "✓", "--success-color"],
+    ["false_now", "cross-outline", "✗", "--error-color"],
+    ["skipped", "cross-solid", "✗", "--error-color"],
+    ["invalid", "cross-warning", "✗", "--error-color"],
+  ])("a %s slot draws the round %s light %s in %s", (state, shape, mark, color) => {
+    const html = flat(bar([span(L(state))]).render());
+    expect(html).toContain(`class="light ${shape}"`);
+    expect(html).toContain(`--lc:var(${color})`);
+    expect(html).toContain(`>${mark}<`);
+  });
+  it("every conditional slot carries a light, and a slot without conditions none", () => {
+    const html = flat(bar([span(L("started")), span(L("will_start"), { start: 800, end: 900 }), span(undefined, { start: 1000, end: 1100 })]).render());
+    expect(html.match(/class="light /g)).toHaveLength(2);
+  });
+  it("the bubble of the light says the state and the reason, in both languages", () => {
+    const en = flat(bar([span(L("skipped", reason))]).render());
+    expect(en).toContain("Skipped today · Rule 1 is not met (person.a)");
+    const fr = flat(bar([span(L("skipped", reason))], { lang: "fr" }).render());
+    expect(fr).toContain("Sauté aujourd’hui · La condition 1 n’est pas remplie (person.a)");
+  });
+  it("a skipped slot stays on the bar with its own .skipped style, apart from .ignored and .paused", () => {
+    const cls = (extra: any) => (flat(bar([span(undefined, extra)]).render()).match(/class="span ([a-z]*)/) ?? [])[1];
+    expect(cls({ skipped: true })).toBe("skipped");
+    expect(cls({ ignored: "x" })).toBe("ignored");
+    expect(cls({ paused: true })).toBe("paused");
+    expect(cls({ skipped: true, ignored: "x" })).toBe("ignored"); // not applied for another reason: that reading wins
+    expect(cls({})).toBe("");
+    expect(String(WpDayBar.styles)).toContain(".span.skipped");
+  });
+  it("a skipped slot dims its background only, so its name keeps full contrast, and has a dotted contour", () => {
+    const css = String(WpDayBar.styles);
+    const rule = /\.span\.skipped \{([^}]*)\}/.exec(css)![1];
+    expect(rule).not.toMatch(/grayscale|opacity/);
+    expect(rule).toContain("color-mix");
+    expect(rule).toContain("outline: 2px dotted var(--primary-text-color)");
+  });
+  it("every light has a white and black halo and a 24 px target, and uses system colours in forced-colors mode", () => {
+    const css = String(WpDayBar.styles);
+    expect(css).toMatch(/\.lightic \{[^}]*min-width: 24px; min-height: 24px/);
+    expect(css).toMatch(/\.lightic \{[^}]*drop-shadow\(1px 0 0 #fff\)[^}]*drop-shadow\(1px 0 0 #000\)/);
+    expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*forced-color-adjust: none; border: 2px solid CanvasText; color: CanvasText; background: Canvas/);
+  });
+  it("a skipped slot is read as greyed with its reason, differently from a started one and from skip next", () => {
+    const skipped = bar([span(L("skipped", reason), { skipped: true })])._name();
+    expect(skipped).toContain("Greyed, skipped by its conditions: Skipped today · Rule 1 is not met (person.a)");
+    const started = bar([span(L("started"))])._name();
+    expect(started).toContain("(Condition status: Started)");
+    expect(started).not.toContain("Greyed");
+    expect(skipped).not.toContain(t("en", "skip_named", { what: "Open", when: "" }).slice(0, 8));
+    expect(bar([span()])._name()).not.toContain("(");
+  });
+  it("the title of the slot carries the same bubble text, name first", () => {
+    expect(flat(bar([span(L("false_now"))]).render())).toContain("Open\nCondition false right now");
+  });
+  it("the light of a slot too narrow falls back to the bubble: an invisible target, no disc", () => {
+    const html = flat(bar([span(L("started"), { start: 480, end: 490 })], {}, 300).render());
+    expect(html).not.toContain("class=\"light ");
+    expect(html).toContain("lighttip");
+    expect(html).toContain("Open\nStarted");
+  });
+  it("a one-shot has its time in that bubble, and no second marker target", () => {
+    const html = flat(bar([span(L("will_start"), { end: 490, marker: true })], {}, 300).render());
+    expect(html).toContain("lighttip"); expect(html).not.toContain("mktip"); expect(html).toContain("· 8 am");
+  });
+  it("a thin bar keeps no disc either: the name and the bubble say it", () => {
+    const html = flat(bar([span(L("started"))], { thin: true }, 300).render());
+    expect(html).not.toContain("class=\"light ");
+    expect(bar([span(L("started"))], { thin: true })._name()).toContain("Condition status: Started");
+  });
+  it("a wide slot draws the disc and its name starts after it", () => {
+    const el = bar([span(L("started"))], {}, 1440);
+    expect(flat(el.render())).toContain("class=\"light check-solid\"");
+    expect(el._labelBox(el.spans[0]).left).toBeGreaterThan(0);
+    const plain = bar([span()], {}, 1440);
+    expect(plain._labelBox(plain.spans[0]).left).toBe(0);
+  });
+  it("lights stay out of the way when the slot is ignored or outside the zoom window", () => {
+    expect(flat(bar([span(L("started"), { ignored: "x" })]).render())).not.toContain("class=\"light ");
+    expect(flat(bar([span(L("started"))], { window: { from: 0, to: 120 } }, 300).render())).not.toContain("class=\"light ");
   });
 });

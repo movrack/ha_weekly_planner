@@ -6,6 +6,7 @@ import { keyed } from "lit/directives/keyed.js";
 import "./editors/program-editor";
 import "./components/priority-list";
 import "./components/overview";
+import "./components/anticipation-section";
 import { competition, sharedDevices } from "./priority-groups";
 import { displayName } from "./components/gestures";
 import { subscribePlanner } from "./planner";
@@ -17,6 +18,7 @@ import type { TypeNames } from "./type-names";
 import { errorText, t } from "./i18n";
 import { setTimeFormat } from "./time";
 import { collapse, tokenStyles } from "./styles";
+import { confirmAction } from "./components/confirm";
 import { ariaDisabled, describedBy, whyNote, whyStyles } from "./reason";
 import { langOf } from "./editors/shared";
 import type { HomeAssistant, PlannerData, Program } from "./types";
@@ -95,9 +97,25 @@ export class WpProgramsPanel extends LitElement {
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(selector)?.focus());
   }
 
+  /** The open program holds a change not saved: in its form, or a YAML text typed (#132). */
+  _editorDirty(): boolean {
+    if (this._selected === null) return false;
+    const editor = this.renderRoot?.querySelector?.<HTMLElement & { dirty?: boolean; yamlDirty?: boolean }>("wp-program-editor");
+    return Boolean(editor?.dirty || editor?.yamlDirty);
+  }
+
+  /** Leaves the open program; a change not saved is asked about first, as when a schedule is left. */
+  _leaveEditor(go: () => void): void {
+    if (!this._editorDirty()) { go(); return; }
+    const lang = this._lang;
+    void confirmAction(this, t(lang, "edit_discard_program"), t(lang, "edit_discard_yes"), t(lang, "edit_discard_no")).then((yes) => { if (yes) go(); });
+  }
+
   _openPriorities(): void {
-    this._screen = "priorities"; this._selected = null; this._notice = "";
-    this._focusAfterRender(".prio h2");
+    this._leaveEditor(() => {
+      this._screen = "priorities"; this._selected = null; this._notice = "";
+      this._focusAfterRender(".prio h2");
+    });
   }
 
   _leavePriorities(): void {
@@ -131,12 +149,15 @@ export class WpProgramsPanel extends LitElement {
   /** The card as a compact list, for the programs the list shows (every program when no filter is on), in the order of the list. */
   _overview(programs: Program[]) {
     const shown = viewPrograms(this.hass, programs, this._view).map((p) => p.id);
-    return html`<wp-overview .hass=${this.hass} .programs=${filterCount(this._view) ? shown : undefined} .order=${shown}></wp-overview>`;
+    return html`<wp-anticipation .hass=${this.hass} .data=${this._data} ?canEdit=${this._canManage}></wp-anticipation>
+      <wp-overview .hass=${this.hass} .programs=${filterCount(this._view) ? shown : undefined} .order=${shown}></wp-overview>`;
   }
 
   _openDuplicate(): void {
-    this._screen = "duplicate"; this._selected = null; this._notice = ""; this._dupId = ""; this._dupError = "";
-    this._focusAfterRender(".dup h2");
+    this._leaveEditor(() => {
+      this._screen = "duplicate"; this._selected = null; this._notice = ""; this._dupId = ""; this._dupError = "";
+      this._focusAfterRender(".dup h2");
+    });
   }
 
   _leaveDuplicate(): void {
@@ -241,8 +262,15 @@ export class WpProgramsPanel extends LitElement {
     </section>`;
   }
 
-  _open(id: string): void { this._selected = id; this._notice = ""; }
-  _back(): void { this._selected = null; this._notice = ""; }
+  _open(id: string): void {
+    if (id === "new" && !this._canManage) return;
+    const go = () => { this._selected = id; this._notice = ""; };
+    if (id === this._selected) go();
+    else this._leaveEditor(go);
+  }
+  _back(): void { this._leaveEditor(() => { this._selected = null; this._notice = ""; }); }
+  /** The last program shown: a typed text stays on screen when it is deleted elsewhere. */
+  private _shown?: Program;
 
   /** A saved program is known at once (the next push may not include it yet); the panel goes back to the list. */
   _saved(e: CustomEvent<Program>): void {
@@ -267,16 +295,20 @@ export class WpProgramsPanel extends LitElement {
     const filtered = filterCount(this._view) > 0;
     const has = programs.length > 0;
     const overview = this.narrow && this._listMode === "overview" && programs.length > 0;
+    // a user who may not manage reads the programs (decision 4 of #132); what writes stays, greyed, with the reason
+    const locked = !this._canManage;
+    const noDup = locked || !has;
     return html`<nav class="list" aria-label=${t(lang, "panel_title")}>
       <h2 class="grp" id="panel-actions">${t(lang, "panel_actions")}</h2>
-      <button class="row act new ${this._selected === "new" ? "on" : ""}" @click=${() => this._open("new")}>
+      ${whyNote("why-manage", this._data?.read_only ? t(lang, "read_only") : t(lang, "ant_need_manager"), locked)}
+      <button class="row act new ${this._selected === "new" ? "on" : ""}" ?disabled=${locked} aria-disabled=${ariaDisabled(locked)} aria-describedby=${describedBy(locked, "why-manage")} @click=${() => this._open("new")}>
         <ha-icon icon="mdi:plus"></ha-icon><span class="txt"><span class="name">${t(lang, "new_program")}</span></span>
       </button>
-      <button class="row act dup-open" ?disabled=${!has} aria-disabled=${ariaDisabled(!has)} aria-describedby=${describedBy(!has, "why-dup-open")} @click=${() => this._openDuplicate()}>
+      <button class="row act dup-open" ?disabled=${noDup} aria-disabled=${ariaDisabled(noDup)} aria-describedby=${describedBy(noDup, locked ? "why-manage" : "why-dup-open")} @click=${() => this._openDuplicate()}>
         <ha-icon icon="mdi:content-copy"></ha-icon><span class="txt"><span class="name">${t(lang, "panel_dup_open")}</span></span>
       </button>
-      ${whyNote("why-dup-open", t(lang, "panel_create_first"), !has)}
-      <button class="row act prio-open" @click=${() => this._openPriorities()}>
+      ${whyNote("why-dup-open", t(lang, "panel_create_first"), !has && !locked)}
+      <button class="row act prio-open" ?disabled=${locked} aria-disabled=${ariaDisabled(locked)} aria-describedby=${describedBy(locked, "why-manage")} @click=${() => this._openPriorities()}>
         <ha-icon icon="mdi:swap-vertical"></ha-icon><span class="txt"><span class="name">${t(lang, "prio_button")}</span>
           <span class="sub">${t(lang, "prio_button_sub")}</span></span>
       </button>
@@ -380,7 +412,9 @@ export class WpProgramsPanel extends LitElement {
     if (selected === null) return data.programs.length
       ? html`<h2 class="pane-title">${t(this._lang, "panel_overview")}</h2>${this._overview(data.programs)}`
       : html`<p class="hint">${t(this._lang, "panel_select")}</p>`;
-    const program = selected === "new" ? undefined : data.programs.find((p) => p.id === selected);
+    let program = selected === "new" ? undefined : data.programs.find((p) => p.id === selected);
+    if (program) this._shown = program;
+    else if (this._shown?.id === selected && this._editorDirty()) program = this._shown;
     if (selected !== "new" && !program) return html`<p class="hint">${t(this._lang, "panel_select")}</p>`;
     return keyed(selected, html`<h2 class="pane-title">${t(this._lang, "panel_settings")}</h2><wp-program-editor embedded .hass=${this.hass} .data=${data} .program=${program}
       @program-saved=${(e: CustomEvent<Program>) => this._saved(e)}
@@ -413,7 +447,6 @@ export class WpProgramsPanel extends LitElement {
       </header>
       <span class="sr" role="status" aria-live="polite">${this._said}</span>
       ${!data ? html`<p class="hint">…</p>`
-        : !this._canManage ? html`<p class="hint" role="status">${t(lang, "read_only")}</p>`
         : html`${this._notice ? html`<p class="notice" role="status">${this._notice}</p>` : nothing}
           ${this._screen === "priorities" ? html`<main class="narrow">${this._priorities(data)}</main>`
             : this._screen === "duplicate" ? html`<main class="narrow">${this._duplicateScreen(data)}</main>`

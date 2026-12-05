@@ -411,7 +411,7 @@ describe("schedule screen editing", () => {
     view.hass.callWS.mockRejectedValueOnce({ code: "conflict" });
     view.hass.callWS.mockResolvedValueOnce({ programs: [mkProgram({ profiles: [] })] });
     await view._saveRow();
-    expect(view._error).toBe(t("en", "ss_changed"));
+    expect([view._stale, view._error]).toEqual(["slot_gone_kept", ""]);
     expect(view._open).toBe("new");
     expect(view.hass.callWS.mock.calls.filter((call: any) => call[0].type === "weekly_planner/program/save")).toHaveLength(1);
   });
@@ -424,7 +424,7 @@ describe("schedule screen editing", () => {
     view.hass.callWS.mockRejectedValueOnce({ code: "conflict" });
     view.hass.callWS.mockResolvedValueOnce({ programs: [mkProgram({ profiles: [] })] });
     await view._saveRow();
-    expect(view._error).toBe(t("en", "ss_changed"));
+    expect([view._stale, view._error]).toEqual(["slot_gone_kept", ""]);
     expect(view._open).toBe(row.key);
     expect(view.hass.callWS.mock.calls.filter((call: any) => call[0].type === "weekly_planner/program/save")).toHaveLength(1);
   });
@@ -441,7 +441,7 @@ describe("schedule screen editing", () => {
     view.hass.callWS.mockRejectedValueOnce({ code: "conflict" });
     view.hass.callWS.mockResolvedValueOnce({ programs: [fresh] });
     await view._saveRow();
-    expect(view._error).toBe(t("en", "ss_changed"));
+    expect([view._stale, view._error]).toEqual(["slot_changed_kept", ""]);
     expect(view._open).toBe(row.key);
     expect(view.hass.callWS.mock.calls.filter((call: any) => call[0].type === "weekly_planner/program/save")).toHaveLength(1);
   });
@@ -921,26 +921,24 @@ describe("schedule screen editing", () => {
     }
     expect(dayOnlyBindings).toEqual([0]);
   });
-  it("detects a slot changed meanwhile: shows the new version or closes", async () => {
+  it.each([
+    ["changed", "slot_changed_kept", (p: any) => { p.profiles[0].days[0][0].end = { time: "12:00" }; }],
+    ["deleted", "slot_gone_kept", (p: any) => { p.profiles[0].days[0] = []; p.profiles[0].days[1] = []; }],
+  ] as const)("keeps what was typed when the schedule was %s elsewhere: Save greyed, the reason above it (decision 9)", async (_what, said, change) => {
     const { view } = make();
     const row = view._rows()[0];
     view._openRow(row.key, row.program, row.group);
-    const live = view.data.programs[0];
-    live.profiles[0].days[0][0].end = { time: "12:00" };
-    live.profiles[0].days[0][0].label = "comfort";
+    const typed = { ...view._group, slot: { ...view._group.slot, end: { time: "10:45" } } };
+    view._group = typed;
+    change(view.data.programs[0]);
+    const out = view.render();
+    expect(valuesAfter(out, 'class="btn primary" ?disabled=')).toEqual([true]);
+    const text = flat(out);
+    expect(text).toContain(t("en", said));
+    expect(text.indexOf(t("en", said))).toBeLessThan(text.indexOf('class="btn primary"'));
     await view._saveRow();
-    expect(view._error).toBe(t("en", "ss_changed"));
-    expect(view._open).toBe(row.key);
+    expect([view._open, view._group, view._note]).toEqual([row.key, typed, ""]);
     expect(view.hass.callWS.mock.calls.some((call: any) => call[0].type === "weekly_planner/program/save")).toBe(false);
-    expect(view._note).toBe("");
-    expect(view._group.slot.end).toEqual({ time: "12:00" });
-    live.profiles[0].days[0] = [];
-    const g = make(); const gr = g.view._rows()[0];
-    g.view._openRow(gr.key, gr.program, gr.group);
-    g.view.data.programs[0].profiles[0].days[0] = [];
-    await g.view._saveRow();
-    expect(g.view._open).toBeNull(); expect(g.view._error).toBe(""); expect(g.view._note).toBe(t("en", "ss_changed"));
-    expect(flat(g.view.render())).toContain("note");
   });
   it("keeps a focused edit when fresh data adds another day", async () => {
     const { view } = make();
@@ -974,8 +972,8 @@ describe("schedule screen editing", () => {
     view._pickWho("one");
     view.data.programs[0].profiles[0].days[0][0].end = { time: "12:00" };
     await view._saveRow();
-    expect(view._error).toBe(t("en", "ss_changed"));
-    expect(view._group.slot.end).toEqual({ time: "12:00" });
+    expect(view._stale).toBe("slot_changed_kept");
+    expect(view._group.slot.end).toEqual({ time: "11:00" });
     expect(view._open).toBe(row.key);
     expect(view.hass.callWS.mock.calls.some((call: any) => call[0].type === "weekly_planner/program/save")).toBe(false);
   });
@@ -993,8 +991,7 @@ describe("schedule screen editing", () => {
     view._pickWho("one");
     view.data.programs[0].profiles[0].days[0] = [];
     await view._saveRow();
-    expect(view._open).toBeNull();
-    expect(view._note).toBe(t("en", "ss_changed"));
+    expect([view._open, view._stale]).toEqual([row.key, "slot_gone_kept"]);
     expect(view.hass.callWS.mock.calls.some((call: any) => call[0].type === "weekly_planner/program/save")).toBe(false);
   });
   it("keeps a stale row open when its delete is cancelled by a newer version", async () => {
@@ -1005,7 +1002,7 @@ describe("schedule screen editing", () => {
     view.data.programs[0].profiles[0].days[0][0].end = { time: "12:00" };
     await view._deleteRow();
     expect(view._open).toBe(row.key);
-    expect(view._error).toBe(t("en", "ss_changed"));
+    expect(view._stale).toBe("slot_changed_kept");
     expect(view.hass.callWS).not.toHaveBeenCalled();
   });
   it("does not ask for confirmation after the open slot disappears", async () => {
@@ -1036,7 +1033,7 @@ describe("schedule screen editing", () => {
     view.hass.callWS.mockRejectedValueOnce({ code: "conflict" });
     view.hass.callWS.mockResolvedValueOnce({ programs: [mkProgram({ profiles: [] })] });
     await view._deleteRow();
-    expect(view._error).toBe(t("en", "ss_changed"));
+    expect(view._stale).toBe("slot_gone_kept");
     expect(view._open).toBe(row.key);
     expect(view.hass.callWS.mock.calls.filter((call: any) => call[0].type === "weekly_planner/program/save")).toHaveLength(1);
   });
@@ -1587,5 +1584,484 @@ describe("schedule dialog state, previews and save errors", () => {
     view._viewMode = "Away";
     view.willUpdate(new Map());
     expect(fetchPreviewResponse).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("a schedule edited in YAML", () => {
+  const solo = [{ entity_id: "switch.demo", default_label: "comfort", label_overrides: {} }];
+  /** The form of the first schedule (Monday and Tuesday, 08:00-10:00, each day its own seed), then its text. */
+  function open(over: Partial<Program> = {}, extra: any = {}, content: any = {}) {
+    const program = mkProgram(over);
+    program.profiles[0].days[0] = [{ ...slot("m"), seed: "s-mon", ...content }];
+    program.profiles[0].days[1] = [{ ...slot("t"), seed: "s-tue", ...content }];
+    const made = make(undefined, program, extra);
+    const row = made.view._rows()[0];
+    made.view._openRow(row.key, row.program, row.group);
+    made.view._toggleYaml();
+    return { ...made, view: made.view, program };
+  }
+  const type = (view: any, change: (text: any) => any, isValid = true) => view._yamlChange({ stopPropagation() {},
+    detail: { value: change(structuredClone(view._yaml.content)), isValid, errorMsg: isValid ? undefined : "bad (line 1)" } });
+  const calls = (view: any) => view.hass.callWS.mock.calls.map((c: any[]) => c[0]);
+  const savedDays = (view: any) => calls(view).find((m: any) => m.type === "weekly_planner/program/save").program.profiles[0].days;
+  const without = (...keys: string[]) => (text: any) => Object.fromEntries(Object.entries(text).filter(([k]) => !keys.includes(k)));
+  const shared = (view: any) => valuesAfter(view.render(), 'class="btn primary" ?disabled=');
+
+  it("shows the schedule without ids nor seeds, with the menu, in place of the form", () => {
+    const { view } = open();
+    expect(view._yaml.content).toEqual({ days: ["mon", "tue"], start: { time: "08:00" }, end: { time: "10:00" }, label: "comfort" });
+    const out = flat(view.render());
+    expect(out).toContain("<wp-yaml-editor");
+    expect(out).toContain("<wp-yaml-menu");
+    expect(out).not.toContain("<wp-slot-form");
+  });
+  it("shows what the form holds, unsaved changes included", () => {
+    const { view } = open();
+    view._toggleYaml();
+    view._group = { ...view._group, days: [0] };
+    view._toggleYaml();
+    expect(view._yaml.content.days).toEqual(["mon"]);
+    expect(view._editDirty).toBe(true);
+  });
+  it("saves nothing when the text did not change, and closes", async () => {
+    const { view } = open();
+    await view._saveRow();
+    expect([calls(view), view._open]).toEqual([[], null]);
+  });
+  it("saves the edit through the form's path and keeps the id and seed of each day", async () => {
+    const { view } = open({ entities: solo });
+    type(view, (x) => ({ ...x, end: { time: "11:00" } }));
+    await view._saveRow();
+    expect(savedDays(view).slice(0, 2).map((d: any[]) => d.map((s) => [s.id, s.seed, s.end.time]))).toEqual([[["m", "s-mon", "11:00"]], [["t", "s-tue", "11:00"]]]);
+    expect(view._open).toBe(null);
+  });
+  it("asks for whom a change of a shared schedule is, as the form does", async () => {
+    const { view } = open();
+    type(view, (x) => ({ ...x, end: { time: "11:00" } }));
+    expect(flat(view.render())).toContain(t("en", "who_title"));
+    await view._saveRow();
+    expect([calls(view), view._error, Boolean(view._yaml)]).toEqual([[], t("en", "who_pick"), true]);
+  });
+  it("for this device only, a line deleted from the text is really removed, for this device only", async () => {
+    const { view } = open({}, {}, { color: "#00ff00", conditions: [{ condition: "state", entity_id: "switch.two", state: "on" }], anticipation: { mode: "disabled" } });
+    type(view, without("color", "conditions", "anticipation"));
+    view._pickWho("one");
+    await view._saveRow();
+    const [others, mine] = savedDays(view)[0];
+    expect([others.entities, others.color, others.conditions.length, others.anticipation]).toEqual([["switch.two"], "#00ff00", 1, { mode: "disabled" }]);
+    expect([mine.entities, mine.color, mine.conditions, mine.anticipation]).toEqual([["switch.demo"], null, [], undefined]);
+  });
+  it("for this device only, refuses a change of devices with the reason", async () => {
+    const { view } = open();
+    type(view, (x) => ({ ...x, entities: ["switch.demo"] }));
+    view._pickWho("one");
+    const out = view.render();
+    expect(bindings(out, ".error")[0]).toContain(t("en", "yaml_this_device"));
+    expect(shared(view)).toEqual([true]);
+    await view._saveRow();
+    expect(calls(view)).toEqual([]);
+  });
+  it.each([[false], [true]])("confirms with the count before taking days away (accepted: %s)", async (yes) => {
+    vi.mocked(confirmAction).mockResolvedValue(yes);
+    const { view } = open({ entities: solo });
+    type(view, (x) => ({ ...x, days: ["mon"] }));
+    await view._saveRow();
+    expect(vi.mocked(confirmAction).mock.calls[0][1]).toBe(`${t("en", "yaml_gone_one")} ${t("en", "yaml_save_ask")}`);
+    expect([calls(view).length, Boolean(view._yaml)]).toEqual(yes ? [1, false] : [0, true]);
+    if (yes) expect(savedDays(view)[1]).toEqual([]);
+  });
+  it.each([
+    ["an invalid text", (x: any) => x, false],
+    ["a refused value", (x: any) => ({ ...x, label: "nothing" }), true],
+  ])("greys Save and the way back for %s, and asks before the text is lost", async (_what, change, valid) => {
+    const { view } = open();
+    type(view, change, valid);
+    const out = view.render();
+    expect(flat(out)).toContain(t("en", "yaml_fix"));
+    expect(bindings(out, ".blocked")).toEqual(["", t("en", "yaml_fix")]); // the mode menu, then the schedule's
+    expect(shared(view)).toEqual([true]);
+    view._toggleYaml();
+    await view._saveRow();
+    expect([Boolean(view._yaml), calls(view)]).toEqual([true, []]);
+    vi.mocked(confirmAction).mockResolvedValue(false);
+    expect(await view._guardClose()).toBe(false);
+    expect(vi.mocked(confirmAction).mock.calls[0][1]).toBe(t("en", "edit_discard"));
+  });
+  it("brings the edited text back to the form, and the form then saves it with the seed of each day", async () => {
+    const { view } = open({ entities: solo });
+    type(view, (x) => ({ ...x, end: { time: "11:00" } }));
+    view._toggleYaml();
+    expect([view._yaml, view._group.slot.end, view._editDirty]).toEqual([null, { time: "11:00" }, true]);
+    await view._saveRow();
+    expect(savedDays(view).slice(0, 2).map((d: any[]) => d[0].seed)).toEqual(["s-mon", "s-tue"]);
+  });
+  it("keeps the text and its place when schedules arrive from elsewhere", () => {
+    const { view, program } = open();
+    type(view, (x) => ({ ...x, end: { time: "11:00" } }));
+    const before = view._yaml;
+    const next = structuredClone(program);
+    next.revision = 2;
+    next.profiles[0].days[0].unshift(slot("early", "05:00", "06:00") as any);
+    view.data = { ...view.data, programs: [next] };
+    const out = view.render();
+    expect(view._yaml).toBe(before);
+    expect(flat(out).match(/<wp-yaml-editor/g)).toHaveLength(1);
+  });
+  it.each([
+    ["changed", "yaml_slot_changed", (p: any) => { for (const d of [0, 1]) p.profiles[0].days[d][0].end = { time: "12:00" }; }],
+    ["deleted", "yaml_slot_gone", (p: any) => { p.profiles[0].days[0] = []; p.profiles[0].days[1] = []; }],
+  ] as const)("keeps the typed text and refuses the save when the schedule was %s elsewhere", async (_what, said, change) => {
+    const { view, program } = open({ entities: solo });
+    type(view, (x) => ({ ...x, days: ["mon"], end: { time: "11:00" } }));
+    const before = view._yaml;
+    const next = structuredClone(program);
+    next.revision = 2;
+    change(next);
+    view.data = { ...view.data, programs: [next] };
+    await view._saveRow();
+    await view._saveRow();
+    expect([calls(view), view._error, vi.mocked(confirmAction).mock.calls]).toEqual([[], t("en", said), []]);
+    expect(view._yaml).toBe(before);
+    expect([view._editDirty, flat(view.render()).includes("<wp-yaml-editor")]).toEqual([true, true]);
+  });
+  it("keeps the typed text when the server says the program changed and the fresh schedule differs", async () => {
+    const { view, program } = open({ entities: solo });
+    const next = structuredClone(program);
+    next.revision = 2;
+    next.profiles[0].days[0][0].end = { time: "12:00" };
+    next.profiles[0].days[1][0].end = { time: "12:00" };
+    view.hass.callWS = vi.fn(async (m: any) => { if (m.type === "weekly_planner/get") return { programs: [next] }; throw { code: "conflict" }; });
+    type(view, (x) => ({ ...x, end: { time: "11:00" } }));
+    const before = view._yaml;
+    await view._saveRow();
+    expect([view._error, view._yaml === before]).toEqual([t("en", "yaml_slot_changed"), true]);
+    expect(calls(view).filter((m: any) => m.type === "weekly_planner/program/save")).toHaveLength(1);
+  });
+  it("creates the schedule of an untouched new text, as the form does", async () => {
+    const { view } = make();
+    view._add([3]);
+    view._toggleYaml();
+    await view._saveRow();
+    expect(savedDays(view)[3].map((s: any) => s.entities)).toEqual([["switch.demo"]]);
+  });
+  it("gives a new schedule written without devices to the device of the screen, not to every device", async () => {
+    const { view } = make();
+    view._add([3]);
+    view._toggleYaml();
+    type(view, (x) => ({ ...without("entities")(x), start: { time: "07:00" } }));
+    await view._saveRow();
+    expect(savedDays(view)[3].map((s: any) => [s.start.time, s.entities])).toEqual([["07:00", ["switch.demo"]]]);
+  });
+  it("leaves a new schedule for every device when the form had chosen every device", async () => {
+    const { view } = make();
+    view._add([3]);
+    const { entities: _all, ...every } = view._group.slot;
+    view._group = { ...view._group, slot: every };
+    view._toggleYaml();
+    type(view, (x) => ({ ...x, start: { time: "07:00" } }));
+    await view._saveRow();
+    expect(savedDays(view)[3][0].entities).toBeUndefined();
+  });
+  it("is shown to read by a user without the right, with Save greyed and the reason", async () => {
+    const { view } = open({}, { can_edit: false });
+    const out = view.render();
+    expect(bindings(out, ".readOnly")).toEqual([true]);
+    expect(shared(view)).toEqual([true]);
+    expect(flat(out)).toContain(`id=why-yaml-save`);
+    await view._saveRow();
+    expect(calls(view)).toEqual([]);
+  });
+  it("keeps Duplicate, greyed with the reason", () => {
+    const { view } = open();
+    expect(flat(view.render())).toContain(t("en", "yaml_dup"));
+  });
+  it.each([
+    ["unknown_label:comfort", () => t("en", "yaml_unknown_setting", { name: "Comfort" })],
+    ["Invalid condition: x", () => "Invalid condition: x"],
+  ])("names what the server refused (%s)", async (message, said) => {
+    const { view } = open({ entities: solo });
+    view.hass.callWS = vi.fn(async () => { throw { code: "invalid", message }; });
+    type(view, (x) => ({ ...x, end: { time: "11:00" } }));
+    await view._saveRow();
+    expect(view._error).toContain(said());
+    expect(Boolean(view._yaml)).toBe(true);
+  });
+  it("forgets the text when the form is closed", () => {
+    const { view } = open();
+    view._cancel();
+    expect([view._yaml, view._editDirty]).toEqual([null, false]);
+  });
+});
+
+describe("the day and the mode edited in YAML", () => {
+  const mine = (id: string, s = "08:00", e = "10:00", extra: any = {}) => ({ ...slot(id, s, e), ...extra });
+  /** Monday: one schedule of the shown device, one of the other; Tuesday one; the day off one. */
+  function screen(over: any = {}, extra: any = {}) {
+    const program = mkProgram(over);
+    program.profiles[0].days[0] = [mine("m"), mine("x", "12:00", "13:00", { entities: ["switch.two"] })] as any;
+    program.profiles[0].holiday = { day: [mine("h")] } as any;
+    return make(undefined, program, { holiday_entity: "binary_sensor.day_off", ...extra });
+  }
+  const menus = (view: any) => {
+    const out = view.render();
+    return { about: bindings(out, ".context"), unusable: bindings(out, ".unusable"), blocked: bindings(out, ".blocked"),
+      toggle: handlers(out).filter((h) => h.event === "yaml-toggle").map((h) => () => h.fn({ stopPropagation() {} })) };
+  };
+  const opened = async (view: any, which = 0) => {
+    menus(view).toggle[which]();
+    await vi.waitFor(() => expect(flat(view.render())).toContain("<wp-yaml-editor"));
+    return bindings(view.render(), ".state")[0] as any;
+  };
+  const shownState = (view: any) => bindings(view.render(), ".state")[0] as any;
+  const type = (view: any, change: (text: any) => any, isValid = true) => find(view.render(), "yaml-change", "wp-yaml-editor").fn({ stopPropagation() {},
+    detail: { value: change(structuredClone(shownState(view).content)), isValid, errorMsg: isValid ? undefined : "bad (line 1)" } });
+  const press = (view: any) => find(view.render(), "click", 'class="btn primary" ?disabled=').fn();
+  const greyed = (view: any) => valuesAfter(view.render(), 'class="btn primary" ?disabled=');
+  const calls = (view: any) => view.hass.callWS.mock.calls.map((c: any[]) => c[0]);
+  const sent = (view: any) => calls(view).filter((m: any) => m.type === "weekly_planner/program/save").map((m: any) => m.program);
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const push = (view: any, program: any, change: (p: any) => void) => {
+    const next = structuredClone(program);
+    next.revision += 1;
+    change(next);
+    view.data = { ...view.data, programs: [next] };
+    return next;
+  };
+  const monday = (view: any) => { view._focus = 0; };
+
+  it("offers the mode from the Schedules header, and the day beside its name once one day is shown", () => {
+    const { view } = screen();
+    expect(menus(view).about).toEqual([t("en", "schedules_legend")]);
+    monday(view);
+    expect(menus(view).about).toEqual([t("en", "schedules_legend"), "Monday"]);
+  });
+  it("shows the mode as the screen shows it, with the ids and the day off, in place of the list", async () => {
+    const { view } = screen();
+    const state = await opened(view);
+    expect([state.content.mon.map((s: any) => s.id), state.content.holiday.day.map((s: any) => s.id)]).toEqual([["m"], ["h"]]);
+    const out = flat(view.render());
+    expect(out).not.toContain('data-key=p|m');
+    expect(out).toContain("<wp-holiday");
+  });
+  it("saves nothing when the text did not change, and goes back to the list", async () => {
+    const { view } = screen();
+    await opened(view);
+    press(view);
+    await settle();
+    expect([calls(view), flat(view.render()).includes("<wp-yaml-editor")]).toEqual([[], false]);
+  });
+  it("replaces the shown day only, keeps the other devices, and never ends a pause", async () => {
+    const { view } = screen({ enabled: false, paused_until: "2026-12-24T18:00:00+00:00" });
+    monday(view);
+    await opened(view, 1);
+    expect(shownState(view).content.map((s: any) => s.id)).toEqual(["m"]);
+    type(view, (x) => [{ ...x[0], end: { time: "11:00" } }]);
+    press(view);
+    await settle();
+    const [saved] = sent(view);
+    expect(saved.profiles[0].days[0].map((s: any) => [s.id, s.end.time])).toEqual([["m", "11:00"], ["x", "13:00"]]);
+    expect([saved.enabled, saved.paused_until, saved.profiles[0].days[1][0].id, saved.profiles[0].holiday.day[0].id])
+      .toEqual([false, "2026-12-24T18:00:00+00:00", "t", "h"]);
+    expect(flat(view.render())).not.toContain("<wp-yaml-editor");
+  });
+  it("follows the fresh program outside the shown day", async () => {
+    const { view, program } = screen();
+    monday(view);
+    await opened(view, 1);
+    type(view, (x) => [{ ...x[0], end: { time: "11:00" } }]);
+    push(view, program, (p) => { p.name = "Renamed"; p.profiles[0].days[1] = []; });
+    press(view);
+    await settle();
+    expect([sent(view)[0].name, sent(view)[0].profiles[0].days[1], sent(view)[0].revision]).toEqual(["Renamed", [], 2]);
+  });
+  it.each([
+    ["day", 1, (p: any) => { p.profiles[0].days[0][0].end = { time: "12:00" }; }],
+    ["mode", 0, (p: any) => { p.profiles[0].days[1] = []; }],
+    ["mode, deleted meanwhile", 0, (p: any) => { p.profiles = [p.profiles[1]]; }],
+  ])("refuses the save and keeps the text when what the %s text shows changed elsewhere", async (what, which, change) => {
+    const { view, program } = screen();
+    if (what === "day") monday(view);
+    const before = await opened(view, which);
+    type(view, (x) => (what === "day" ? [] : { ...x, mon: [] }));
+    const state = shownState(view);
+    push(view, program, change);
+    expect(shownState(view)).toBe(state);
+    press(view);
+    await settle();
+    expect([calls(view), vi.mocked(confirmAction).mock.calls, state.content]).toEqual([[], [], before.content]);
+    expect(shownState(view)).toBe(state);
+    expect(bindings(view.render(), ".alert")[0]).toBe(t("en", "yaml_scope_changed"));
+  });
+  it("checks the fresh program again after a revision refused by the server", async () => {
+    const { view, program } = screen();
+    const next = structuredClone(program);
+    next.revision = 2;
+    next.profiles[0].days[1] = [];
+    await opened(view);
+    type(view, (x) => ({ ...x, tue: x.tue.map((s: any) => ({ ...s, end: { time: "11:00" } })) }));
+    view.hass.callWS = vi.fn(async (m: any) => { if (m.type === "weekly_planner/get") return { programs: [next] }; throw { code: "conflict" }; });
+    press(view);
+    await settle();
+    expect(sent(view)).toHaveLength(1);
+    expect(bindings(view.render(), ".alert")[0]).toBe(t("en", "yaml_scope_changed"));
+  });
+  it.each([[false], [true]])("confirms with the numbers before schedules and the day off go (accepted: %s)", async (yes) => {
+    vi.mocked(confirmAction).mockResolvedValue(yes);
+    const { view } = screen();
+    await opened(view);
+    type(view, ({ holiday: _h, ...x }) => ({ ...x, tue: [] }));
+    press(view);
+    await settle();
+    expect(vi.mocked(confirmAction).mock.calls[0][1]).toBe(
+      `${t("en", "yaml_gone_many", { n: "2" })} ${t("en", "yaml_gone_dayoff", { name: "Home" })} ${t("en", "yaml_save_ask")}`);
+    expect(sent(view)).toHaveLength(yes ? 1 : 0);
+    if (yes) expect(sent(view)[0].profiles[0].holiday).toBeNull();
+    else expect(flat(view.render())).toContain("<wp-yaml-editor");
+  });
+  it("gives a new schedule written without `entities` to the device shown, in the mode and its day off (decision 6)", async () => {
+    const { view } = screen();
+    const eid = view._eid;
+    await opened(view);
+    const fresh = { start: { time: "18:00" }, end: { time: "19:00" }, label: "comfort", conditions: [] };
+    type(view, (x) => ({ ...x, wed: [fresh], holiday: { day: [...x.holiday.day, fresh] } }));
+    press(view);
+    await settle();
+    const home = sent(view)[0].profiles[0];
+    expect([home.days[2][0].entities, home.holiday.day[1].entities]).toEqual([[eid], [eid]]);
+  });
+  it("refuses, with the way to do it, to take away the day off that another device uses (decision 7)", async () => {
+    const { view, program } = screen();
+    program.profiles[0].holiday = { day: [mine("h"), mine("ho", "12:00", "13:00", { entities: ["switch.two"] })] } as any;
+    await opened(view);
+    type(view, ({ holiday: _h, ...x }) => x);
+    expect(greyed(view)).toEqual([true]);
+    expect(bindings(view.render(), ".error")[0]).toBe(t("en", "yaml_others_dayoff"));
+    press(view);
+    await settle();
+    expect(calls(view)).toEqual([]);
+  });
+  it("gives a mode that stops following a copy of the schedules of its source", async () => {
+    const { view, program } = screen();
+    program.profiles[1].follows = "Home";
+    view.data = { ...view.data, mode: { selector: "input_select.m", options: ["Home", "Away"], active: "Away" } };
+    expect((await opened(view)).content).toEqual({ follows: "Home" });
+    type(view, () => ({}));
+    press(view);
+    await settle();
+    const away = sent(view)[0].profiles[1];
+    expect([away.follows, away.days[1].length, away.holiday.day.length]).toEqual([undefined, 1, 1]);
+    expect(chooseAction).not.toHaveBeenCalled();
+  });
+  it("asks about the source before the day of a mode that follows another is opened", async () => {
+    const { view, program } = screen();
+    program.profiles[1].follows = "Home";
+    view.data = { ...view.data, mode: { selector: "input_select.m", options: ["Home", "Away"], active: "Away" } };
+    monday(view);
+    expect((await opened(view, 1)).content.map((s: any) => s.id)).toEqual(["m"]);
+    expect(chooseAction).toHaveBeenCalledTimes(1);
+  });
+  it("is shown to read by a user without the right, with Save greyed and the reason", async () => {
+    const { view, program } = screen({}, { can_edit: false });
+    program.profiles[1].follows = "Home";
+    monday(view);
+    await opened(view, 1);
+    expect(bindings(view.render(), ".readOnly")).toEqual([true]);
+    expect([greyed(view), vi.mocked(chooseAction).mock.calls]).toEqual([[true], []]);
+    expect(flat(view.render())).toContain(t("en", "ant_need_manager"));
+    press(view);
+    await settle();
+    expect(calls(view)).toEqual([]);
+  });
+  it("refuses a condition written by a user who is not an administrator", async () => {
+    const { view } = screen({}, { can_edit_conditions: false });
+    await opened(view);
+    type(view, (x) => ({ ...x, tue: x.tue.map((s: any) => ({ ...s, conditions: [{ condition: "state", entity_id: "switch.two", state: "on" }] })) }));
+    expect(bindings(view.render(), ".error")[0]).toBe(t("en", "yaml_cond_admin"));
+    expect(greyed(view)).toEqual([true]);
+  });
+  it.each([[false], [true]])("asks before another row, the rest of the time or a new schedule drops a typed text (accepted: %s)", async (yes) => {
+    const { view, program } = screen();
+    await opened(view);
+    type(view, (x) => ({ ...x, tue: [] }));
+    vi.mocked(confirmAction).mockReset().mockResolvedValue(yes);
+    view._expand("rest:x", program, null, { restLabel: null });
+    await settle();
+    expect(vi.mocked(confirmAction).mock.calls[0][1]).toBe(t("en", "edit_discard"));
+    expect([view._open === "rest:x", Boolean(view._yaml)]).toEqual([yes, !yes]);
+  });
+  it("asks before Cancel drops a typed text, and closes an untouched one at once", async () => {
+    const { view } = screen();
+    await opened(view);
+    vi.mocked(confirmAction).mockReset().mockResolvedValue(false);
+    type(view, (x) => ({ ...x, tue: [] }));
+    view._cancelAsk();
+    await settle();
+    expect([vi.mocked(confirmAction).mock.calls.length, Boolean(view._yaml)]).toEqual([1, true]);
+  });
+  it("puts the focus on the title of an opened day or mode text, at the top, not on the end of the editor", async () => {
+    const { view } = screen();
+    await opened(view);
+    const focus = vi.fn();
+    const asked: string[] = [];
+    Object.defineProperty(view, "renderRoot", { value: { querySelector: (sel: string) => { asked.push(sel); return sel === ".editor h4" ? { focus } : null; } } });
+    view._focusEditor();
+    expect([asked, focus.mock.calls.length]).toEqual([[".editor h4"], 1]);
+    expect(flat(view.render())).toContain('<h4 tabindex="-1">');
+  });
+  it("says the precise reason of a refused text in the sticky bar, above Save, without a second announcement", async () => {
+    const { view, program } = screen();
+    program.profiles[0].holiday = { day: [mine("h"), mine("ho", "12:00", "13:00", { entities: ["switch.two"] })] } as any;
+    await opened(view);
+    type(view, ({ holiday: _h, ...x }) => x);
+    const text = flat(view.render());
+    const bar = text.slice(text.indexOf('class="btns sticky"'));
+    expect(bar).toMatch(new RegExp(`<p class="why barwhy bad" id="why-yaml-save" aria-hidden="true">${t("en", "yaml_others_dayoff").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</p>`));
+    expect(bar.indexOf("barwhy")).toBeLessThan(bar.indexOf('class="btn primary"'));
+    type(view, () => "", false);
+    expect(flat(view.render())).toContain('aria-hidden="true">bad (line 1)</p>');
+  });
+  it("offers Close, not Cancel, to a user who can only read the text", async () => {
+    const { view } = screen({}, { can_edit: false });
+    await opened(view);
+    expect(flat(view.render())).toMatch(/btns sticky[^]*>Close<\/button>/);
+  });
+  it("greys the way back once the text changed, and asks before it is lost", async () => {
+    const { view } = screen();
+    await opened(view);
+    expect(menus(view).blocked).toEqual([""]);
+    type(view, (x) => ({ ...x, tue: [] }));
+    expect(menus(view).blocked).toEqual([t("en", "yaml_save_first")]);
+    vi.mocked(confirmAction).mockResolvedValue(false);
+    expect(await view._guardClose()).toBe(false);
+    expect(vi.mocked(confirmAction).mock.calls[0][1]).toBe(t("en", "edit_discard"));
+  });
+  it("goes back to the list from an untouched text", async () => {
+    const { view } = screen();
+    await opened(view);
+    menus(view).toggle[0]();
+    expect(flat(view.render())).not.toContain("<wp-yaml-editor");
+  });
+  it("keeps the menus, greyed with the reason, while another form is open", async () => {
+    const { view } = screen();
+    monday(view);
+    view._add([0]);
+    expect(menus(view).unusable.slice(0, 2)).toEqual([t("en", "finish_schedule_first"), t("en", "finish_schedule_first")]);
+    view._cancel();
+    await opened(view, 1);
+    expect(menus(view).unusable).toEqual([t("en", "yaml_save_first"), ""]);
+    expect(flat(view.render())).toContain(t("en", "yaml_save_first"));
+  });
+});
+
+describe("a day-off text not saved", () => {
+  it.each([[false], [true]])("is asked about before the window closes or the panel is left (accepted: %s)", async (yes) => {
+    vi.mocked(confirmAction).mockResolvedValue(yes);
+    const { view } = make();
+    const form = { dirty: true, discard: vi.fn() };
+    view.renderRoot = { querySelector: () => null, querySelectorAll: () => [form] };
+    expect(await view._guardClose()).toBe(yes);
+    await view._showPanel("settings");
+    expect(vi.mocked(confirmAction).mock.calls.map((c) => c[1])).toEqual([t("en", "edit_discard"), t("en", "edit_discard")]);
+    expect(form.discard).toHaveBeenCalledTimes(yes ? 1 : 0);
   });
 });

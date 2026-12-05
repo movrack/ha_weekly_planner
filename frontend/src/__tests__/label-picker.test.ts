@@ -3,11 +3,13 @@ import { WpLabelPicker } from "../components/label-picker";
 import { PALETTE, nextColor } from "../labels";
 import { loadServiceNames } from "../services";
 import { t } from "../i18n";
-import { flat, handlers } from "./helpers/tpl";
+import { bindings, flat, handlers } from "./helpers/tpl";
 import { close, events, mk, open } from "./helpers/label-picker";
 
 // The label picker's state: the form, the validation, the saves, the deletion and the choice.
 // Only `updated()` talks to the service names; everything else runs against the real module.
+vi.mock("../components/confirm", () => ({ confirmAction: vi.fn(async () => true) }));
+import { confirmAction } from "../components/confirm";
 vi.mock("../services", async (importOriginal) => ({ ...(await importOriginal<object>()), loadServiceNames: vi.fn() }));
 beforeEach(() => { vi.mocked(loadServiceNames).mockReset().mockResolvedValue(false); });
 
@@ -416,5 +418,180 @@ describe("unsaved changes and start-new", () => {
     const d = mk({ startNew: true, disabled: true });
     d.firstUpdated();
     expect(d._form).toBe(false);
+  });
+});
+
+describe("a setting edited in YAML", () => {
+  /** A picker whose server holds `stored` (by default what the card shows). */
+  const yaml = (props: any = {}, stored?: any[]) => {
+    const el = mk(props);
+    el.hass.callWS = vi.fn(async (msg: any) => msg.type === "weekly_planner/label/save" ? { label: msg.label }
+      : msg.type === "weekly_planner/get" ? { labels: structuredClone(stored ?? el.data.labels), programs: [structuredClone(el.program)] } : {});
+    el._toggleYaml();
+    return el;
+  };
+  const type = (el: any, value: unknown, isValid = true) => el._yamlChange({ stopPropagation() {}, detail: { value, isValid, errorMsg: isValid ? undefined : "bad (line 1)" } });
+  const shown = { name: "Open", color: open.color, action: open.action };
+  const sent = (el: any) => el.hass.callWS.mock.calls.map((c: any[]) => c[0].type.replace("weekly_planner/", ""));
+
+  it("shows the chosen setting without its id, with the menu, instead of the form", () => {
+    const el = yaml();
+    expect(el._yaml.content).toEqual(shown);
+    const out = flat(el.render());
+    expect(out).toContain("<wp-yaml-editor");
+    expect(out).not.toContain('id="lb-name"');
+    expect(out).toContain("<wp-yaml-menu");
+  });
+  it("shows what the form holds when it is opened from the form", () => {
+    const el = mk();
+    el._open(true);
+    el._set({ name: "Typed" });
+    el._toggleYaml();
+    expect(el._yaml.content).toMatchObject({ name: "Typed" });
+    expect(el.dirty).toBe(true);
+  });
+  it("saves nothing when the text did not change, and closes", async () => {
+    const el = yaml();
+    await el._save();
+    expect([sent(el), el._form]).toEqual([[], false]);
+  });
+  it("re-reads the setting, then saves it with the edited values; the values per device are not touched", async () => {
+    const el = yaml();
+    type(el, { ...shown, name: "Opened" });
+    await el._save();
+    expect(sent(el)).toEqual(["get", "label/save"]);
+    expect(el.hass.callWS.mock.calls[1][0].label).toEqual({ id: "l", name: "Opened", color: open.color, action: open.action, show_value: false });
+    expect(events(el)).toContainEqual(["label-change", "l"]);
+    expect(el._form).toBe(false);
+  });
+  it("also saves a value for a device changed in the form before the text was opened", async () => {
+    const el = mk();
+    el.hass.callWS = vi.fn(async (msg: any) => msg.type === "weekly_planner/label/save" ? { label: msg.label }
+      : { labels: structuredClone(el.data.labels), programs: [structuredClone(el.program)] });
+    el._open(true);
+    el._ov = { "cover.a": close.action };
+    el._toggleYaml();
+    await el._save();
+    const program = el.hass.callWS.mock.calls.map((c: any[]) => c[0]).find((m: any) => m.type === "weekly_planner/program/save").program;
+    expect(program.entities.map((e: any) => e.label_overrides)).toEqual([{ l: close.action }, { l: close.action }]);
+  });
+  it.each([
+    ["changed", [{ ...open, name: "Elsewhere" }, close]],
+    ["deleted", [close]],
+  ])("refuses and keeps the text when the setting was %s since it was opened", async (_what, stored) => {
+    const el = yaml({}, stored);
+    type(el, { ...shown, name: "Mine" });
+    await el._save();
+    expect(sent(el)).toEqual(["get"]);
+    expect(el._error).toBe(t("en", "yaml_setting_changed"));
+    expect([el._form, el._yaml.value.name]).toEqual([true, "Mine"]);
+  });
+  it("never rewrites the text when new data arrives", () => {
+    const el = yaml();
+    type(el, { ...shown, name: "Mine" });
+    const before = el._yaml;
+    el.data = { ...el.data, labels: [{ ...open, name: "Elsewhere" }, close] };
+    el.render();
+    expect(el._yaml).toBe(before);
+    expect(el._yaml.content).toEqual(shown);
+  });
+  it.each([
+    ["an invalid text", undefined, false],
+    ["a refused value", { ...shown, color: null }, true],
+  ])("greys Save and the way back to the form for %s, and calls nothing", async (_what, value, valid) => {
+    const el = yaml();
+    type(el, value, valid);
+    const out = el.render();
+    expect(flat(out)).toContain(t("en", "yaml_fix"));
+    expect(bindings(out, ".blocked")).toEqual([t("en", "yaml_fix")]);
+    await el._save();
+    el._toggleYaml();
+    expect([sent(el), Boolean(el._yaml), el.dirty]).toEqual([[], true, true]);
+  });
+  it("says what is refused", () => {
+    const el = yaml();
+    type(el, { ...shown, extra: 1 });
+    expect(bindings(el.render(), ".error")[0]).toContain(t("en", "yaml_unknown_key", { name: "extra" }));
+  });
+  it("brings the edited values back to the form, still unsaved", () => {
+    const el = yaml();
+    type(el, { ...shown, name: "Opened" });
+    el._toggleYaml();
+    expect([el._yaml, el._form, el._name, el.dirty]).toEqual([null, true, "Opened", true]);
+    expect(el.hass.callWS).not.toHaveBeenCalled();
+  });
+  it("creates a new setting from the text, and does not create one that has no name", async () => {
+    const el = mk();
+    el.hass.callWS = vi.fn(async () => ({ label: { id: "n" } }));
+    el._open(false);
+    el._toggleYaml();
+    await el._save();
+    expect(el.hass.callWS).not.toHaveBeenCalled();
+    expect(flat(el.render())).toContain(t("en", "lb_err_name"));
+    type(el, { name: "New", color: open.color, action: open.action });
+    await el._save();
+    expect(el.hass.callWS.mock.calls[0][0]).toEqual({ type: "weekly_planner/label/save", label: { name: "New", color: open.color, action: open.action, show_value: false } });
+  });
+  it("is shown to read by a user without the right, with Save greyed and the reason", async () => {
+    const el = yaml({ disabled: true });
+    const out = el.render();
+    expect(bindings(out, ".readOnly")).toEqual([true]);
+    expect(flat(out)).toContain(t("en", "ant_need_manager"));
+    expect(flat(out)).toContain("<wp-yaml-menu");
+    await el._save();
+    expect(sent(el)).toEqual([]);
+  });
+  it.each([[false], [true]])("asks before the pencil, a chip, the new setting or Cancel drops a typed text (accepted: %s)", async (yes) => {
+    const el = yaml();
+    type(el, { ...shown, name: "Mine" });
+    vi.mocked(confirmAction).mockReset().mockResolvedValue(yes);
+    el._leaveText(() => el._close());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(vi.mocked(confirmAction).mock.calls[0][1]).toBe(t("en", "setting_discard"));
+    expect(Boolean(el._yaml)).toBe(!yes);
+    const untouched = yaml();
+    vi.mocked(confirmAction).mockReset();
+    untouched._leaveText(() => untouched._close());
+    expect([vi.mocked(confirmAction).mock.calls.length, untouched._yaml]).toEqual([0, null]);
+  });
+  it("keeps one menu for a new setting, in the same place for the form and the text (the focus stays on it)", () => {
+    const el = mk();
+    el._open(false);
+    expect(flat(el._renderForm())).not.toContain("<wp-yaml-menu");
+    expect(flat(el.render()).match(/<wp-yaml-menu/g)).toHaveLength(1);
+    el._toggleYaml();
+    expect(flat(el._renderYaml(el._yaml))).not.toContain("<wp-yaml-menu");
+    expect(flat(el.render()).match(/<wp-yaml-menu/g)).toHaveLength(1);
+  });
+  it("offers Close, not Cancel, on a text that can only be read", () => {
+    expect(flat(yaml({ disabled: true }).render())).toMatch(/>Close<\/button>/);
+  });
+  it("gives the reason of its owner when it has one", () => {
+    expect(flat(yaml({ disabled: true, reason: "Mode not active." }).render())).toContain("Mode not active.");
+  });
+  it("lets a user without the right choose a setting to read it", () => {
+    const el = mk({ disabled: true });
+    expect(bindings(el.render(), "?disabled").slice(0, 2)).toEqual([false, false]);
+    expect(bindings(mk({ disabled: true, readonlySettings: true }).render(), "?disabled").slice(0, 2)).toEqual([true, true]);
+  });
+  it("offers no menu where settings can only be chosen", () => {
+    expect(flat(mk({ readonlySettings: true }).render())).not.toContain("wp-yaml-menu");
+  });
+  it("keeps the warning that the setting is shared", () => {
+    const el = mk();
+    el.data = { ...el.data, programs: [{ id: "q", name: "Bedroom", entities: [], profiles: [{ days: [[{ label: "l" }]] }] }] };
+    el._toggleYaml();
+    expect(flat(el.render())).toContain(t("en", "used_by", { names: "Bedroom" }));
+  });
+  it("names the field the server refused", async () => {
+    const el = yaml();
+    el.hass.callWS = vi.fn(async (msg: any) => {
+      if (msg.type === "weekly_planner/get") return { labels: structuredClone(el.data.labels) };
+      throw { code: "invalid", message: "unknown_service: cover.nothing" };
+    });
+    type(el, { ...shown, name: "Opened" });
+    await el._save();
+    expect(el._error).toBe(t("en", "yaml_unknown_service", { name: "cover.nothing" }));
+    expect(el._form).toBe(true);
   });
 });

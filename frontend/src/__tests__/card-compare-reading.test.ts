@@ -23,6 +23,17 @@ describe("compare: what a screen reader hears from a bar", () => {
     c._spans = () => [{ start: 0, end: 60, label: "Open", color: "#0", ignored: "x" }];
     expect(labelsOf(flat(weekOf(c, [c._data.programs], false)))[0]).toBe("Volet, Monday");
   });
+  it("a conditional slot says its light, a skipped one says it is greyed, and neither reads like 'skip next'", () => {
+    const c = card([program("p1", "Volet", ["cover.a"], Array.from({ length: 7 }, () => [slot("a", { time: "08:00" }, { time: "09:00" })]))]);
+    const reason = { kind: "false", index: 0, type: "state", entity_id: "person.a" };
+    const span = (light: any) => [{ start: 480, end: 540, label: "Open", color: "#0", light, skipped: light.state === "skipped" }];
+    c._spans = () => span({ state: "started", at: "x" });
+    expect(labelsOf(flat(weekOf(c, [c._data.programs], false)))[0]).toBe("Volet, Monday: Open 8 am–9 am (Condition status: Started)");
+    c._spans = () => span({ state: "skipped", at: "x", reason });
+    const skipped = labelsOf(flat(weekOf(c, [c._data.programs], false)))[0];
+    expect(skipped).toBe("Volet, Monday: Open 8 am–9 am (Greyed, skipped by its conditions: Skipped today · Rule 1 is not met (person.a))");
+    expect(skipped).not.toContain(t("en", "skip_named", { what: "", when: "" }).split(":")[0] + ":");
+  });
   it("the day-off row is read with its title, the note and the stretches; without a setting, with 'not set'", () => {
     const own = program("p1", "Volet", ["cover.a"], undefined, { copy: 6 });
     own.profiles[0].days[6] = [slot("s", { time: "10:00" }, { time: "11:00" })];

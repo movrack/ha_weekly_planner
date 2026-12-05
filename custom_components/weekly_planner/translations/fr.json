@@ -17,7 +17,8 @@
         "description": "## [Ouvrir le panneau Weekly Planner]({panel_url})\n\nCréez, modifiez et supprimez vos programmes dans ce panneau.\n\nOu choisissez :",
         "menu_options": {
           "settings": "Réglages",
-          "resync": "Renvoyer l'état aux appareils"
+          "resync": "Renvoyer l'état aux appareils",
+          "anticipation": "Anticipation du chauffage"
         }
       },
       "settings": {
@@ -26,12 +27,10 @@
           "admin_only": "Seuls les administrateurs peuvent modifier les programmes",
           "reapply_default": "Renvoyer le réglage en cours après un redémarrage ou un changement (valeur par défaut des nouveaux programmes)",
           "show_sidebar": "Afficher le lien Weekly Planner dans la barre latérale",
-          "notify_delay_min": "Alerte si un appareil est indisponible depuis",
-          "debounce_min": "Attendre avant d'appliquer un changement de condition"
+          "notify_delay_min": "Alerte si un appareil est indisponible depuis"
         },
         "data_description": {
-          "notify_delay_min": "Si un appareil piloté par un horaire reste indisponible plus longtemps que cette durée, Home Assistant affiche une notification. Le réglage est renvoyé tout seul au retour de l'appareil.",
-          "debounce_min": "Un programme peut avoir des conditions que vous ajoutez vous-même, par exemple « quelqu'un est présent » ou « température > 24 °C ». Quand l'une d'elles change, Weekly Planner attend cette durée avant d'agir, pour ignorer les oscillations brèves. 0 = tout de suite."
+          "notify_delay_min": "Si un appareil piloté par un horaire reste indisponible plus longtemps que cette durée, Home Assistant affiche une notification. Le réglage est renvoyé tout seul au retour de l'appareil."
         },
         "sections": {
           "mode_and_day_off": {
@@ -45,7 +44,7 @@
             "data_description": {
               "mode_selector": "Une liste de choix de Home Assistant dont le choix actuel est le Mode de la maison (Maison, Absent, Vacances…). Weekly Planner la lit seulement, jamais il ne la change. Laisser vide pour n'avoir qu'un seul Mode.",
               "holiday_entity": "Une entité de Home Assistant qui est allumée (« on ») un jour férié ou de congé : par exemple un interrupteur que vous allumez vous-même, ou un calendrier des jours fériés. Ce jour-là, un Mode qui a un réglage Jour férié l'utilise à la place du jour de la semaine. Laisser vide pour ignorer les jours fériés.",
-              "holiday_invert": "À cocher seulement si l'appareil choisi est allumé les jours où l'on travaille (capteur Jour ouvré). Dans le doute, laissez décoché : une coche à tort échange les jours fériés et les jours normaux. Avec ce capteur, les week-ends comptent aussi comme jours fériés : préférez un calendrier des jours fériés."
+              "holiday_invert": "À cocher seulement si l'appareil choisi est allumé les jours où l'on travaille (capteur « Jour de travail »). Dans le doute, laissez décoché : une coche à tort échange les jours fériés et les jours normaux. Avec ce capteur, les week-ends comptent aussi comme jours fériés : préférez un calendrier des jours fériés."
             }
           }
         }
@@ -62,6 +61,14 @@
         },
         "data_description": {
           "default_mode": "Le Mode utilisé quand le sélecteur n'a aucun choix utilisable. Choisissez-le parmi les options du sélecteur. Weekly Planner lit seulement le sélecteur, il ne le change jamais."
+        }
+      },
+      "anticipation": {
+        "title": "Anticipation du chauffage",
+        "description": "IHP calcule l’anticipation ; Weekly Planner applique le réglage. Sans IHP, utilisez une anticipation fixe dans le programme.",
+        "data": {
+          "enabled": "Utiliser IHP",
+          "max_lead_minutes": "Anticipation maximale IHP"
         }
       }
     },
@@ -166,6 +173,22 @@
     "holiday_entity_missing": {
       "title": "Weekly Planner : entité de jour férié absente",
       "description": "L'entité de jour férié {entity} n'existe pas. Les réglages Jour férié sont gardés, mais chaque jour est un jour normal. Choisissez une autre entité dans les réglages de Weekly Planner, ou rétablissez-la."
+    },
+    "schedule_packages_missing": {
+      "title": "Weekly Planner : plannings natifs non chargés",
+      "description": "Les plannings publiés sont écrits dans {path}, mais Home Assistant ne charge pas ce dossier. Ajoutez cette ligne sous `homeassistant:` dans configuration.yaml, puis redémarrez Home Assistant : `{line}`. Weekly Planner ne modifie jamais configuration.yaml."
+    },
+    "schedule_package_foreign": {
+      "title": "Weekly Planner : fichier de plannings occupé",
+      "description": "{path} n'a pas été écrit par Weekly Planner (ou est un lien) : il est laissé intact et aucun planning n'est publié. Déplacez-le ou renommez-le ; la publication reprend au prochain changement."
+    },
+    "conditions_migrated": {
+      "title": "Weekly Planner : conditions converties",
+      "description": "Les conditions des programmes et des horaires utilisent maintenant les conditions d'automatisation de Home Assistant ; vos anciennes conditions ont été converties toutes seules. Ce qui change : une condition est lue une seule fois, au début de l'horaire ; un appareil indisponible la rend fausse, sauf une condition « n'est pas », qui est alors vraie ; l'ancienne attente avant d'agir n'est gardée que sur les conditions « égal ». Programmes convertis : {converted}. Attente supprimée : {debounce_dropped}. Gardées telles quelles car impossibles à convertir (leurs horaires sont sautés tant que vous ne les corrigez pas) : {invalid}. Plus d'explications dans le wiki : {wiki}"
+    },
+    "invalid_conditions": {
+      "title": "Weekly Planner : conditions à corriger",
+      "description": "Certaines conditions ne fonctionnent plus, par exemple parce qu'un appareil ou une entité a été supprimé. Leurs horaires sont sautés tant que vous ne les corrigez pas, le reste ne change pas. Pour corriger : ouvrez le programme ou l'horaire, puis modifiez ou supprimez la condition. Concernés : {lists}"
     }
   },
   "exceptions": {
@@ -210,6 +233,27 @@
     },
     "source_invalid": {
       "message": "Source de valeur non valide pour {key}"
+    },
+    "too_many_conditions": {
+      "message": "Une liste contient au plus 10 conditions"
+    },
+    "conditions_too_deep": {
+      "message": "Les conditions s'imbriquent sur 3 niveaux au plus (et, ou, non)"
+    },
+    "trigger_condition": {
+      "message": "La condition de déclencheur n'est pas utilisable ici"
+    },
+    "conditions_admin_only": {
+      "message": "Seul un administrateur peut ajouter ou modifier des conditions"
+    },
+    "invalid_condition": {
+      "message": "Une condition est mal écrite"
+    },
+    "invalid_program_condition": {
+      "message": "Home Assistant refuse une condition de ce programme. Vérifiez la condition {number} du programme : {error}"
+    },
+    "invalid_slot_condition": {
+      "message": "Home Assistant refuse une condition d'un horaire. Vérifiez la condition {number} de cet horaire : {error}"
     }
   }
 }

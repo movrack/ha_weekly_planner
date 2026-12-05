@@ -48,8 +48,13 @@ export class WpActionPicker extends LitElement {
   }
 
   private _setTarget(target?: string): void {
-    if (this.action?.kind === "service" && this.action.target_entity_id === target) return;
-    this._emit({ kind: "service", service: "", ...(target !== undefined ? { target_entity_id: target } : {}) });
+    const current = this.action?.kind === "service" ? this.action : undefined;
+    if (current && current.target_entity_id === target) return;
+    // the chosen action stays while the new target may still take it (not picked yet, or of the same domain)
+    const to = target === undefined ? this.entityId : target;
+    const keeps = Boolean(current?.service) && (to === "" || current!.service.split(".")[0] === to.split(".")[0]);
+    const { target_entity_id: _old, ...rest } = current ?? { kind: "service" as const, service: "" };
+    this._emit({ ...(keeps ? rest : { kind: "service" as const, service: "" }), ...(target !== undefined ? { target_entity_id: target } : {}) });
   }
 
   updated(): void {
@@ -128,7 +133,7 @@ export class WpActionPicker extends LitElement {
           <select id=${`attribute-${f.key}`} data-value=${source.attribute ?? ""} ?disabled=${this.disabled}
             @change=${(e: Event) => { const attribute = (e.target as HTMLSelectElement).value; this._setSource(f.key, { entity_id: source.entity_id, type: source.type, ...(attribute ? { attribute } : {}) }); }}>
             <option value="">${t(this._lang, "value_state")}</option>
-            ${attributes.map((a) => html`<option value=${a}>${a}</option>`)}
+            ${attributes.map((a) => html`<option value=${a}>${state && this.hass.formatEntityAttributeName?.(state, a) || a}</option>`)}
           </select></div>
         ${source.entity_id ? html`<p class="hint" role="status">${t(this._lang, "value_current", { value: preview })}</p>` : nothing}
         <p class="hint">${t(this._lang, "value_at_execution")}</p>` : nothing}

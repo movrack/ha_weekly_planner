@@ -16,15 +16,23 @@ import asyncio
 import statistics
 import sys
 import time
-from datetime import date
+from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
 from freezegun import freeze_time
 from homeassistant.core import callback
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from custom_components.weekly_planner import (
+    condition_lights,
+    publisher,
+    timeline,
+    validation,
+    websocket,
+)
 from custom_components.weekly_planner import engine as engine_module
-from custom_components.weekly_planner import timeline, validation, websocket
 from custom_components.weekly_planner.const import DOMAIN
 from custom_components.weekly_planner.resolver import occurrences_around
 from custom_components.weekly_planner.validation import check_program
@@ -56,6 +64,7 @@ BUDGETS = {
     "recompute": 0.25,              # async_recompute after a state change, 200 entities, with its yields; measured 30 ms [169]
     "recompute_per_device": 0.30,   # same with lists on half of the slots (#34); measured 34 ms
     "wide_program_status": 0.08,    # program_status of 1 program x 100 devices, all-different lists; measured 9.5 ms
+    "publish_all": 2.0,             # native schedules of all 200 devices (snapshot, executor batches, file); measured 310 ms
 }
 # Operation counts are deterministic: the bound is the measured value (plus a small margin).
 OPS = {
@@ -378,9 +387,46 @@ async def test_condition_burst_recompute_does_not_block_loop(big):
     assert gap <= BUDGET_CALLBACK_S * margin
 
 
+async def test_a_condition_burst_refreshes_only_the_lights_within_budget(big, monkeypatch):
+    """20 conditioned programs change at once: the lights of the card are refreshed once (the first change), the
+    rest is coalesced; each refresh holds the loop under the budget; nothing is published or recomputed."""
+    holds: list[float] = []
+    original = condition_lights.compute
+
+    def timed(*args):
+        start = time.perf_counter()
+        try:
+            return original(*args)
+        finally:
+            holds.append(time.perf_counter() - start)
+
+    monkeypatch.setattr(condition_lights, "compute", timed)
+    plan_changes: list[int] = []
+    big.on_plan_change = lambda: plan_changes.append(1)
+    recomputes = Counter(monkeypatch, type(big), "async_recompute")
+    pushes: list[dict] = []
+    sub = condition_lights.LightSubscription(big.hass, big, pushes.append)
+    try:
+        await sub.async_start()
+        assert len(pushes[0]["programs"]) == CONDITIONED
+        holds.clear()
+        for value in ("on", "off", "on"):
+            for index in range(CONDITIONED):
+                big.hass.states.async_set(f"binary_sensor.late{index}", value)
+            await big.hass.async_block_till_done()
+    finally:
+        sub.close()
+    margin = coverage_margin()
+    print(f"[perf] condition burst, {len(holds)} light refresh(es), longest {max(holds, default=0) * 1000:.2f} ms, "
+          f"margin x{margin:g}")
+    assert len(holds) <= 1  # 60 changes: one refresh now, the rest waits for the end of the second (and is dropped)
+    assert max(holds, default=0) <= BUDGET_CALLBACK_S * margin
+    assert plan_changes == [] and recomputes.count == 0
+
+
 # ------------------------------------------------------------------ (g) per-device schedules (#34)
 
-async def _started(hass, hass_storage, programs, eids):
+async def _started(hass, hass_storage, programs, eids, config=None):
     """An install started on the simulated clock, then released (same rules as ``big``)."""
     Recorder(hass)
     for eid in eids:
@@ -389,7 +435,7 @@ async def _started(hass, hass_storage, programs, eids):
     frozen = freeze_time(engine_start())
     factory = frozen.start()
     try:
-        eng = await setup(hass, hass_storage, factory, programs, None)
+        eng = await setup(hass, hass_storage, factory, programs, None, config=config)
     finally:
         frozen.stop()
     if eng._timer:
@@ -479,3 +525,82 @@ async def test_wide_recompute_does_not_block_loop(wide):
     margin = coverage_margin()
     print(f"[perf] wide recompute, loop gap {min(gaps) * 1000:.2f} ms, margin x{margin:g}")
     assert min(gaps) <= BUDGET_CALLBACK_S * margin
+
+
+# ------------------------------------------------------------------ (h) native schedule publication (#95)
+
+@pytest.fixture
+async def big_published(hass, hass_storage, ha_package):
+    """The large install with every one of its 200 devices published as a native schedule."""
+    eids = [eid for index in range(PROGRAMS) for eid in entity_ids(index)]
+    eng = await _started(hass, hass_storage, big_programs(conditioned=CONDITIONED), eids,
+                         config={"published_schedules": {eid: {} for eid in eids}})
+    pub = eng.publisher
+    if pub._timer:  # armed on the simulated clock (private: the tests drive each generation themselves)
+        pub._timer()
+        pub._timer = None
+    return eng
+
+
+async def _probed(coro) -> float:
+    """Longest gap between two turns of a probe task while ``coro`` runs."""
+    gap = 0.0
+    running = True
+
+    async def probe():
+        nonlocal gap
+        last = time.perf_counter()
+        while running:
+            await asyncio.sleep(0)
+            now = time.perf_counter()
+            gap = max(gap, now - last)
+            last = now
+
+    task = asyncio.get_running_loop().create_task(probe())
+    await asyncio.sleep(0)
+    try:
+        await coro
+    finally:
+        running = False
+        await task
+    return gap
+
+
+async def test_publishing_every_device_does_not_block_loop(big_published, ha_package):
+    """200 published devices: the snapshot yields, the plans, codec and file IO run in the executor; one
+    write and one reload, then identical generations neither write nor reload."""
+    pub = big_published.publisher
+    loop = asyncio.get_running_loop()
+    # Measured with asyncio debug off, as in Home Assistant: in debug mode (pytest) every loop callback
+    # extracts its creation stack with one os.stat per frame, and each of these system calls waits for the
+    # GIL held by the executor thread computing the plans (up to the 5 ms switch interval each): hundreds of
+    # milliseconds of test-only loop time that production never spends.
+    debug = loop.get_debug()
+    loop.set_debug(False)
+    try:
+        gaps = [await _probed(pub.async_publish()) for _ in range(BURST_ATTEMPTS)]
+    finally:
+        loop.set_debug(debug)
+    margin = coverage_margin()
+    print(f"[perf] publish 200 devices, loop gap {min(gaps) * 1000:.2f} ms, writes {pub.writes}, margin x{margin:g}")
+    assert (pub.writes, pub.reloads) == (1, 1)
+    assert len(publisher.parse_entries(ha_package.read_text(encoding="utf-8"))) == PROGRAMS * ENTITIES_PER_PROGRAM
+    assert min(gaps) <= BUDGET_CALLBACK_S * margin
+
+
+async def test_publish_all(big_published):
+    within("publish_all", await best_of_async(big_published.publisher.async_publish, runs=3))
+
+
+async def test_a_burst_of_plan_changes_gives_one_generation_and_one_write(big_published, monkeypatch):
+    """A midnight pass or many edits notify many times: one coalesced generation, one write, one reload."""
+    pub = big_published.publisher
+    await pub.async_publish()
+    generations = Counter(monkeypatch, publisher, "assemble")
+    big_published.store.config["vacation"] = True  # every schedule changes
+    for _ in range(PROGRAMS * ENTITIES_PER_PROGRAM):
+        pub.request()
+    async_fire_time_changed(big_published.hass, dt_util.utcnow() + timedelta(seconds=publisher.COALESCE_S + 1))
+    await big_published.hass.async_block_till_done()
+    print("[ops] burst generations", generations.count, "writes", pub.writes)
+    assert generations.count == 1 and (pub.writes, pub.reloads) == (2, 2)

@@ -14,14 +14,28 @@ import { appliedAction, labelOf } from "../labels";
 import { applies } from "../slots";
 import { keyed } from "lit/directives/keyed.js";
 import "../components/dialog";
+import "../components/conditions-field";
+import { conditionError } from "../conditions";
+import "../components/yaml-edit";
+import { yamlEdited, yamlSession } from "../components/yaml-edit";
+import type { YamlChange, YamlState } from "../components/yaml-edit";
+import { programFromObject, programRemovals, programToObject, removalText, removesSomething } from "../yaml-forms";
+import type { Converted, Removals } from "../yaml-forms";
+import { refusalText } from "../yaml-refusal";
+import { serverRefusal } from "../yaml-server-errors";
+import { stable } from "../actions";
 import "../components/priority-list";
+import "../components/publish-section";
+import "../components/anticipation-section";
+import { hasThermostat } from "../anticipation";
 import { NEW_ID, applyOrder, byRank, placeSaved } from "../priority-groups";
 import { confirmAction } from "../components/confirm";
+import { allSlots, holidayOwnSlots } from "../holiday";
 import { displayName, scrollHintCss, trackScrollHints } from "../components/gestures";
 import { errorText, ordinal, slotDeviceError, t } from "../i18n";
 import { ensureHaSelector, newId } from "../planner";
 import { loadServiceNames, serviceDomains, serviceDescription, serviceLabel, servicesFor } from "../services";
-import type { Condition, HomeAssistant, PlannerData, Program, ProgramEntity, Slot } from "../types";
+import type { HaCondition, HomeAssistant, PlannerData, Program, ProgramEntity, Slot } from "../types";
 import "./shared";
 import { editorStyles, langOf } from "./shared";
 import { callout, collapse } from "../styles";
@@ -59,6 +73,8 @@ export class WpProgramEditor extends LitElement {
   @state() private _isNew = true;
   @state() private _tab: Tab = "general";
   @state() private _error = "";
+  /** What the server refused in the program's conditions (shown under that field, not above the buttons). */
+  @state() private _conditionsError = "";
   /** Field errors sit beside the field they are about; `_error` is the global one, above the action buttons. */
   @state() private _nameError = "";
   @state() private _entitiesError = "";
@@ -77,6 +93,25 @@ export class WpProgramEditor extends LitElement {
     this.addEventListener("keydown", this._historyKey);
     if (!this._picker) void ensureHaSelector().then((ok) => (this._picker = ok));
   }
+  /** "Edit in YAML" (#132) of the whole program (null: the form). */
+  @state() private _yaml: YamlState | null = null;
+  /** The draft as the text opened: the text is converted against it, and saved with its revision. */
+  private _yamlBase?: Program;
+  /** The form holds a taken-over text: what it removes is asked about before the form saves. */
+  private _yamlTaken = false;
+
+  /** A typed YAML text would be lost (asked before the screen is left). */
+  get yamlDirty(): boolean { return Boolean(this._yaml?.modified); }
+
+  /** Something not saved would be lost: a typed text, a changed form, or the start of a new program. */
+  get dirty(): boolean {
+    if (this.yamlDirty) return true;
+    if (!this._p) return false;
+    return this._origin
+      ? JSON.stringify(this._p) !== JSON.stringify(this._origin) || this._order !== undefined
+      : Boolean(this._p.name || this._p.entities.length);
+  }
+
   private _ready = false;
   private _history = new DraftHistory<EditorSnapshot>();
   private _editingHistory = false;
@@ -126,7 +161,7 @@ export class WpProgramEditor extends LitElement {
   }
 
   private _historyKey = (event: KeyboardEvent): void => {
-    if (event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey) || !this._p || this._saving || !this._canEdit()) return;
+    if (event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey) || !this._p || this._yaml || this._saving || !this._canEdit()) return;
     // Text fields keep the browser's native typing undo, including inputs inside HA selectors.
     if (event.composedPath().some((node) => node instanceof HTMLElement
       && (node.tagName === "INPUT" || node.tagName === "TEXTAREA" || node.isContentEditable))) return;
@@ -208,8 +243,8 @@ export class WpProgramEditor extends LitElement {
   /* ---- competition (#60) ---- */
 
   /** The group this program competes in, with the program as drafted now (unsaved devices count), in the order shown. */
-  private _competition(): { group: Program[]; isNew: boolean; rank: number; unsaved: string[] } | undefined {
-    const draft: Program = { ...this._p, id: this._p.id || NEW_ID, name: this._p.name.trim() || this._tr("new_program") };
+  private _competition(program: Program = this._p): { group: Program[]; isNew: boolean; rank: number; unsaved: string[] } | undefined {
+    const draft: Program = { ...program, id: program.id || NEW_ID, name: program.name.trim() || this._tr("new_program") };
     const all = [...this.data.programs.filter((p) => p.id !== draft.id), draft];
     const placed = placeSaved(all, draft, this._origin ? devicesOf(this._origin) : []);
     if (!placed.group.length) return undefined;
@@ -258,7 +293,12 @@ export class WpProgramEditor extends LitElement {
 
   private _renderCompetition() {
     const c = this._competition();
-    if (!c) return nothing;
+    if (!c) return html`<div class="label sec" id="pe-prio-label">${this._tr("pe_priority")}</div>
+    <div id="pe-comp" class="comp" role="group" aria-labelledby="pe-prio-label">
+      <button id="pe-comp-head" class="link" disabled aria-disabled="true" aria-describedby="pe-comp-none">
+        <ha-icon icon="mdi:swap-vertical"></ha-icon><span class="ctitle">${this._tr("pe_priority")}</span></button>
+      <p class="hint" id="pe-comp-none">${this._tr("pe_competes_none")}</p>
+    </div>`;
     const open = this._compOpen ?? c.isNew;
     const n = c.group.length - 1;
     const title = this._tr(n === 1 ? "pe_competes_one" : "pe_competes", { n: String(n), rank: ordinal(this._lang, c.rank) });
@@ -294,24 +334,21 @@ export class WpProgramEditor extends LitElement {
   /* ---- save / delete ---- */
 
   /** First problem with the draft, and the field it belongs to (`form` = no single field). */
-  private _problem(): { field: "name" | "entities" | "form"; message: string } | undefined {
-    const p = this._p;
+  private _problem(p: Program = this._p): { field: "name" | "entities" | "form"; message: string } | undefined {
     if (!p.name.trim()) return { field: "name", message: this._tr("err_name") };
     if (!p.entities.length) return { field: "entities", message: this._tr("err_no_entity") };
-    const rest = this._validateRest();
+    const rest = this._validateRest(p);
     return rest ? { field: "form", message: rest } : undefined;
   }
 
-  private _validateRest(): string {
-    const p = this._p;
-    if (p.conditions.some((c) => !c.entity_id)) return this._tr("err_incomplete");
+  private _validateRest(p: Program): string {
     const names = p.profiles.map((x) => x.name.trim());
     if (new Set(names).size !== names.length) return this._tr("err_profile_name");
     return "";
   }
 
-  private _payload(): Program {
-    const p = structuredClone(this._p);
+  private _payload(program: Program = this._p): Program {
+    const p = structuredClone(program);
     const ids = new Set(p.entities.map((e) => e.entity_id));
     p.name = p.name.trim();
     p.entities = p.entities.filter((e) => ids.has(e.entity_id));
@@ -353,6 +390,7 @@ export class WpProgramEditor extends LitElement {
   }
 
   private async _save(): Promise<void> {
+    if (this._yaml) return this._saveYaml();
     if (!this._canEdit() || this._saving) return;
     const problem = this._problem();
     if (problem) {
@@ -363,10 +401,14 @@ export class WpProgramEditor extends LitElement {
       if (problem.field !== "form") this._showField(problem.field);
       return;
     }
-    this._error = "";
+    this._error = ""; this._conditionsError = "";
+    const draft = this._payload();
+    if (this._yamlTaken && this._origin) {
+      const removed = programRemovals(this._origin, draft);
+      if (removesSomething(removed) && !(await this._confirmRemoval(removed))) return;
+    }
     this._saving = true;
     try {
-      const draft = this._payload();
       const order = this._order ? this._competition()?.group.map((x) => x.id) : undefined;
       let saved: Program | undefined;
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -390,24 +432,129 @@ export class WpProgramEditor extends LitElement {
           if (attempt || (err as { code?: string }).code !== "conflict") throw err;
         }
       }
-      if (saved) {
-        this._p = structuredClone(saved);
-        this._origin = structuredClone(saved);
-        this._order = undefined;
-        this._compOpen = undefined;
-        // The "updated on all cards" notice only follows an update of an existing program, never a creation.
-        this._applied = !this._isNew;
-        this._isNew = false;
-        ++this._iconEpoch;
-        this._history.clear();
-        this.dispatchEvent(new CustomEvent("program-saved", { detail: saved, bubbles: true, composed: true }));
-      }
+      if (saved) this._saved(saved);
       if (!this.embedded) this._close();
     } catch (err) {
-      this._error = this._errorText(err);
+      const refused = conditionError(err);
+      this._conditionsError = refused;
+      this._error = refused ? "" : this._errorText(err);
     } finally {
       this._saving = false;
     }
+  }
+
+  private _saved(saved: Program): void {
+    this._p = structuredClone(saved);
+    this._origin = structuredClone(saved);
+    this._order = undefined;
+    this._compOpen = undefined;
+    this._yamlTaken = false;
+    // The "updated on all cards" notice only follows an update of an existing program, never a creation.
+    this._applied = !this._isNew;
+    this._isNew = false;
+    ++this._iconEpoch;
+    this._history.clear();
+    this.dispatchEvent(new CustomEvent("program-saved", { detail: saved, bubbles: true, composed: true }));
+  }
+
+  private _confirmRemoval(removed: Removals): Promise<boolean> {
+    return confirmAction(this, removalText(this._lang, removed, (id) => displayName(this.hass, id)), this._tr("save"), this._tr("cancel"));
+  }
+
+  /* ---- "Edit in YAML" (#132) ---- */
+
+  /** What changed elsewhere before the text opens joins the draft; a draft that cannot take it keeps its revision. */
+  private _catchUp(): void {
+    const origin = this._origin;
+    const live = origin && this.data.programs.find((x) => x.id === origin.id);
+    if (!origin || !live || live.revision <= origin.revision) return;
+    try {
+      let merged = mergeProgramSettings(origin, this._p, live);
+      for (const eid of devicesOf(origin)) {
+        if (!this._p.entities.some((e) => e.entity_id === eid)) merged = removeDeviceFromSlots(merged, eid);
+      }
+      this._p = merged;
+      this._origin = structuredClone(live);
+      this._history.clear();
+    } catch { /* both changed the same thing: the save will say it */ }
+  }
+
+  /** The menu: from the form to the text, and back when the text can be taken over (one step to undo, nothing saved). */
+  private _toggleYaml(): void {
+    if (!this._yaml) {
+      this._catchUp();
+      this._yamlBase = structuredClone(this._p);
+      this._yaml = yamlSession(programToObject(this._p));
+    } else {
+      const result = this._yamlResult();
+      if (!this._yaml.valid || !result?.ok) return;
+      this._yaml = null;
+      if (result.changed) {
+        const value = result.value;
+        this._edit(() => {
+          if (value.icon !== this._yamlBase?.icon) this._iconCustomized = Boolean(value.icon);
+          this._p = value;
+        });
+        this._yamlTaken = true;
+        this._applied = false;
+      }
+    }
+    this._error = ""; this._nameError = ""; this._entitiesError = ""; this._conditionsError = "";
+  }
+
+  private _yamlChange(e: CustomEvent<YamlChange>): void {
+    e.stopPropagation();
+    if (!this._yaml) return;
+    const next = yamlEdited(this._yaml, e.detail);
+    if (next !== this._yaml) this._error = "";
+    this._yaml = next;
+  }
+
+  private _yamlResult(): Converted<Program> | null {
+    if (!this._yaml || !this._yamlBase) return null;
+    return programFromObject(this._yaml.value, { hass: this.hass, labels: this.data.labels, newId, defaults: this.data.defaults,
+      canEditConditions: this.data.can_edit_conditions !== false }, this._yamlBase);
+  }
+
+  /** The draft is the stored program: nothing of the form waits to be saved. */
+  private _draftSaved(): boolean {
+    return Boolean(this._origin) && stable(this._p) === stable(this._origin) && !this._order;
+  }
+
+  /** Saves the text with the revision seen at the opening: never rebuilt on fresh data, never retried. */
+  private async _saveYaml(): Promise<void> {
+    const yaml = this._yaml;
+    const result = this._yamlResult();
+    if (!this._canEdit() || this._saving || !yaml?.valid || !result?.ok) return;
+    // nothing changed: no save (a save may run the actions again)
+    if (!result.changed && this._draftSaved()) { this._yaml = null; return; }
+    const value = result.changed ? result.value : this._yamlBase!;
+    const problem = this._problem(value);
+    if (problem) { this._error = problem.message; return; }
+    if (result.changed && removesSomething(result.removed) && !(await this._confirmRemoval(result.removed))) return;
+    if (this._yaml !== yaml) return;
+    const payload = this._payload(value);
+    const order = this._order ? this._competition(value)?.group.map((x) => x.id) : undefined;
+    this._error = "";
+    this._saving = true;
+    try {
+      const res = await this.hass.callWS<{ program: Program }>({ type: "weekly_planner/program/save", program: payload, ...(order ? { group_order: order } : {}) });
+      this._yaml = null;
+      this._saved(res.program);
+      if (!this.embedded) this._close();
+    } catch (err) {
+      this._error = this._yamlError(err, payload);
+    } finally {
+      this._saving = false;
+    }
+  }
+
+  private _yamlError(err: unknown, program: Program): string {
+    const { code, message } = (err ?? {}) as { code?: string; message?: string };
+    if (code === "conflict" || code === "not_found") return this._tr("yaml_program_changed");
+    if (code === "unauthorized") return conditionError(err) || this._tr("err_unauthorized");
+    const refusal = message ? serverRefusal(message, { lang: this._lang, program, labels: this.data.labels, name: (id) => displayName(this.hass, id) }) : null;
+    return refusal ? refusalText(this._lang, refusal) : conditionError(err) || this._errorText(err);
   }
 
   private async _askDelete(): Promise<void> {
@@ -432,7 +579,7 @@ export class WpProgramEditor extends LitElement {
   private _incompatible(entityId: string): { profileId: string; slotId: string }[] {
     const out: { profileId: string; slotId: string }[] = [];
     for (const profile of this._p.profiles) {
-      for (const slot of profile.days.flat()) {
+      for (const slot of allSlots(profile)) {
         const label = labelOf(this.data, slot.label);
         // only slots this change broke: a setting the device could never take (e.g. a temperature on a cover) is left alone
         const before = this._origin?.entities.some((e) => e.entity_id === entityId) ? this._origin : null;
@@ -451,9 +598,11 @@ export class WpProgramEditor extends LitElement {
     const devices = devicesOf(this._p);
     this._patch({
       profiles: this._p.profiles.map((profile) => {
-        let days = profile.days;
-        for (const x of found.filter((f) => f.profileId === profile.id)) days = editForDevice(days, x.slotId, entityId, null, { devices })?.days ?? days;
-        return { ...profile, days };
+        // the own day of a day off is a list like the weekdays (the eighth)
+        let lists = [...profile.days, holidayOwnSlots(profile)];
+        for (const x of found.filter((f) => f.profileId === profile.id)) lists = editForDevice(lists, x.slotId, entityId, null, { devices })?.days ?? lists;
+        const holiday = profile.holiday && "day" in profile.holiday && profile.holiday.day ? { ...profile.holiday, day: lists[7] } : profile.holiday;
+        return { ...profile, days: lists.slice(0, 7), ...(holiday === undefined ? {} : { holiday }) };
       }),
     });
   }
@@ -470,6 +619,9 @@ export class WpProgramEditor extends LitElement {
 
   /** Embedded editor: drop the changes not saved yet and show the saved program again. */
   private _revert(): void {
+    this._yaml = null;
+    this._yamlTaken = false;
+    this._error = "";
     if (!this._origin) return;
     this._p = structuredClone(this._origin);
     this._history.clear();
@@ -507,10 +659,13 @@ export class WpProgramEditor extends LitElement {
       <label class="check"><input type="checkbox" .checked=${p.reapply}
         @change=${(e: Event) => this._patch({ reapply: (e.target as HTMLInputElement).checked })} /> ${this._tr("pe_reapply")}</label>
       <p class="hint">${this._tr("pe_reapply_hint")}</p>
+      ${hasThermostat(devicesOf(p)) ? html`<wp-anticipation-choice uid="ant-program" inherit="global" .hass=${this.hass} .view=${this.data.anticipation} ?disabled=${!this._canEdit()} .reason=${this._canEdit() ? "" : this._tr("ant_need_manager")}
+        .value=${p.anticipation} @anticipation-change=${(e: CustomEvent<Program["anticipation"] | null>) => { e.stopPropagation(); this._patch({ anticipation: e.detail ?? undefined }); }}></wp-anticipation-choice>` : nothing}
       <h3>${this._tr("pe_conditions")}</h3>
       <p class="hint">${this._tr("pe_conditions_hint")}</p>
-      <wp-conditions-editor .hass=${this.hass} .conditions=${p.conditions as Condition[]}
-        @wp-change=${(e: CustomEvent) => { e.stopPropagation(); this._patch({ conditions: e.detail }); }}></wp-conditions-editor>
+      <wp-conditions-field uid="cf-program" .hass=${this.hass} .conditions=${p.conditions} .error=${this._conditionsError}
+        .canEdit=${this.data.can_edit_conditions !== false} ?disabled=${!this._canEdit()} .reason=${this._canEdit() ? "" : this._tr("ant_need_manager")}
+        @conditions-change=${(e: CustomEvent<HaCondition[]>) => { e.stopPropagation(); this._conditionsError = ""; this._patch({ conditions: e.detail }); }}></wp-conditions-field>
     `;
   }
 
@@ -622,6 +777,7 @@ export class WpProgramEditor extends LitElement {
         ${this._renderInherit(e)}
         ${this._renderServices(e, index)}
         ${this._renderIncompatible(e)}
+        <wp-publish .hass=${this.hass} .data=${this.data} .entityId=${e.entity_id} ?unsaved=${this._isNew || !this._origin?.entities.some((x) => x.entity_id === e.entity_id)}></wp-publish>
       </div>`;
   }
 
@@ -659,18 +815,25 @@ export class WpProgramEditor extends LitElement {
     if (!this._p) return nothing;
     const tabs: [Tab, K][] = [["general", "tab_general"], ["entities", "tab_entities"]];
     const editable = this._canEdit();
+    const yaml = this._yaml;
+    const result = yaml?.valid ? this._yamlResult() : null;
+    const refused = result && !result.ok ? refusalText(this._lang, result.error) : "";
+    const blocked = yaml && (!yaml.valid || refused) ? this._tr("yaml_fix") : "";
+    const noUndo = !this._history.canUndo || Boolean(yaml);
+    const noRedo = !this._history.canRedo || Boolean(yaml);
     const content = html`
       <span class="sr" role="status" aria-live="polite">${this._compSaid}</span>
-      ${!editable ? html`${callout("error", "", this._tr("read_only"), { role: "alert", id: "why-readonly" })}` : nothing}
+      <div class="top"><wp-yaml-menu class="pmenu" .hass=${this.hass} .yaml=${Boolean(yaml)} .blocked=${blocked} .context=${this._p.name || this._tr("new_program")}
+        @yaml-toggle=${(e: Event) => { e.stopPropagation(); this._toggleYaml(); }}></wp-yaml-menu>
       <fieldset ?disabled=${!editable || this._saving}>
         <div class="history" role="group" aria-label=${this._tr("pe_history")}>
-          <button class="btn" aria-label=${this._tr("pe_undo")} title=${this._tr("pe_undo")} ?disabled=${!this._history.canUndo} aria-disabled=${ariaDisabled(!this._history.canUndo)} aria-describedby=${describedBy(!this._history.canUndo, "why-history")} @click=${() => this._undoDraft()}>
+          <button class="btn" aria-label=${this._tr("pe_undo")} title=${this._tr("pe_undo")} ?disabled=${noUndo} aria-disabled=${ariaDisabled(noUndo)} aria-describedby=${describedBy(noUndo, editable ? "why-history" : "why-readonly")} @click=${() => this._undoDraft()}>
             <ha-icon icon="mdi:undo"></ha-icon>${this._isNew ? nothing : this._tr("pe_undo")}</button>
-          <button class="btn" aria-label=${this._tr("pe_redo")} title=${this._tr("pe_redo")} ?disabled=${!this._history.canRedo} aria-disabled=${ariaDisabled(!this._history.canRedo)} aria-describedby=${describedBy(!this._history.canRedo, "why-history")} @click=${() => this._redoDraft()}>
+          <button class="btn" aria-label=${this._tr("pe_redo")} title=${this._tr("pe_redo")} ?disabled=${noRedo} aria-disabled=${ariaDisabled(noRedo)} aria-describedby=${describedBy(noRedo, editable ? "why-history" : "why-readonly")} @click=${() => this._redoDraft()}>
             <ha-icon icon="mdi:redo"></ha-icon>${this._isNew ? nothing : this._tr("pe_redo")}</button>
         </div>
-        ${whyNote("why-history", this._tr(!this._history.canUndo && !this._history.canRedo ? "pe_nothing_both" : this._history.canUndo ? "pe_nothing_redo" : "pe_nothing_undo"), !this._history.canUndo || !this._history.canRedo)}
-        ${this._isNew ? html`<p class="hint">${this._tr("pe_create_hint")}</p>
+        ${editable ? whyNote("why-history", this._tr(yaml ? "yaml_history" : !this._history.canUndo && !this._history.canRedo ? "pe_nothing_both" : this._history.canUndo ? "pe_nothing_redo" : "pe_nothing_undo"), noUndo || noRedo) : nothing}
+        ${yaml ? nothing : this._isNew ? html`<p class="hint">${this._tr("pe_create_hint")}</p>
           ${this._nameField()}
           <h3>${this._tr("tab_entities")}</h3>${this._renderEntities()}${this._renderCompetition()}` : html`
         <div class="tabs" role="tablist" aria-label=${this._tr("tab_scroll")}>
@@ -680,33 +843,43 @@ export class WpProgramEditor extends LitElement {
         <div id="pe-panel" role="tabpanel" aria-labelledby=${`pe-tab-${this._tab}`}>
           ${this._tab === "general" ? this._renderGeneral() : this._renderEntities()}
         </div>`}
-      </fieldset>`;
-    const globalError = this._error ? callout("error", "", this._error, { role: "alert" }) : nothing;
+      </fieldset></div>
+      ${yaml ? html`<wp-yaml-editor .hass=${this.hass} .state=${yaml} .readOnly=${!editable} .label=${this._p.name || this._tr("new_program")}
+        @yaml-change=${(e: CustomEvent<YamlChange>) => this._yamlChange(e)}></wp-yaml-editor>` : nothing}`;
+    const globalError = this._error && !yaml ? callout("error", "", this._error, { role: "alert" }) : nothing;
     const changed = Boolean(this._origin) && (JSON.stringify(this._p) !== JSON.stringify(this._origin) || this._order !== undefined);
-    const cantCancel = this._isNew || !changed || this._saving;
+    const cantCancel = this._saving || (!yaml && (this._isNew || !changed));
+    const noSave = !editable || this._saving || Boolean(blocked);
+    // a program's text is long: what refuses it is said just above the buttons (outside their sticky bar), politely while
+    // typing; a refused save is an alert. The one reason of a reader is said there too.
+    const readOnlyWhy = this.data.read_only ? this._tr("read_only") : this._tr("ant_need_manager");
+    const notes = html`
+      ${yaml ? html`<div class="yaml-error" aria-live="polite">${refused ? callout("error", "", refused) : nothing}</div>` : nothing}
+      ${yaml && this._error ? html`<div class="yaml-error">${callout("error", "", this._error, { role: "alert" })}</div>` : nothing}
+      ${whyNote("why-yaml-program", blocked, editable && Boolean(blocked))}
+      ${whyNote("why-readonly", readOnlyWhy, !editable)}`;
     const primaryActions = html`
-      <button class="btn primary" ?disabled=${!editable || this._saving} aria-disabled=${ariaDisabled(!editable || this._saving)} aria-describedby=${describedBy(!editable, "why-readonly")} @click=${() => void this._save()}>
+      <button class="btn primary" ?disabled=${noSave} aria-disabled=${ariaDisabled(noSave)} aria-describedby=${describedBy(!editable || Boolean(blocked), editable ? "why-yaml-program" : "why-readonly")} @click=${() => void this._save()}>
         ${this._tr(this._isNew ? "pe_create" : "save")}</button>
-      ${!this.embedded ? html`<button class="btn" @click=${() => this._close()}>${this._tr("cancel")}</button>`
-        : html`<button class="btn" ?disabled=${cantCancel} aria-disabled=${ariaDisabled(cantCancel)} aria-describedby=${describedBy(cantCancel && !this._saving, "why-cancel")} @click=${() => this._revert()}>${this._tr("cancel")}</button>
-          ${whyNote("why-cancel", this._tr("pe_no_changes"), cantCancel && !this._saving)}`}`;
+      ${!this.embedded ? html`<button class="btn" @click=${() => this._close()}>${this._tr("pe_close_nosave")}</button>`
+        : html`<button class="btn" ?disabled=${cantCancel} aria-disabled=${ariaDisabled(cantCancel)} aria-describedby=${describedBy(cantCancel && !this._saving, !editable ? "why-readonly" : this._history.canUndo ? "why-cancel" : "why-history")} @click=${() => this._revert()}>${this._tr(yaml && !editable ? "close" : "pe_discard")}</button>
+          ${whyNote("why-cancel", this._tr("pe_no_changes"), editable && cantCancel && !this._saving && this._history.canUndo)}`}`;
     const secondaryActions = html`
       <button class="btn danger" ?disabled=${this._isNew || !editable || this._saving} aria-disabled=${ariaDisabled(this._isNew || !editable || this._saving)}
         aria-describedby=${describedBy(this._isNew || !editable, this._isNew ? "why-delete" : "why-readonly")}
         @click=${() => void this._askDelete()}><ha-icon icon="mdi:delete"></ha-icon>${this._tr("delete_schedule")}</button>
       ${whyNote("why-delete", this._tr("pe_save_first"), this._isNew)}`;
-    const unapplied = (this._origin
-      ? JSON.stringify(this._p) !== JSON.stringify(this._origin) || this._order !== undefined
-      : Boolean(this._p.name || this._p.entities.length));
+    const unapplied = this.dirty;
     if (this.embedded) return html`<section class="embedded">${content}
       ${unapplied && !this._isNew ? html`<p role="status" class="hint">${this._tr("pe_unapplied")}</p>` : nothing}
-      ${this._isNew ? nothing : html`<p class="hint">${this._tr("pe_shared_save_hint")}</p>`}
+      ${this._isNew || !editable ? nothing : html`<p class="hint">${this._tr("pe_shared_save_hint")}</p>`}
       ${globalError}
+      ${notes}
       <div class="actions apply-bar">${primaryActions}</div><div class="actions secondary-actions">${secondaryActions}</div>
       ${this._applied ? html`<p role="status" class="hint">${this._tr("ce_program_applied")}</p>` : nothing}
     </section>`;
     return html`<wp-dialog id="main" open wide heading=${this._isNew ? this._tr("new_program") : this._p.name || this._tr("title")}>
-      ${content}${globalError}<div slot="footer" class="actions">${primaryActions}${secondaryActions}</div>
+      ${content}${globalError}${notes}<div slot="footer" class="actions">${primaryActions}${secondaryActions}</div>
     </wp-dialog>`;
   }
 
@@ -714,11 +887,14 @@ export class WpProgramEditor extends LitElement {
     editorStyles,
     whyStyles,
     css`
-      .actions .why { flex-basis: 100%; margin: 0; }
+      .actions .why, .actions .yaml-error { flex-basis: 100%; margin: 0; }
       .actions .danger ~ .why { text-align: end; }
       :host { display: block; }
       fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-      .history { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+      .history { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; padding-inline-end: 56px; }
+      /* the menu sits at the end of the undo row, outside the fieldset: a read-only screen still shows its text */
+      .top { position: relative; }
+      .pmenu { position: absolute; inset-inline-end: 0; top: 0; z-index: 3; }
       .history .btn { font-size: 0.875rem; }
       .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
       .apply-bar { position: sticky; bottom: 0; z-index: 2; background: var(--card-background-color, #fff); padding: 8px 0; border-top: 1px solid var(--divider-color); }
@@ -748,6 +924,7 @@ export class WpProgramEditor extends LitElement {
       .comp { margin: 8px 0 12px; scroll-margin-bottom: 72px; } /* the height of the sticky Save bar */
       .comp .link { width: 100%; justify-content: flex-start; text-align: left; }
       .comp .ctitle { flex: 1; min-width: 0; }
+      .comp .link:disabled { opacity: .5; cursor: default; }
       .comp .link:focus-visible { outline: 2px solid var(--wp-primary-text); outline-offset: 2px; border-radius: 8px; }
       .comp.warn { padding: 4px 8px; border-radius: 12px; border: 1px solid var(--divider-color); background: var(--secondary-background-color); }
       .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
