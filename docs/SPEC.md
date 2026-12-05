@@ -1039,7 +1039,7 @@ Vocabulaire : voir `GLOSSARY.md` (« mode » seulement ; « profil » et « sais
 
 ## 38. Échelle de qualité Home Assistant — niveau Bronze (2026-11-07)
 
-Objectif du propriétaire : suivre l’échelle de qualité des intégrations de Home Assistant et atteindre le premier niveau, **Bronze** (auto-déclaré : intégration HACS, pas de badge officiel). Recherche complète, état règle par règle et étude Silver / Gold (non visés) : `docs/PLAN_QUALITY_SCALE.md`.
+Objectif du propriétaire : suivre l’échelle de qualité des intégrations de Home Assistant et atteindre le premier niveau, **Bronze** (auto-déclaré : intégration HACS, pas de badge officiel). État règle par règle : `custom_components/weekly_planner/quality_scale.yaml` ; Silver et Gold ne sont pas visés.
 
 - [x] Créer `quality_scale.yaml` (règles Bronze `done` ou `exempt` motivé ; Silver et Gold en `todo`).
 - [x] Extraire un socle d’entité commun (`entity.py`) pour `switch.py` et `select.py` (règle `common-modules`), sans changer les identifiants ni les noms.
@@ -1246,7 +1246,7 @@ Contrat : § 5.6. Décisions durables dans DECISIONS (2026-12-01 et suite).
 
 ## 42. Modifier en YAML (#132)
 
-Plan et décisions : `docs/PLAN_YAML_EDIT.md`, `docs/DECISIONS.md` (2026-12-03).
+Décisions : `docs/DECISIONS.md` (2026-12-03).
 
 - **Où** : un menu ⋮ sur la fiche d'un réglage, sur le titre d'un horaire (et d'un horaire du jour férié), à côté de
   « Horaires » (mode) et du nom d'un jour (jour), et en haut de la fiche d'un programme. L'entrée reprend les mots de
