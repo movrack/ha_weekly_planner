@@ -2,7 +2,7 @@ Français
 
 # Annexe : messages et réparations
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0.
 
 Les messages que Weekly Planner montre dans Home Assistant, tels qu’ils s’écrivent, avec ce qu’il faut faire. Les messages de la carte et du panneau sont expliqués dans les pages où ils apparaissent ([Les réglages et leurs actions](REGLAGES.fr.md), [Entités, services et automatisations](ENTITES_SERVICES.fr.md)). Cette page est générée à partir des fichiers de traduction de l’intégration.
 

@@ -2,7 +2,7 @@ Français
 
 # Annexe : compatibilité par type d’appareil
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0.
 
 Weekly Planner ne connaît ni marque ni modèle. Pour un appareil, **la liste Action d’un réglage montre ce que Home
 Assistant sait faire avec cet appareil** : si votre appareil est dans Home Assistant et qu’il a une action, il peut

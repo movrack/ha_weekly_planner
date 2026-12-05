@@ -2,7 +2,7 @@ Français
 
 # Installer et mettre à jour
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0.
 
 Il faut Home Assistant **2026.10.0 ou plus récent**. L’installation se fait en quatre temps : installer les
 fichiers (par HACS ou à la main), ajouter l’intégration, ouvrir le panneau **Weekly Planner**, puis ajouter la
@@ -58,7 +58,8 @@ toucher **Ouvrir le panneau Weekly Planner**.
 La carte montre les programmes sur un tableau de bord. Elle ne sert pas à les créer.
 
 1. Ouvrir un tableau de bord et passer en modification.
-2. Ajouter une carte, puis choisir **Weekly Planner** dans la liste.
+2. Ajouter une carte, ouvrir l’onglet **Par carte**, puis choisir **Weekly Planner** (la recherche **weekly**
+   la trouve).
 3. Enregistrer la carte.
 
 Aucun autre dépôt ni fichier de carte n’est à ajouter : l’intégration fournit la carte toute seule. Si
@@ -83,4 +84,4 @@ ouvre le panneau.
 
 Une carte ou un panneau déjà ouvert se recharge tout seul, une fois au repos, quand son fichier a changé.
 
-Voir aussi : [Premier programme](PREMIER_PROGRAMME.fr.md) · [Désinstaller](DESINSTALLER.fr.md) · [Accueil](ACCUEIL.fr.md)
+Voir aussi : [Dépannage](DEPANNAGE.fr.md) · [Premier programme](PREMIER_PROGRAMME.fr.md) · [Désinstaller](DESINSTALLER.fr.md) · [Accueil](ACCUEIL.fr.md)

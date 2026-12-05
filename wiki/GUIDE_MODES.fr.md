@@ -2,7 +2,7 @@ Français
 
 # Des horaires selon le mode
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0.
 
 **À quoi ça sert :** chauffer et ouvrir les volets autrement quand la maison est en mode **Maison**, **Absent**
 ou **Vacances**. Un **mode** est l’état de toute la maison : le même pour tous les programmes. Chaque programme a

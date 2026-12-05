@@ -2,7 +2,7 @@ Français
 
 # Pause, saut et suspension
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0.
 
 **À quoi ça sert :** arrêter les horaires pour un moment, sans les supprimer. Trois outils, du plus petit au plus
 grand :

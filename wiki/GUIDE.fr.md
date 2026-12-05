@@ -2,7 +2,7 @@ Français
 
 # Guide : je veux…
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0.
 
 Un **programme** réunit des appareils et leurs horaires. Un **réglage** donne un nom à ce que les appareils
 doivent faire (par exemple **Confort = 20 °C**). Un **horaire** dit quand utiliser ce réglage.

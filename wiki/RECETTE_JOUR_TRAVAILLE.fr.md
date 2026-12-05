@@ -2,7 +2,7 @@ Français
 
 # Jour travaillé ou jour de congé
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 0.31.0.
 
 **À quoi ça sert :** le chauffage, les volets et les lumières suivent une semaine « Jour travaillé » les jours où
 l’on travaille, et une semaine « Jour de congé » le week-end et les jours fériés, sans rien faire à la main.

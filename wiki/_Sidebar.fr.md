@@ -55,6 +55,7 @@
 - [Planning publié (IHP)](RECETTE_PLANNING_PUBLIE.fr.md)
 
 **Annexes**
+- [Dépannage](DEPANNAGE.fr.md)
 - [Atlas des écrans](SCREENS.fr.md)
 - [Messages et réparations](ANNEXE_MESSAGES.fr.md)
 - [Compatibilité par type d’appareil](ANNEXE_COMPATIBILITE.fr.md)
