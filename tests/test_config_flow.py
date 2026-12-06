@@ -34,6 +34,23 @@ async def test_single_instance(hass: HomeAssistant) -> None:
     assert result["reason"] == "single_instance_allowed"
 
 
+@pytest.fixture(autouse=True)
+async def flushed_stores(hass: HomeAssistant):
+    """Write the delayed saves at the end of each test.
+
+    A mode change schedules a one-second save of the runtime; on a slow machine the timer was still
+    waiting when the test ended and Home Assistant reported it as a lingering timer.
+    """
+    yield
+    await hass.async_block_till_done()
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        store = getattr(getattr(entry, "runtime_data", None), "store", None)
+        if store is not None:
+            await store.async_flush_config()
+            await store.async_flush_runtime()
+            await store._journal.async_save({"segments": store.journal})
+
+
 async def _options_entry(hass: HomeAssistant, hass_storage, options=None, config=None):
     hass_storage[DOMAIN] = {"version": 2, "minor_version": 1, "key": DOMAIN,
                             "data": {"vacation": False, "labels": [], "programs": [], **(config or {})}}
