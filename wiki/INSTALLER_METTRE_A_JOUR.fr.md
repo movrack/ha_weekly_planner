@@ -17,8 +17,6 @@ carte à un tableau de bord.
 2. Choisir **Weekly Planner** et le télécharger.
 3. Redémarrer Home Assistant.
 
-<!-- CAPTURE: install-hacs-depot | La fenêtre HACS « Dépôt personnalisé » avec l’adresse du dépôt et la catégorie Intégration | HACS de l’instance de démonstration -->
-
 ## Installer à la main
 
 1. Ouvrir la [dernière version](https://github.com/movrack/ha_weekly_planner/releases/latest) et télécharger

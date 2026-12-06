@@ -5,7 +5,6 @@ les détails et questions ouvertes sont dans `docs/SPEC.md` § 37 et le travail 
 
 ## À finir avant la v1.0.0
 
-- [ ] Capture `install-hacs-depot` (HACS connecté à GitHub).
 - [ ] Retirer le Pillow forcé (`pyproject.toml`) quand `pytest-homeassistant-custom-component` suit Home Assistant 2026.12.
 
 ## Suivi dans les issues GitHub (2026-11-20)
