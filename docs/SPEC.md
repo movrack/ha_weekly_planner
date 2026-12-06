@@ -759,7 +759,7 @@ SVG maison, un jour (précédent / suivant).
 - **Légende minimale** : « Mesuré », « Réglé » (courbes), « Prévu », et « Manuel » en rouge ; aucune couleur inexpliquée.
 
 ### 10.5 Exigences transverses
-360 px (Galaxy S22) et ≥ 1400 px ; thèmes clair/sombre ; clavier ; fr/en ; zéro erreur console ; le moins de texte possible.
+360 px (Galaxy S20) et ≥ 1400 px ; thèmes clair/sombre ; clavier ; fr/en ; zéro erreur console ; le moins de texte possible.
 Clavier : les barres se focalisent avec Tab, Entrée ou Espace lance l'édition (ouvre le jour en lecture
 seule) ; Échap ferme toujours la fenêtre ouverte la plus récente, même si le focus est retombé sur la page, et le
 focus revient à l'élément qui l'avait ouverte ; boutons de jour ≥ 44 px.
@@ -855,16 +855,14 @@ comme n'importe quelle autre ; les **pilotes concurrents** sont signalés (§ 9)
 - [ ] Responsive, thèmes, clavier, fr/en, mesure de rendu
 
 ### 14.6 Documentation et publication
-- [ ] Refaire toutes les captures d'écran avec l'interface finale avant la v1.0.0 (guide, atlas, wiki)
-- [ ] Renuméroter l'atlas des écrans (`wiki/SCREENS.fr.md`, `docs/SCREEN_INVENTORY.md`, noms des images, wiki) au moment de la v1.0.0 (des trous de numérotation sont admis d'ici là)
-- [ ] Tags / releases des versions suivant `v0.7.10` (non taguées, `main` derrière `develop`), puis `1.0.0` (§ 21)
+- [x] Refaire toutes les captures d'écran avec l'interface finale avant la v1.0.0 (guide, atlas, wiki) : fait avec la version 0.31.0 (#140)
+- [x] Renuméroter l'atlas des écrans (`wiki/SCREENS.fr.md`, `docs/SCREEN_INVENTORY.md`, noms des images, wiki) au moment de la v1.0.0 : fait (2026-12-06), S01 à S49 dans l'atlas, sans trou
+- [x] Tags / releases des versions suivant `v0.7.10` : en place jusqu'à 0.31.0 ; reste `1.0.0` (§ 21)
 - [ ] Installation propre via HACS vérifiée, demande d'inclusion dans la liste HACS par défaut (§ 21)
 
 ### 14.7 Validation réelle (banc d'essai)
-- [ ] Déploiement en prod par script — *le script existe (§ 12) ; aucun déploiement de version finie n'est consigné
-      dans le dépôt, à confirmer par le propriétaire*
-- [ ] Test réel déroulé ≥ 3 jours (§ 13, § 21)
-      *en cours — le propriétaire indique que les tests réels sont OK à ce jour (2026-10-31) ; durée ≥ 3 jours et version testée non consignées*
+- [x] Déploiement en prod par script : version 0.31.0 déployée le 2026-12-05 (sauvegarde, vérifications).
+- [x] Test réel déroulé ≥ 3 jours (§ 13, § 21) : le propriétaire indique que la version 0.31.0 est OK (2026-12-06).
 
 ## 15. v2 (hors périmètre)
 - Import des programmes `scheduler-component` (`.storage/scheduler.storage`, version 3) — nécessite plages ponctuelles et défaut « rien » (présents en v1).
@@ -872,7 +870,7 @@ comme n'importe quelle autre ; les **pilotes concurrents** sont signalés (§ 9)
 - Droits par rôle / utilisateur / profil.
 
 ## 16. Décisions de comportement
-- Programme activé / HA redémarré **hors plage** : l'action par défaut est appliquée tout de suite (si `reappliquer`, § 5.5, S38).
+- Programme activé / HA redémarré **hors plage** : l'action par défaut est appliquée tout de suite (si `reappliquer`, § 5.5, S36).
 - Profils (modes) par programme (§ 5.10).
 - `admin_only` **désactivé** par défaut ; droits par rôle / utilisateur / profil en v2.
 

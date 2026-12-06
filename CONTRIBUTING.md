@@ -80,6 +80,10 @@ python3 scripts/wiki_shots --all --out /tmp/wp   # shoot everything into another
 python3 scripts/wiki_shots --check               # pages, image folder and manifest agree? (no HA)
 ```
 
+The screen atlas numbers (`S01`, `S02`...) stay without gaps: after adding or removing a screen,
+`python3 scripts/renumber_atlas.py` shows the new numbers and `--apply` rewrites the pages, README links,
+inventory, manifest and shot scripts and renames the images (then run `--check`).
+
 `manifest.json` has one entry per image: one screen, French, dark, 360 x 780 unless the entry gives
 another size. A new image needs an entry and a function of the same name in `shots.mjs`; the demo
 data is in `seed.mjs` and `haconf/`. `--no-build` keeps the card already built. Images showing the

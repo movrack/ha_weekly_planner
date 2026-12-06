@@ -161,7 +161,7 @@ export default {
     await snap();
   },
 
-  's50-setting-editor': async ({ page, snap }) => {
+  's48-setting-editor': async ({ page, snap }) => {
     await newSetting(page, SALON, 'Nuit', { label: CONFIGURE_THERMOSTAT });
     await press(page, 'Options avancées');
     await scrollTo(button(page, 'Options avancées'), 'center');
@@ -192,7 +192,7 @@ export default {
     });
   },
 
-  's42-action-target': async ({ page, snap }) => {
+  's40-action-target': async ({ page, snap }) => {
     await withNewProgram(page, { name: 'Position favorite', priority: 90, enabled: true, reapply: true, conditions: [],
       entities: [{ entity_id: 'input_button.position_salon', default_label: null }],
       profiles: [{ id: 'fbase', name: 'Maison', days: week('f', []) }] }, async () => {
@@ -207,7 +207,7 @@ export default {
     });
   },
 
-  's43-action-source': async ({ page, snap }) => {
+  's41-action-source': async ({ page, snap }) => {
     await newSetting(page, SALON, 'Comme au bureau', { label: CONFIGURE_THERMOSTAT });
     await press(page, 'Options avancées');
     await chooseView(page, 'Température cible', 'Valeur d’une entité');
@@ -268,7 +268,7 @@ export default {
     });
   },
 
-  's31-season-management': async ({ page, snap }) => {
+  's29-season-management': async ({ page, snap }) => {
     await withModes(page, ['Absent'], async () => {
       const part = await showMode(page, 'Absent');
       await unfold(page, 'Options avancées');
@@ -277,9 +277,9 @@ export default {
     });
   },
 
-  's38-modes-manual': async ({ page, snap }) => { await withModes(page, ['Absent'], snap); },
+  's36-modes-manual': async ({ page, snap }) => { await withModes(page, ['Absent'], snap); },
 
-  's48-mode-select': async ({ page, snap }) => {
+  's46-mode-select': async ({ page, snap }) => {
     await withModes(page, ['Absent'], async () => {
       await showMode(page, 'Absent');
       await unfold(page, 'Options avancées');
@@ -292,25 +292,25 @@ export default {
     });
   },
 
-  's32-season-name-draft': async ({ page, snap }) => {
+  's30-season-name-draft': async ({ page, snap }) => {
     await withModes(page, ['Absent', 'Été'], async () => { await showMode(page, 'Été'); await snap(); });
   },
 
-  's24-card-filter-settings': async ({ page, snap }) => {
+  's22-card-filter-settings': async ({ page, snap }) => {
     await cardEditor(page, {});
     await chooseView(page, 'Affichage de plusieurs programmes', 'Liste compacte');
     await blur(page);
     await snap();
   },
 
-  's25-card-one-settings': async ({ page, snap }) => {
+  's23-card-one-settings': async ({ page, snap }) => {
     await cardEditor(page, { program: (await program(page, SALON)).id });
     await chooseView(page, 'Affichage d’un programme', 'Cadran 24 heures');
     await blur(page);
     await snap();
   },
 
-  's26-program-selector': async ({ page, snap }) => {
+  's24-program-selector': async ({ page, snap }) => {
     await cardEditor(page, {});
     const heading = page.getByText(/Programmes à afficher/).first();
     await heading.click(); await wait(1500);
@@ -318,21 +318,21 @@ export default {
     await snap();
   },
 
-  's41-card-filter': async ({ page, snap }) => {
+  's39-card-filter': async ({ page, snap }) => {
     await cardEditor(page, {});
     await scrollTo(page.getByText('Afficher les horaires', { exact: true }).first());
     await snap();
   },
 
-  's27-new-program': async ({ page, snap }) => { await newProgramPage(page); await snap(); },
+  's25-new-program': async ({ page, snap }) => { await newProgramPage(page); await snap(); },
 
-  's27-validation': async ({ page, snap }) => {
+  's25-validation': async ({ page, snap }) => {
     await newProgramPage(page);
     await press(page, 'Créer le programme');
     await snap();
   },
 
-  's37-create-actions': async ({ page, snap }) => {
+  's35-create-actions': async ({ page, snap }) => {
     await newProgramPage(page);
     await fillNewProgram(page, 'Chauffage de la chambre');
     await blur(page);
@@ -340,7 +340,7 @@ export default {
     await snap();
   },
 
-  's28-program-general-history': async ({ page, snap }) => {
+  's26-program-general-history': async ({ page, snap }) => {
     await openSheet(page, SALON);
     const name = page.getByRole('textbox', { name: 'Nom' });
     for (const value of ['Chauffage du salon et du couloir', 'Chauffage du séjour']) {
@@ -352,7 +352,7 @@ export default {
     await snap();
   },
 
-  's40-program-area': async ({ page, snap }) => {
+  's38-program-area': async ({ page, snap }) => {
     await openSheet(page, SALON);
     const area = page.getByRole('combobox', { name: 'Pièce (facultative)' });
     await area.selectOption({ label: 'Salon' }); await wait(4000);
@@ -361,7 +361,7 @@ export default {
     await snap();
   },
 
-  's30-device-actions': async ({ page, snap }) => {
+  's28-device-actions': async ({ page, snap }) => {
     await openSheet(page, SALON);
     await page.getByRole('tab', { name: 'Appareils' }).click(); await wait(1000);
     await press(page, /^Actions proposées/);
@@ -381,9 +381,9 @@ export default {
     });
   },
 
-  's35-integration-options': async ({ page, snap }) => { await integrationForm(page, 'Réglages'); await snap(); },
+  's33-integration-options': async ({ page, snap }) => { await integrationForm(page, 'Réglages'); await snap(); },
 
-  's49-advanced-options': async ({ page, snap }) => {
+  's47-advanced-options': async ({ page, snap }) => {
     await openSchedules(page, SHUTTER);
     await press(page, /^Ouvert · 7 h 30/);
     await press(page, 'Options avancées', 800);
@@ -398,7 +398,7 @@ export default {
     await snap();
   },
 
-  's39-modes-external': async ({ page, snap }) => {
+  's37-modes-external': async ({ page, snap }) => {
     await integrationForm(page, 'Réglages');
     await unfold(page, /Mode et jour férié/);
     await scrollTo(page.getByText('Sélecteur de mode (facultatif)').first(), 'center');
