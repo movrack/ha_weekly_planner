@@ -25,7 +25,7 @@ prendre un autre appareil : volet, lumière, prise…
 
 Le panneau revient à la **Liste des programmes** et dit : « Chauffage du salon » enregistré.
 
-<a href="images/guide/s37-create-actions.png"><img src="images/guide/s37-create-actions.png" width="320" alt="La Fiche d’un nouveau programme remplie : nom, thermostat, action de température cochée, bouton Créer le programme." /></a>
+<a href="images/guide/s35-create-actions.png"><img src="images/guide/s35-create-actions.png" width="320" alt="La Fiche d’un nouveau programme remplie : nom, thermostat, action de température cochée, bouton Créer le programme." /></a>
 
 <a href="images/guide/prog-panneau-liste.png"><img src="images/guide/prog-panneau-liste.png" width="320" alt="Le panneau après la création : le message d’enregistrement et Chauffage du salon dans la Liste des programmes." /></a>
 

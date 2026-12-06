@@ -81,7 +81,7 @@ tout en gardant le volet dans le programme :
 
 Le nom du bouton dépend de votre installation. Une position fixe, elle, envoie un pourcentage : elle ne rappelle
 pas la position mémorisée par le moteur. Si Home Assistant n’offre aucune action pour cela, Weekly Planner ne peut pas
-en inventer une. Exemples à l’écran : [bouton S42](SCREENS.fr.md#s42).
+en inventer une. Exemples à l’écran : [bouton S40](SCREENS.fr.md#s40).
 
 ### Lire la valeur dans une autre entité
 
@@ -95,7 +95,7 @@ programmes. Créer une entrée de nombre (`input_number.temperature_confort`), p
 
 L’écran montre **Valeur actuelle : …**. La valeur est lue **quand l’horaire s’exécute**. Si elle est indisponible,
 l’action n’est pas envoyée et il n’y a pas de valeur de remplacement. Changer l’entrée ne déclenche pas d’action
-tout seul : le nouveau chiffre sert au prochain envoi. Cet exemple en [S43](SCREENS.fr.md#s43).
+tout seul : le nouveau chiffre sert au prochain envoi. Cet exemple en [S41](SCREENS.fr.md#s41).
 
 ### Une valeur pour un seul appareil
 
@@ -151,7 +151,7 @@ délai. Sur la carte, la liste des horaires dit **heure variable, quelques minut
 Quand l’horaire a une heure de fin fixe, après le délai du début il doit rester au moins 5 minutes. Sinon l’écran
 dit : « Réduisez le délai aléatoire ou allongez cet horaire : il doit rester au moins 5 minutes. »
 
-<a href="images/guide/s49-advanced-options.png"><img src="images/guide/s49-advanced-options.png" width="320" alt="L’horaire avec Options avancées ouvertes : soleil, limite d’heure, délai aléatoire." /></a>
+<a href="images/guide/s47-advanced-options.png"><img src="images/guide/s47-advanced-options.png" width="320" alt="L’horaire avec Options avancées ouvertes : soleil, limite d’heure, délai aléatoire." /></a>
 
 ## Soleil et limites
 
