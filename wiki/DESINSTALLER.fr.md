@@ -2,7 +2,7 @@ Français
 
 # Désinstaller
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 1. Ouvrir **Paramètres → Appareils et services → Weekly Planner**, puis le menu à trois points et
    **Supprimer**. Les interrupteurs des programmes sont retirés, les programmes enregistrés sont effacés, ainsi

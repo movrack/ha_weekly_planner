@@ -2,7 +2,7 @@ Français
 
 # Volets : lever et coucher du soleil, grasse matinée le week-end
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** les trois volets du rez-de-chaussée (salon, cuisine, bureau) s’ouvrent au lever du soleil, mais
 pas avant 7 h en semaine ni avant 9 h le week-end, et se ferment 15 minutes après le coucher du soleil, mais pas

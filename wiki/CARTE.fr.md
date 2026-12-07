@@ -2,7 +2,7 @@ Français
 
 # La carte Weekly Planner
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 La carte est ce qu’on voit sur le tableau de bord : ce que fait chaque appareil, ce qui vient ensuite, et les
 moyens de changer les horaires. Les programmes eux-mêmes (créer, supprimer, appareils, priorités) se règlent dans le

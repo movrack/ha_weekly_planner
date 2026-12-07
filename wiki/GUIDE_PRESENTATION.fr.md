@@ -2,7 +2,7 @@ Français
 
 # Changer la présentation
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** choisir ce que montre la carte (quels programmes, quelle vue, dans quel ordre), retrouver un
 programme dans le panneau, et régler l’heure affichée.

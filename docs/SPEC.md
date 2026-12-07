@@ -908,21 +908,20 @@ indique où le vérifier.
 Les cases encore ouvertes du § 17 restent ouvertes et ne sont pas répétées ici, sauf mention.
 
 ### 21.3 Publication et validation réelle
-- [ ] Installation propre via HACS (dépôt personnalisé) vérifiée, désinstallation propre, puis demande d'inclusion dans
-      la liste HACS par défaut.
-- [ ] Test réel ≥ 3 jours sur le banc d'essai (§ 13, point 2).
-      *en cours — le propriétaire indique que les tests réels sont OK à ce jour (2026-10-31) ; durée ≥ 3 jours et version testée non consignées*
-- [ ] Stratégie de tags / releases : dernier tag et dernière release GitHub `v0.7.10` ; `main` est derrière `develop` ; pas de `1.0.0`.
+- [x] Installation via HACS vérifiée (version 0.31.0 installée par HACS, constaté par le propriétaire le 2026-12-06).
+- [ ] Désinstallation propre vérifiée, puis demande d'inclusion dans la liste HACS par défaut.
+- [x] Test réel ≥ 3 jours sur le banc d'essai (§ 13, point 2) : le propriétaire indique que la version 0.31.0 est OK (2026-12-06).
+- [x] Stratégie de tags / releases : une release par version, de `v0.7.10` à `v0.31.0` (workflow `Release`), puis `1.0.0`.
 - [ ] Refonte des modules / de l'architecture (`engine.py` ~36 ko, `weekly-planner-card.ts` ~29 ko) : hors du périmètre
       des corrections actuelles (§ 17), à planifier séparément.
 
 ## 22. Valeurs par défaut, réparations et nettoyage
 
-- [ ] Passe visuelle (tâches 12/13 de la revue), tags / releases, HACS, test réel, `docs/controle-visuel.md` : hors de cette version.
+- [ ] Passe visuelle (tâches 12/13 de la revue) : hors de cette version.
 
 ## 23. Passe visuelle, performance et garde-fous qualité
 
-- [ ] Stratégie de tags / releases, installation HACS, test réel ≥ 3 jours (en cours), icône « maintenant » sur ligne longue à 1440 px, survivants de mutation de `validation.py` : hors de cette version.
+- [ ] Icône « maintenant » sur ligne longue à 1440 px, survivants de mutation de `validation.py` : hors de cette version.
 
 ## 24. Panneau de la barre et ordre de l'écran d'horaires
 

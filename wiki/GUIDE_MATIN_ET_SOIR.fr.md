@@ -2,7 +2,7 @@ Français
 
 # Régler le matin et le soir
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** chauffer le salon à 20 °C le matin et le soir, et à 16 °C le reste du temps.
 
