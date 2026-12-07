@@ -2,7 +2,7 @@ Français
 
 # Absent quand personne n’est à la maison
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** quand la maison est vide, tous les programmes passent sur leurs horaires « Absent » : chauffage
 baissé, lumières éteintes.

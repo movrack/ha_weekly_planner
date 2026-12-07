@@ -1,7 +1,7 @@
 # Self-declared Home Assistant Integration Quality Scale (target: Bronze).
 # Custom integration: hassfest does not read this file, tests/test_quality_scale.py keeps it consistent.
 # Do not add "quality_scale" to manifest.json (reserved for Home Assistant core).
-# Plan and reasons: docs/PLAN_QUALITY_SCALE.md, docs/DECISIONS.md (2026-11-08).
+# Reasons: docs/DECISIONS.md (2026-11-08).
 rules:
   # Bronze
   action-setup: done

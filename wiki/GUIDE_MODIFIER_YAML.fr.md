@@ -2,7 +2,7 @@ Français
 
 # Modifier en YAML
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** voir ou changer en texte un réglage, un horaire, un jour, un mode ou tout un programme, comme on
 le fait pour une automatisation de Home Assistant. Pratique pour copier un programme, le relire d’un coup d’œil ou

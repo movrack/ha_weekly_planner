@@ -2,7 +2,7 @@ Français
 
 # Modifier ou copier un horaire
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** changer l’heure d’un horaire, le recopier sur d’autres jours, l’enlever, ou copier tout un
 programme.

@@ -1,7 +1,7 @@
 """Compatibility claim with Intelligent Heating Pilot (IHP) v0.8.0, the first consumer of published schedules (#95).
 
 IHP is not installed: ``IhpV080`` reproduces the two behaviours of IHP v0.8.0 that Weekly Planner relies on,
-as read in its source and measured on a real instance (docs/PLAN_NATIVE_SCHEDULES.md § 5 and § 6):
+as read in its source and measured on a real instance (the measures are in issue #95 and the git history of its plan):
 
 * refresh filter (``event_bridge._has_meaningful_scheduler_change``): IHP rereads a native schedule only
   when its state, its ``next_event`` attribute or an attribute named ``actions`` changes;

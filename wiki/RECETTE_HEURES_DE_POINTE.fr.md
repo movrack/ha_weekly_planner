@@ -2,7 +2,7 @@ Français
 
 # Réduire le chauffage pendant les heures de pointe
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** baisser tous les radiateurs à 17 °C de 17 h à 20 h quand l’électricité coûte le plus cher
 (jour rouge Tempo, pointe du tarif capacitaire, effacement demandé par le fournisseur), puis laisser chaque pièce

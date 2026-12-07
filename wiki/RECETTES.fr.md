@@ -2,7 +2,7 @@ Français
 
 # Recettes
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 Des exemples de maison réelle, à recopier : une recette par page, avec ses étapes dans l’ordre. Les noms d’entités
 (`climate.salon`, `sensor.pluviometre_24h`…) sont des exemples : mettez ceux de votre installation.

@@ -2,7 +2,7 @@ Français
 
 # Weekly Planner
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 ## Ce que fait Weekly Planner
 

@@ -2,7 +2,7 @@ Français
 
 # Premier programme
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 Pour suivre cette page, Weekly Planner est installé, l’entrée **Weekly Planner** est dans la barre latérale et
 sa carte est sur un tableau de bord ([Installer et mettre à jour](INSTALLER_METTRE_A_JOUR.fr.md)). Par défaut,
@@ -25,7 +25,7 @@ prendre un autre appareil : volet, lumière, prise…
 
 Le panneau revient à la **Liste des programmes** et dit : « Chauffage du salon » enregistré.
 
-<a href="images/guide/s37-create-actions.png"><img src="images/guide/s37-create-actions.png" width="320" alt="La Fiche d’un nouveau programme remplie : nom, thermostat, action de température cochée, bouton Créer le programme." /></a>
+<a href="images/guide/s35-create-actions.png"><img src="images/guide/s35-create-actions.png" width="320" alt="La Fiche d’un nouveau programme remplie : nom, thermostat, action de température cochée, bouton Créer le programme." /></a>
 
 <a href="images/guide/prog-panneau-liste.png"><img src="images/guide/prog-panneau-liste.png" width="320" alt="Le panneau après la création : le message d’enregistrement et Chauffage du salon dans la Liste des programmes." /></a>
 

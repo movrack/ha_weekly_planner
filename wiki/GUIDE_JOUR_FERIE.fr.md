@@ -2,7 +2,7 @@ Français
 
 # Les jours fériés
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** un jour férié ou un jour de congé, le chauffage et les volets suivent le même programme
 qu’un dimanche, au lieu de celui du jour de la semaine.

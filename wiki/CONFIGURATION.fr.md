@@ -2,7 +2,7 @@ Français
 
 # Configuration
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 Cette page est la référence des réglages : chaque option est décrite **ici, une seule fois**. Pour la faire
 pas à pas, les pages du [Guide](GUIDE.fr.md) disent comment.
@@ -104,7 +104,7 @@ fenêtre des horaires, **Options du graphique**, et sont enregistrées pour le p
 l’état aux appareils** ([Après une panne](GUIDE_APRES_PANNE.fr.md)), avec en tête le lien vers le panneau
 **Weekly Planner**. Cet écran est réservé aux administrateurs de Home Assistant. **Réglages** contient :
 
-<a href="images/guide/s35-integration-options.png"><img src="images/guide/s35-integration-options.png" width="320" alt="La fenêtre Réglages de l’intégration : les quatre premiers réglages et la section Mode et jour férié." /></a>
+<a href="images/guide/s33-integration-options.png"><img src="images/guide/s33-integration-options.png" width="320" alt="La fenêtre Réglages de l’intégration : les quatre premiers réglages et la section Mode et jour férié." /></a>
 
 | Réglage | Défaut | Ce que ça fait |
 |---|---|---|

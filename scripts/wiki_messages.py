@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FR = json.loads((ROOT / "custom_components/weekly_planner/translations/fr.json").read_text(encoding="utf-8"))
 PAGE = ROOT / "wiki/ANNEXE_MESSAGES.fr.md"
+VERSION = json.loads((ROOT / "custom_components/weekly_planner/manifest.json").read_text("utf-8"))["version"]
 
 SETTINGS_ERRORS = {
     "invalid_mode_selector_domain": "Choisir une liste déroulante (`input_select`) ou une liste de choix (`select`).",
@@ -79,7 +80,7 @@ def build() -> str:
         "",
         "# Annexe : messages et réparations",
         "",
-        "Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->",
+        f"Testée avec la version {VERSION}.",
         "",
         (
             "Les messages que Weekly Planner montre dans Home Assistant, tels qu’ils s’écrivent, avec ce qu’il faut faire. "

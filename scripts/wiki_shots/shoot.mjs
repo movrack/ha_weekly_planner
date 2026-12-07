@@ -4,8 +4,10 @@ import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { go, openPage } from './lib.mjs';
 import { seed } from './seed.mjs';
-import shots from './shots.mjs';
+import guide from './shots.mjs';
+import screens from './shots-screens.mjs';
 
+const shots = { ...guide, ...screens };
 const [out, list] = process.argv.slice(2);
 const names = JSON.parse(list);
 const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url)));
@@ -33,6 +35,7 @@ try {
       await shots[name]({ page, snap: Object.assign(() => page.screenshot({ path }), { path }) });
       console.log(`shot ${name}`);
     } catch (error) {
+      if (process.env.WIKI_SHOTS_DEBUG) await page.screenshot({ path: join(out, `${name}.failed.png`) });
       failed.push(name);
       console.error(`FAILED ${name}: ${error.message.slice(0, 600)}`);
     } finally {

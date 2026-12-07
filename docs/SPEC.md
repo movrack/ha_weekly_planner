@@ -759,7 +759,7 @@ SVG maison, un jour (précédent / suivant).
 - **Légende minimale** : « Mesuré », « Réglé » (courbes), « Prévu », et « Manuel » en rouge ; aucune couleur inexpliquée.
 
 ### 10.5 Exigences transverses
-360 px (Galaxy S22) et ≥ 1400 px ; thèmes clair/sombre ; clavier ; fr/en ; zéro erreur console ; le moins de texte possible.
+360 px (Galaxy S20) et ≥ 1400 px ; thèmes clair/sombre ; clavier ; fr/en ; zéro erreur console ; le moins de texte possible.
 Clavier : les barres se focalisent avec Tab, Entrée ou Espace lance l'édition (ouvre le jour en lecture
 seule) ; Échap ferme toujours la fenêtre ouverte la plus récente, même si le focus est retombé sur la page, et le
 focus revient à l'élément qui l'avait ouverte ; boutons de jour ≥ 44 px.
@@ -855,16 +855,14 @@ comme n'importe quelle autre ; les **pilotes concurrents** sont signalés (§ 9)
 - [ ] Responsive, thèmes, clavier, fr/en, mesure de rendu
 
 ### 14.6 Documentation et publication
-- [ ] Refaire toutes les captures d'écran avec l'interface finale avant la v1.0.0 (guide, atlas, wiki)
-- [ ] Renuméroter l'atlas des écrans (`wiki/SCREENS.fr.md`, `docs/SCREEN_INVENTORY.md`, noms des images, wiki) au moment de la v1.0.0 (des trous de numérotation sont admis d'ici là)
-- [ ] Tags / releases des versions suivant `v0.7.10` (non taguées, `main` derrière `develop`), puis `1.0.0` (§ 21)
+- [x] Refaire toutes les captures d'écran avec l'interface finale avant la v1.0.0 (guide, atlas, wiki) : fait avec la version 0.31.0 (#140)
+- [x] Renuméroter l'atlas des écrans (`wiki/SCREENS.fr.md`, `docs/SCREEN_INVENTORY.md`, noms des images, wiki) au moment de la v1.0.0 : fait (2026-12-06), S01 à S49 dans l'atlas, sans trou
+- [x] Tags / releases des versions suivant `v0.7.10` : en place jusqu'à 0.31.0 ; reste `1.0.0` (§ 21)
 - [ ] Installation propre via HACS vérifiée, demande d'inclusion dans la liste HACS par défaut (§ 21)
 
 ### 14.7 Validation réelle (banc d'essai)
-- [ ] Déploiement en prod par script — *le script existe (§ 12) ; aucun déploiement de version finie n'est consigné
-      dans le dépôt, à confirmer par le propriétaire*
-- [ ] Test réel déroulé ≥ 3 jours (§ 13, § 21)
-      *en cours — le propriétaire indique que les tests réels sont OK à ce jour (2026-10-31) ; durée ≥ 3 jours et version testée non consignées*
+- [x] Déploiement en prod par script : version 0.31.0 déployée le 2026-12-05 (sauvegarde, vérifications).
+- [x] Test réel déroulé ≥ 3 jours (§ 13, § 21) : le propriétaire indique que la version 0.31.0 est OK (2026-12-06).
 
 ## 15. v2 (hors périmètre)
 - Import des programmes `scheduler-component` (`.storage/scheduler.storage`, version 3) — nécessite plages ponctuelles et défaut « rien » (présents en v1).
@@ -872,7 +870,7 @@ comme n'importe quelle autre ; les **pilotes concurrents** sont signalés (§ 9)
 - Droits par rôle / utilisateur / profil.
 
 ## 16. Décisions de comportement
-- Programme activé / HA redémarré **hors plage** : l'action par défaut est appliquée tout de suite (si `reappliquer`, § 5.5, S38).
+- Programme activé / HA redémarré **hors plage** : l'action par défaut est appliquée tout de suite (si `reappliquer`, § 5.5, S36).
 - Profils (modes) par programme (§ 5.10).
 - `admin_only` **désactivé** par défaut ; droits par rôle / utilisateur / profil en v2.
 
@@ -910,21 +908,20 @@ indique où le vérifier.
 Les cases encore ouvertes du § 17 restent ouvertes et ne sont pas répétées ici, sauf mention.
 
 ### 21.3 Publication et validation réelle
-- [ ] Installation propre via HACS (dépôt personnalisé) vérifiée, désinstallation propre, puis demande d'inclusion dans
-      la liste HACS par défaut.
-- [ ] Test réel ≥ 3 jours sur le banc d'essai (§ 13, point 2).
-      *en cours — le propriétaire indique que les tests réels sont OK à ce jour (2026-10-31) ; durée ≥ 3 jours et version testée non consignées*
-- [ ] Stratégie de tags / releases : dernier tag et dernière release GitHub `v0.7.10` ; `main` est derrière `develop` ; pas de `1.0.0`.
+- [x] Installation via HACS vérifiée (version 0.31.0 installée par HACS, constaté par le propriétaire le 2026-12-06).
+- [ ] Désinstallation propre vérifiée, puis demande d'inclusion dans la liste HACS par défaut.
+- [x] Test réel ≥ 3 jours sur le banc d'essai (§ 13, point 2) : le propriétaire indique que la version 0.31.0 est OK (2026-12-06).
+- [x] Stratégie de tags / releases : une release par version, de `v0.7.10` à `v0.31.0` (workflow `Release`), puis `1.0.0`.
 - [ ] Refonte des modules / de l'architecture (`engine.py` ~36 ko, `weekly-planner-card.ts` ~29 ko) : hors du périmètre
       des corrections actuelles (§ 17), à planifier séparément.
 
 ## 22. Valeurs par défaut, réparations et nettoyage
 
-- [ ] Passe visuelle (tâches 12/13 de la revue), tags / releases, HACS, test réel, `docs/controle-visuel.md` : hors de cette version.
+- [ ] Passe visuelle (tâches 12/13 de la revue) : hors de cette version.
 
 ## 23. Passe visuelle, performance et garde-fous qualité
 
-- [ ] Stratégie de tags / releases, installation HACS, test réel ≥ 3 jours (en cours), icône « maintenant » sur ligne longue à 1440 px, survivants de mutation de `validation.py` : hors de cette version.
+- [ ] Icône « maintenant » sur ligne longue à 1440 px, survivants de mutation de `validation.py` : hors de cette version.
 
 ## 24. Panneau de la barre et ordre de l'écran d'horaires
 
@@ -1020,7 +1017,7 @@ Vocabulaire : voir `GLOSSARY.md` (« mode » seulement ; « profil » et « sais
 - [x] **Carte** : le mode actif s'affiche **une seule fois en haut**, en texte non touchable (une fois aussi dans une liste) ; rien s'il n'y a qu'un mode. « Aucun horaire pour ce mode » sous un programme concerné. Plus de choix de mode sur la carte.
 - [x] **Écran des horaires** : ouvre sur le mode actif ; choix de mode en haut ; « Ce mode n'est pas actif » pour un autre mode ; « Reprendre les horaires d’un autre mode » (confirmation si le mode ouvert a déjà des horaires). Plus d'ajout, copie ni renommage de mode dans les réglages du programme.
 - [x] **Fichier de configuration** (code et documentation faits) : `mode_selector` (global) et option par défaut ; par programme `modes: {nom: [...]}`. Mettre à jour `AI_GUIDE.md`, `example.yml`, `llms.txt`, les README et le wiki (MODES.md, GUIDE.fr.md).
-- [ ] Mêmes droits que l'interrupteur de programme (tous, sauf option `admin_only`). **Non fait** : le choix du sélecteur et du mode par défaut, la résolution d'un mode « sans option » et le défaire d'un renommage sont réservés aux administrateurs (`websocket.py`, `ws_set_mode`, `ws_resolve_mode`, `ws_undo_mode_rename`) ; l'enregistrement des horaires d'un mode suit `admin_only`. Écart à trancher par le propriétaire (voir DECISIONS).
+- [x] Mêmes droits que l'enregistrement d'un programme (tout le monde, sauf option `admin_only`) pour le sélecteur, le mode par défaut et le suivi des renommages (décision du 2026-11-09, `websocket.py`, `_editor_engine`).
 - [x] **Un mode suit un autre** (ADR 0002) : par programme et par mode, `follows: <mode>` (renvoi dynamique, un seul cran, ni chaîne, ni boucle, pas soi-même ; un mode qui suit n'a pas d'horaires propres). Commande `weekly_planner/program/mode_follow {program_id, mode, follows|null}` (`null` = arrêter de suivre avec copie). Écran des horaires : champ « Ce mode suit », « suit <source> » sur l'onglet, confirmation avant de supprimer des horaires propres, choix « Modifier <source> » ou « Arrêter de suivre » à l'édition ; barres de la carte en lecture seule pour un mode actif qui suit. Source supprimée : copie des derniers horaires + avertissement (`mode.follow_lost`) ; renommage : les `follows` suivent. Fichier : `modes: {nom: {follows: autre}}`.
 - [x] **Écran des horaires, onglets de mode** : vrai tab (`tablist`/`tab`, état sélectionné souligné, plus de coche), pastille « Actif » sur le mode actif, bandeau d'avertissement « Ce mode n'est pas actif » avec le pourquoi (mode actif, sélecteur, mode édité).
 - Hors périmètre : calendrier automatique de saisons (une bascule automatique passe par une automatisation sur le sélecteur).
@@ -1039,7 +1036,7 @@ Vocabulaire : voir `GLOSSARY.md` (« mode » seulement ; « profil » et « sais
 
 ## 38. Échelle de qualité Home Assistant — niveau Bronze (2026-11-07)
 
-Objectif du propriétaire : suivre l’échelle de qualité des intégrations de Home Assistant et atteindre le premier niveau, **Bronze** (auto-déclaré : intégration HACS, pas de badge officiel). Recherche complète, état règle par règle et étude Silver / Gold (non visés) : `docs/PLAN_QUALITY_SCALE.md`.
+Objectif du propriétaire : suivre l’échelle de qualité des intégrations de Home Assistant et atteindre le premier niveau, **Bronze** (auto-déclaré : intégration HACS, pas de badge officiel). État règle par règle : `custom_components/weekly_planner/quality_scale.yaml` ; Silver et Gold ne sont pas visés.
 
 - [x] Créer `quality_scale.yaml` (règles Bronze `done` ou `exempt` motivé ; Silver et Gold en `todo`).
 - [x] Extraire un socle d’entité commun (`entity.py`) pour `switch.py` et `select.py` (règle `common-modules`), sans changer les identifiants ni les noms.
@@ -1211,7 +1208,7 @@ et passage de ces tests. Weekly n'appelle jamais IHP et applique toujours ses tr
 
 ## 40. Anticipation du chauffage (#95)
 
-Contrat approuvé et liste d’avancement : `docs/PLAN_HEATING_ANTICIPATION.md` tant que le travail est en cours ; décisions durables dans DECISIONS (2026-11-25).
+Décisions durables dans DECISIONS (2026-11-25).
 
 - [x] Calcul IHP facultatif et correspondance thermostat → appareil ; aucune dépendance obligatoire, aucune écriture extérieure.
 - [x] Activation globale (automatique), anticipation maximale, choix par programme et par horaire (automatique, fixe, désactivée) avec héritage.
@@ -1231,7 +1228,7 @@ L’anticipation est une exception explicite au §5.3 : un changement extérieur
 
 ## 41. Conditions au format Home Assistant (#62)
 
-Contrat : § 5.6. Plan de travail : `docs/PLAN_HA_CONDITIONS.md` tant que le travail est en cours ; décisions durables dans DECISIONS (2026-12-01 et suite).
+Contrat : § 5.6. Décisions durables dans DECISIONS (2026-12-01 et suite).
 
 - [x] Convertisseur de l'ancien format, sauvegarde, version mineure 5 du stockage, import du miroir YAML, avis Réparations unique, option `debounce_min` retirée.
 - [x] Livre des décisions du jour (clé programme, horaire, date locale), purge après 2 jours, héritage des morceaux d'un horaire coupé ou découpé.
@@ -1246,7 +1243,7 @@ Contrat : § 5.6. Plan de travail : `docs/PLAN_HA_CONDITIONS.md` tant que le tra
 
 ## 42. Modifier en YAML (#132)
 
-Plan et décisions : `docs/PLAN_YAML_EDIT.md`, `docs/DECISIONS.md` (2026-12-03).
+Décisions : `docs/DECISIONS.md` (2026-12-03).
 
 - **Où** : un menu ⋮ sur la fiche d'un réglage, sur le titre d'un horaire (et d'un horaire du jour férié), à côté de
   « Horaires » (mode) et du nom d'un jour (jour), et en haut de la fiche d'un programme. L'entrée reprend les mots de

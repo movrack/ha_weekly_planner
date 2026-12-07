@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-07
+
+First stable version. The integration and the card are the ones of 0.31.0 (tried on a real installation by the maintainer); what changes is the documentation and the tooling.
+
+### Changed
+- User guide (wiki): every screenshot is shot by `scripts/wiki_shots` on the current screens, the screen atlas is numbered S01 to S49 without gaps (`scripts/renumber_atlas.py` redoes it), and each page says which version it was tried with.
+
+### Added
+- User guide: a **Troubleshooting** page (card or panel missing, a schedule that did nothing, nothing can be edited, after a power cut, Home Assistant messages).
+
+### Fixed
+- Tests: a delayed save no longer leaves a timer pending at the end of a configuration flow test (it failed now and then in CI).
+
 ## [0.31.0] - 2026-12-04
 
 ### Added

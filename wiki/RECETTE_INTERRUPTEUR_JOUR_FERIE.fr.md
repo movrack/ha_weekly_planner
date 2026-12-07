@@ -2,7 +2,7 @@ Français
 
 # Un interrupteur « Jour férié »
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** appliquer d’autres horaires un jour de congé décidé à la main (un pont, un jour posé), **sans
 changer de mode**, en allumant un interrupteur.

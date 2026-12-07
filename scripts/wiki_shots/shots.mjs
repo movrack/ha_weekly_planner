@@ -69,7 +69,7 @@ export default {
 
   's03-radial-12h': async ({ page, snap }) => { await salonCard(page, { schedule_view: 'radial_12h' }); await snap(); },
 
-  's52-times': async ({ page, snap }) => {
+  's50-times': async ({ page, snap }) => {
     await withProgram(page, SALON, (p) => { p.profiles[0].days = week('t', aroundNow()); }, async () => {
       await salonCard(page, { schedule_view: 'times' });
       await snap();
@@ -82,7 +82,7 @@ export default {
     await snap();
   },
 
-  's54-compare': async ({ page, snap }) => {
+  's52-compare': async ({ page, snap }) => {
     await card(page, { schedule_view: 'compare', filter: { types: ['cover'] } });
     await page.getByRole('radio', { name: 'Mercredi' }).click(); await wait(1500);
     await snap();
@@ -103,7 +103,7 @@ export default {
     await snap();
   },
 
-  's46-pause-dialog': async ({ page, snap }) => {
+  's44-pause-dialog': async ({ page, snap }) => {
     await openSchedules(page, 'Volet du salon');
     await page.getByRole('checkbox', { name: 'Programme en marche' }).evaluate((e) => e.click()); await wait(2000);
     await page.getByRole('button', { name: 'Pour une durée' }).click(); await wait(1000);
@@ -132,7 +132,7 @@ export default {
     await snap();
   },
 
-  's47-device-tabs': async ({ page, snap }) => {
+  's45-device-tabs': async ({ page, snap }) => {
     const parts = [await program(page, 'Volet du salon'), await program(page, 'Volet de la cuisine')];
     await withNewProgram(page, { name: 'Volets du rez-de-chaussée', priority: 5, enabled: true, reapply: true, conditions: [],
       entities: parts.map((p) => p.entities[0]),
@@ -280,7 +280,7 @@ export default {
     await snap();
   },
 
-  's45-chart-empty': async ({ page, snap }) => {
+  's43-chart-empty': async ({ page, snap }) => {
     // Nothing planned tomorrow, and tomorrow has no history yet.
     const tomorrow = (new Date(Date.now() + 86400000).getDay() + 6) % 7;
     await withProgram(page, SALON, (p) => { p.entities[0].default_label = null; p.profiles[0].days[tomorrow] = []; }, async () => {
@@ -293,7 +293,7 @@ export default {
     });
   },
 
-  's34-confirmation': async ({ page, snap }) => {
+  's32-confirmation': async ({ page, snap }) => {
     await withProgram(page, SALON, (p) => {
       const copy = structuredClone(p.profiles[0]);
       p.profiles.push({ ...copy, id: 'gone', name: 'Été', holiday: undefined,
@@ -359,7 +359,7 @@ export default {
     await snap();
   },
 
-  's33-active-season-ha': async ({ page, snap }) => {
+  's31-active-season-ha': async ({ page, snap }) => {
     await go(page, `/${DASHBOARD}/v`, 4000);
     await page.evaluate(() => document.querySelector('home-assistant').dispatchEvent(new CustomEvent('hass-more-info',
       { bubbles: true, composed: true, detail: { entityId: 'input_select.mode_maison' } })));
@@ -367,7 +367,7 @@ export default {
     await snap();
   },
 
-  's36-single-instance': async ({ page, snap }) => {
+  's34-single-instance': async ({ page, snap }) => {
     // Home Assistant refuses a second configuration of the integration.
     await go(page, '/config/integrations/dashboard/add?domain=weekly_planner', 6000);
     const confirm = page.getByRole('button', { name: /^(OK|Valider|Ajouter)$/ });
@@ -375,7 +375,7 @@ export default {
     await snap();
   },
 
-  's29-program-conditions': async ({ page, snap }) => {
+  's27-program-conditions': async ({ page, snap }) => {
     const conditions = [{ condition: 'state', entity_id: 'binary_sensor.fenetre_du_salon', state: 'off' },
       { condition: 'numeric_state', entity_id: 'sensor.temperature_exterieure', below: 18 }];
     await withProgram(page, SALON, (p) => { p.conditions = conditions; }, async () => {

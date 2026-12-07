@@ -2,7 +2,7 @@ Français
 
 # Les conditions
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** un horaire ne part que si une règle est vraie à son début. Exemples : arroser seulement s’il n’a
 pas plu, préchauffer la voiture seulement s’il fait froid, chauffer plus fort seulement les jours de télétravail.

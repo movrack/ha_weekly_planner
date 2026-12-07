@@ -2,7 +2,7 @@ Français
 
 # Voiture préchauffée le samedi avant le club
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** lancer le préchauffage de la voiture le samedi à 10 h 30, une demi-heure avant de partir au club
 avec les enfants, seulement s’il fait moins de 10 °C dehors, et l’arrêter à 11 h si on ne prend pas la voiture.

@@ -2,7 +2,7 @@ Français
 
 # Entités, services et automatisations
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 Cette page dit ce que Weekly Planner met à votre disposition dans Home Assistant et comment s’en servir dans vos
 automatisations, vos scripts et vos tableaux de bord.

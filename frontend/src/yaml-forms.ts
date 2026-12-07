@@ -1,4 +1,4 @@
-// "Edit in YAML" (#132, docs/PLAN_YAML_EDIT.md): for the five levels (setting, schedule, day, mode, program), the plain
+// "Edit in YAML" (#132, docs/SPEC.md § 42): for the five levels (setting, schedule, day, mode, program), the plain
 // object the YAML editor shows, and the way back from the parsed object to the data to save. Hidden fields are kept.
 // Pure: no YAML text is parsed here and nothing is saved.
 

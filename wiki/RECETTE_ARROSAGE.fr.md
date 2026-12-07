@@ -2,7 +2,7 @@ Français
 
 # Arrosage du jardin
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** ouvrir l’électrovanne du jardin 20 minutes à 6 h, le lundi, le mercredi et le samedi, sauf s’il
 a plu.

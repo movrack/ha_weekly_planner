@@ -2,7 +2,7 @@ Français
 
 # Changer la présentation
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** choisir ce que montre la carte (quels programmes, quelle vue, dans quel ordre), retrouver un
 programme dans le panneau, et régler l’heure affichée.
@@ -19,7 +19,7 @@ ouvrir. La carte ne change rien aux programmes eux-mêmes : ils se règlent dans
 Les intitulés de Home Assistant peuvent varier un peu d’une version à l’autre. En haut de l’éditeur, le lien
 **Gérer les programmes** ouvre le panneau **Weekly Planner**.
 
-<a href="images/guide/s26-program-selector.png"><img src="images/guide/s26-program-selector.png" width="320" alt="L’éditeur de la carte : Programmes à afficher ouvert avec Pièce, Type et les programmes." /></a>
+<a href="images/guide/s24-program-selector.png"><img src="images/guide/s24-program-selector.png" width="320" alt="L’éditeur de la carte : Programmes à afficher ouvert avec Pièce, Type et les programmes." /></a>
 
 ## Choisir les programmes montrés
 

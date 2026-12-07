@@ -2,7 +2,7 @@ Français
 
 # La carte Weekly Planner
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 La carte est ce qu’on voit sur le tableau de bord : ce que fait chaque appareil, ce qui vient ensuite, et les
 moyens de changer les horaires. Les programmes eux-mêmes (créer, supprimer, appareils, priorités) se règlent dans le
@@ -90,7 +90,7 @@ Quand rien n’est prévu, la liste dit **Rien de prévu aujourd’hui** et rapp
 programme en pause : **En pause : les horaires ne sont pas appliqués.** Cet affichage se lit ; pour changer un
 horaire, toucher **Modifier**.
 
-<a href="images/guide/s52-times.png"><img src="images/guide/s52-times.png" width="320" alt="La vue Horaires du jour : un horaire terminé, un horaire marqué Maintenant et un horaire à venir." /></a>
+<a href="images/guide/s50-times.png"><img src="images/guide/s50-times.png" width="320" alt="La vue Horaires du jour : un horaire terminé, un horaire marqué Maintenant et un horaire à venir." /></a>
 
 ### Liste compacte
 
@@ -113,7 +113,7 @@ Un jour à la fois pour toute la carte : chaque appareil a sa barre, tous les pr
 - Le bouton **Modifier**, en haut, ouvre la fenêtre des horaires ; avec plusieurs programmes, la question
   **Que voulez-vous modifier ?** demande lequel.
 
-<a href="images/guide/s54-compare.png"><img src="images/guide/s54-compare.png" width="320" alt="Le Comparateur le mercredi : la rangée de puces et une barre pour chacun des trois volets." /></a>
+<a href="images/guide/s52-compare.png"><img src="images/guide/s52-compare.png" width="320" alt="Le Comparateur le mercredi : la rangée de puces et une barre pour chacun des trois volets." /></a>
 
 ### L’option « Afficher les horaires »
 

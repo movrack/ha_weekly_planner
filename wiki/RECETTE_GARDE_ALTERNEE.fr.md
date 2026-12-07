@@ -2,7 +2,7 @@ Français
 
 # Garde alternée des enfants
 
-Testée avec la version 0.31.0. <!-- VERSION : numéro à confirmer à la publication -->
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** chauffer la chambre des enfants à 20 °C seulement les semaines où ils sont là, sans toucher au
 programme de base. Les autres semaines, la chambre reste à 16 °C le jour et 14 °C la nuit.
