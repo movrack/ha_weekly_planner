@@ -2,7 +2,7 @@ Français
 
 # Suivre le soleil
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** ouvrir le volet du salon au lever du soleil, sans que ce soit avant 7 h, et le fermer à la
 tombée du jour, sans que ce soit après 21 h 30 en été. L’heure change chaque jour avec le soleil ; vous n’avez

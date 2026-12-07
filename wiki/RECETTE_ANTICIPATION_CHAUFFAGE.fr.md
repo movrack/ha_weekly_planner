@@ -2,7 +2,7 @@ Français
 
 # Anticipation du chauffage pour être à 19 °C à l’heure
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** le bureau doit être à 19 °C à 8 h 45, mais une pièce froide met parfois plus d’une heure à
 chauffer. Weekly Planner envoie le réglage **plus tôt**, juste le temps qu’il faut, calculé par l’intégration

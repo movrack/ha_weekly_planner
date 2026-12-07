@@ -2,7 +2,7 @@ Français
 
 # Un capteur « jour férié ou congé scolaire »
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** savoir **si aujourd’hui est férié ou un jour de congé scolaire**, avec un capteur qui se met à
 jour tout seul, et le donner à Weekly Planner comme entité de [jour férié](GUIDE_JOUR_FERIE.fr.md).

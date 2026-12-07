@@ -2,7 +2,7 @@ Français
 
 # Voir ce qui est prévu
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** savoir, d’un coup d’œil, ce que fait chaque appareil maintenant et ce qui vient ensuite.
 

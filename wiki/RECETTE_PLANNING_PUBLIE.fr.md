@@ -2,7 +2,7 @@ Français
 
 # Le thermostat du bureau, lu par Intelligent Heating Pilot
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** le bureau est à 21 °C de 8 h à 17 h en semaine. Intelligent Heating Pilot (IHP) calcule à quelle
 heure il faut commencer à chauffer pour que la pièce soit à 21 °C à 8 h ; il lit pour cela un planning Home

@@ -2,7 +2,7 @@ Français
 
 # Plusieurs capteurs, un seul ordre de priorité
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** choisir le mode de la maison à partir de plusieurs capteurs (vacances, jour travaillé…) sans que
 deux automatisations se disputent le sélecteur.

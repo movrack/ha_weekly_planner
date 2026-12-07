@@ -2,7 +2,7 @@ Français
 
 # Lexique : les mots de Weekly Planner
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 Chaque mot est écrit comme dans l’interface (la carte, le panneau **Weekly Planner**, les réglages de
 l’intégration). Une page pour le détail est indiquée à chaque fois.

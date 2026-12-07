@@ -2,7 +2,7 @@ Français
 
 # Chauffage : la semaine et le week-end
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** chauffer le salon à 19 °C le matin et le soir en semaine, à 20 °C toute la journée le
 week-end (on est à la maison), et à 16 °C la nuit.

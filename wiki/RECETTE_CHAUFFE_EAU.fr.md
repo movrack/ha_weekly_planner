@@ -2,7 +2,7 @@ Français
 
 # Chauffe-eau en heures creuses
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** chauffer l’eau quand l’électricité coûte le moins cher : chaque nuit de 22 h à 6 h, et toute la
 journée du samedi et du dimanche (contrat à deux tarifs, jour et nuit). Les heures de votre contrat sont à

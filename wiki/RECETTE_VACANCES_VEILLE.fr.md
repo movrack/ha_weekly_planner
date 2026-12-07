@@ -2,7 +2,7 @@ Français
 
 # Vacances : la maison en veille
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** pendant un voyage de quelques semaines, le chauffage tient hors gel (8 °C), les volets restent
 fermés et deux lampes s’allument le soir à des heures un peu différentes chaque jour, pour que la maison ait l’air

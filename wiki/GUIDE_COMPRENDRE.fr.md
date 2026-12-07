@@ -2,7 +2,7 @@ Français
 
 # Comprendre ce qui s’est passé
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** savoir ce que Weekly Planner a demandé à un appareil, ce qui était prévu, et ce que
 l’appareil a vraiment fait. Exemple : le salon était froid hier soir, pourquoi ?

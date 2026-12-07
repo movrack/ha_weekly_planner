@@ -2,7 +2,7 @@ Français
 
 # Installer et mettre à jour
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 Il faut Home Assistant **2026.10.0 ou plus récent**. L’installation se fait en quatre temps : installer les
 fichiers (par HACS ou à la main), ajouter l’intégration, ouvrir le panneau **Weekly Planner**, puis ajouter la

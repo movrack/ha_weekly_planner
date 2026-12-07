@@ -2,7 +2,7 @@
 
 # Dépannage
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** trouver pourquoi quelque chose ne se passe pas comme prévu. Cherchez la phrase qui
 ressemble à votre problème.

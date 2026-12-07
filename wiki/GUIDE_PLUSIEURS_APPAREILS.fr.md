@@ -2,7 +2,7 @@ Français
 
 # Plusieurs appareils dans un programme
 
-Testée avec la version 0.31.0.
+Testée avec la version 1.0.0.
 
 **À quoi ça sert :** fermer ensemble les volets du rez-de-chaussée le soir, tout en ouvrant celui de la cuisine
 plus tôt le matin. Un programme peut réunir plusieurs appareils ; chacun a ses propres horaires, et certains
