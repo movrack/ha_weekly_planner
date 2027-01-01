@@ -18,13 +18,13 @@
     "lit": "^3.2.1"
   },
   "devDependencies": {
-    "@stryker-mutator/core": "^10.1.1",
-    "@stryker-mutator/typescript-checker": "^10.1.1",
-    "@stryker-mutator/vitest-runner": "^10.1.1",
+    "@stryker-mutator/core": "^10.3.0",
+    "@stryker-mutator/typescript-checker": "^10.3.0",
+    "@stryker-mutator/vitest-runner": "^10.3.0",
     "@vitest/coverage-v8": "^5.1.2",
-    "knip": "^6.49.0",
+    "knip": "^6.59.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.0",
+    "vite": "^8.4.6",
     "vitest": "^5.0.5"
   },
   "overrides": {
